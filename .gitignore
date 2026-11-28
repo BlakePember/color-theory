@@ -1,0 +1,6 @@
+node_modules
+dist
+.cloudflare
+tsconfig.tsbuildinfo
+.DS_Store
+*.local

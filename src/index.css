@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #F5F4F0;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #ECEAE4;
+  --color-ink: #1A1A19;
+  --color-ink-muted: #66645E;
+  --color-hairline: #E2E0D8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+/* Subtle neutral architectural blueprint drafting grid (zero color tint) */
+.blueprint-grid {
+  background-color: #F5F4F0;
+  background-image:
+    linear-gradient(to right, rgba(26, 26, 25, 0.036) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 26, 25, 0.036) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Subtle paper grain & clean scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D3D0C7;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B5B1A6;
+}

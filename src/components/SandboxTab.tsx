@@ -1,0 +1,935 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Info,
+  Lock,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Unlock,
+  XCircle,
+} from 'lucide-react';
+import {
+  BaseGarmentType,
+  BottomsGarmentType,
+  GarmentSlot,
+  MidGarmentType,
+  OuterGarmentType,
+  OutfitState,
+  SLOT_LABELS,
+  ShoesGarmentType,
+  getColor,
+  getDefaultBeltColor,
+  getDefaultMidColor,
+  getSlotColorId,
+  resolveGarmentTypes,
+} from '../data/colors';
+import {
+  BASE_GARMENT_TYPES,
+  BOTTOMS_GARMENT_TYPES,
+  MID_GARMENT_TYPES,
+  OUTER_GARMENT_TYPES,
+  SHOES_GARMENT_TYPES,
+  getBaseMeta,
+  getBottomsMeta,
+  getMidMeta,
+  getOuterMeta,
+  getShoesMeta,
+} from '../data/garments';
+import { RuleStatus, VerdictTone, analyzeOutfit } from '../engine/matchAnalyzer';
+import {
+  OutfitSuggestion,
+  generateMatchingSuggestions,
+  generateRandomOutfit,
+} from '../engine/recommender';
+import { ColorSwatchPicker } from './ColorSwatchPicker';
+import { OutfitSilhouette } from './OutfitSilhouette';
+
+interface SandboxTabProps {
+  outfit: OutfitState;
+  onChangeOutfit: (next: OutfitState) => void;
+  loadedLabel: string | null;
+  onClearLoadedLabel: () => void;
+}
+
+export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
+  hasJacket: true,
+  jacket: 'olive',
+  outerType: 'overshirt',
+  hasMidLayer: false,
+  midLayer: 'oatmeal',
+  midType: 'none',
+  top: 'cream',
+  baseType: 'tshirt',
+  hasBelt: true,
+  belt: 'chocolate',
+  bottoms: 'indigo-denim',
+  bottomsType: 'jeans',
+  shoes: 'chocolate',
+  shoesType: 'chelsea-boots',
+};
+
+const ALL_SLOTS: GarmentSlot[] = [
+  'jacket',
+  'midLayer',
+  'top',
+  'belt',
+  'bottoms',
+  'shoes',
+];
+
+function verdictStyles(tone: VerdictTone) {
+  switch (tone) {
+    case 'great':
+      return {
+        badge: 'bg-[#E9EFE7] text-[#28472D] border-[#C9D8C5]',
+        bar: 'bg-[#3D6143]',
+        scoreText: 'text-[#28472D]',
+      };
+    case 'good':
+      return {
+        badge: 'bg-[#EDF1F4] text-[#284257] border-[#CBD7E1]',
+        bar: 'bg-[#466882]',
+        scoreText: 'text-[#284257]',
+      };
+    case 'caution':
+      return {
+        badge: 'bg-[#F8EFE2] text-[#7A4D1D] border-[#E7D0B1]',
+        bar: 'bg-[#B97A32]',
+        scoreText: 'text-[#7A4D1D]',
+      };
+    case 'clash':
+      return {
+        badge: 'bg-[#F6E8E8] text-[#7D2B32] border-[#E4C3C6]',
+        bar: 'bg-[#A63F46]',
+        scoreText: 'text-[#7D2B32]',
+      };
+  }
+}
+
+function RuleStatusIcon({ status }: { status: RuleStatus }) {
+  switch (status) {
+    case 'pass':
+      return <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3B6241]" />;
+    case 'info':
+      return <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#4F6B82]" />;
+    case 'warn':
+      return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B4742C]" />;
+    case 'fail':
+      return <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#A13B43]" />;
+  }
+}
+
+export function SandboxTab({
+  outfit,
+  onChangeOutfit,
+  loadedLabel,
+  onClearLoadedLabel,
+}: SandboxTabProps) {
+  const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
+  const [activeSlot, setActiveSlot] = useState<GarmentSlot>(
+    types.outerType !== 'none' ? 'jacket' : 'top'
+  );
+  const [lockedSlots, setLockedSlots] = useState<Set<GarmentSlot>>(() => new Set());
+  const [suggestionBanner, setSuggestionBanner] = useState<{
+    anchorSummary: string;
+    index: number;
+    total: number;
+    label: string;
+  } | null>(null);
+  const [cachedSuggestions, setCachedSuggestions] = useState<{
+    key: string;
+    anchorSummary: string;
+    list: OutfitSuggestion[];
+  } | null>(null);
+
+  const hasOuter = types.outerType !== 'none';
+  const hasMid = types.midType !== 'none';
+  const hasBelt = Boolean(outfit.hasBelt);
+
+  const analysis = useMemo(() => analyzeOutfit(outfit), [outfit]);
+  const vStyle = verdictStyles(analysis.verdictTone);
+
+  const clearSuggestions = () => {
+    onClearLoadedLabel();
+    setSuggestionBanner(null);
+    setCachedSuggestions(null);
+  };
+
+  const toggleLock = (slot: GarmentSlot) => {
+    setLockedSlots((prev) => {
+      const next = new Set(prev);
+      if (next.has(slot)) next.delete(slot);
+      else next.add(slot);
+      return next;
+    });
+    setSuggestionBanner(null);
+    setCachedSuggestions(null);
+  };
+
+  const handleSetOuterType = (nextType: OuterGarmentType) => {
+    clearSuggestions();
+    if (nextType === 'none') {
+      onChangeOutfit({ ...outfit, hasJacket: false, outerType: 'none' });
+    } else {
+      onChangeOutfit({ ...outfit, hasJacket: true, outerType: nextType });
+      setActiveSlot('jacket');
+    }
+  };
+
+  const handleSetMidType = (nextType: MidGarmentType) => {
+    clearSuggestions();
+    if (nextType === 'none') {
+      onChangeOutfit({ ...outfit, hasMidLayer: false, midType: 'none' });
+    } else {
+      onChangeOutfit({
+        ...outfit,
+        hasMidLayer: true,
+        midType: nextType,
+        midLayer: outfit.midLayer ?? getDefaultMidColor(outfit),
+      });
+      setActiveSlot('midLayer');
+    }
+  };
+
+  const handleSetBaseType = (nextType: BaseGarmentType) => {
+    clearSuggestions();
+    onChangeOutfit({ ...outfit, baseType: nextType });
+  };
+
+  const handleSetBottomsType = (nextType: BottomsGarmentType) => {
+    clearSuggestions();
+    onChangeOutfit({ ...outfit, bottomsType: nextType });
+  };
+
+  const handleSetShoesType = (nextType: ShoesGarmentType) => {
+    clearSuggestions();
+    onChangeOutfit({ ...outfit, shoesType: nextType });
+  };
+
+  const handleToggleBelt = (enable?: boolean) => {
+    const nextHasBelt = enable ?? !hasBelt;
+    clearSuggestions();
+    onChangeOutfit({
+      ...outfit,
+      hasBelt: nextHasBelt,
+      belt: outfit.belt ?? getDefaultBeltColor(outfit),
+    });
+    if (nextHasBelt) setActiveSlot('belt');
+  };
+
+  const handleSelectColor = (colorId: string) => {
+    clearSuggestions();
+    onChangeOutfit({ ...outfit, [activeSlot]: colorId });
+  };
+
+  const handleSuggestMatch = () => {
+    const activeSlots = ALL_SLOTS.filter((s) => {
+      if (s === 'jacket') return hasOuter;
+      if (s === 'midLayer') return hasMid;
+      if (s === 'belt') return hasBelt;
+      return true;
+    });
+    const effectiveLocked = Array.from(lockedSlots).filter((s) =>
+      activeSlots.includes(s)
+    );
+    const anchorKey =
+      effectiveLocked.length > 0
+        ? effectiveLocked.map((s) => `${s}:${getSlotColorId(outfit, s)}`).join('|')
+        : `anchor:${activeSlot}:${getSlotColorId(outfit, activeSlot)}:${hasOuter}:${hasMid}:${hasBelt}`;
+
+    if (
+      cachedSuggestions &&
+      cachedSuggestions.key === anchorKey &&
+      cachedSuggestions.list.length > 0
+    ) {
+      const nextIndex = suggestionBanner
+        ? (suggestionBanner.index + 1) % cachedSuggestions.list.length
+        : 0;
+      const chosen = cachedSuggestions.list[nextIndex];
+      onChangeOutfit(chosen.outfit);
+      onClearLoadedLabel();
+      setSuggestionBanner({
+        anchorSummary: cachedSuggestions.anchorSummary,
+        index: nextIndex,
+        total: cachedSuggestions.list.length,
+        label: chosen.label,
+      });
+      return;
+    }
+
+    const { anchorSummary, suggestions } = generateMatchingSuggestions(
+      outfit,
+      lockedSlots,
+      activeSlot
+    );
+    if (suggestions.length === 0) return;
+
+    const chosen = suggestions[0];
+    setCachedSuggestions({
+      key: anchorKey,
+      anchorSummary,
+      list: suggestions,
+    });
+    onChangeOutfit(chosen.outfit);
+    onClearLoadedLabel();
+    setSuggestionBanner({
+      anchorSummary,
+      index: 0,
+      total: suggestions.length,
+      label: chosen.label,
+    });
+  };
+
+  const handleRandomize = () => {
+    const rand = generateRandomOutfit(outfit);
+    const merged: OutfitState = { ...rand };
+    lockedSlots.forEach((slot) => {
+      merged[slot] = getSlotColorId(outfit, slot);
+    });
+    onChangeOutfit(merged);
+    clearSuggestions();
+  };
+
+  const handleReset = () => {
+    onChangeOutfit(DEFAULT_SANDBOX_OUTFIT);
+    setLockedSlots(new Set());
+    clearSuggestions();
+  };
+
+  const lockedCount = Array.from(lockedSlots).filter((s) => {
+    if (s === 'jacket') return hasOuter;
+    if (s === 'midLayer') return hasMid;
+    if (s === 'belt') return hasBelt;
+    return true;
+  }).length;
+
+  const getGarmentTypeSubtitle = (slot: GarmentSlot): string => {
+    switch (slot) {
+      case 'jacket':
+        return hasOuter ? getOuterMeta(types.outerType).shortLabel : 'None';
+      case 'midLayer':
+        return hasMid ? getMidMeta(types.midType).shortLabel : 'None';
+      case 'top':
+        return getBaseMeta(types.baseType).shortLabel;
+      case 'belt':
+        return hasBelt ? 'Classic Belt' : 'None';
+      case 'bottoms':
+        return getBottomsMeta(types.bottomsType).shortLabel;
+      case 'shoes':
+        return getShoesMeta(types.shoesType).shortLabel;
+    }
+  };
+
+  const isSlotDisabled = (slot: GarmentSlot) =>
+    (slot === 'jacket' && !hasOuter) ||
+    (slot === 'midLayer' && !hasMid) ||
+    (slot === 'belt' && !hasBelt);
+
+  return (
+    <div className="space-y-6">
+      {/* Top editorial intro bar */}
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
+            01 / Interactive Outfit Sandbox
+          </p>
+          <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
+            Compose silhouettes, layers, and garment tones.
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSuggestMatch}
+            className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>
+              {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRandomize}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#AEAAA0]"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            <span>Shuffle Colors</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
+            title="Reset to default outfit"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Status toast for loaded palette or suggestion */}
+      {(loadedLabel || suggestionBanner) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-white px-4 py-2.5 text-xs text-[#3D3C38]">
+          {loadedLabel ? (
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#1A1A19]" />
+              <span>
+                Loaded <strong className="font-semibold text-[#1A1A19]">{loadedLabel}</strong> into
+                the Sandbox. Customize any garment type or color below.
+              </span>
+            </div>
+          ) : suggestionBanner ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5 text-[#556041]" />
+              <span>
+                Matched around{' '}
+                <strong className="font-semibold text-[#1A1A19]">
+                  {suggestionBanner.anchorSummary}
+                </strong>{' '}
+                <span className="text-[#66645E]">
+                  ({suggestionBanner.label} — option {suggestionBanner.index + 1} of{' '}
+                  {suggestionBanner.total})
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              onClearLoadedLabel();
+              setSuggestionBanner(null);
+            }}
+            className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770] hover:text-[#1A1A19]"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main 12-col editorial grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* LEFT COLUMN (7 cols): Studio Canvas + Garment Library Controls */}
+        <div className="space-y-5 lg:col-span-7">
+          {/* Studio Preview Card */}
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  Studio Preview
+                </span>
+                <span className="text-xs text-[#A3A096]">•</span>
+                <span className="text-xs text-[#66645E]">
+                  Click any piece to edit
+                </span>
+              </div>
+
+              {/* Optional Layer Quick Toggles */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSetOuterType(hasOuter ? 'none' : 'overshirt')
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#C7C4BA]"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      hasOuter ? 'bg-[#3B6241]' : 'bg-[#C4C0B5]'
+                    }`}
+                  />
+                  <span>Outer: {hasOuter ? 'On' : 'Off'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSetMidType(hasMid ? 'none' : 'crewneck')
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#C7C4BA]"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      hasMid ? 'bg-[#3B6241]' : 'bg-[#C4C0B5]'
+                    }`}
+                  />
+                  <span>Mid: {hasMid ? 'On' : 'Off'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleBelt()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#C7C4BA]"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      hasBelt ? 'bg-[#3B6241]' : 'bg-[#C4C0B5]'
+                    }`}
+                  />
+                  <span>Belt: {hasBelt ? 'On' : 'Off'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Neutral Blueprint Studio Backdrop with subtle corner ticks */}
+            <div className="blueprint-grid relative mt-4 flex flex-col items-center justify-center rounded-xl border border-[#DFDDD5] px-4 py-6 sm:px-10">
+              <span className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-[#C7C4B9]" />
+              <span className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-[#C7C4B9]" />
+              <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-[#C7C4B9]" />
+              <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 border-b border-r border-[#C7C4B9]" />
+              <OutfitSilhouette
+                outfit={outfit}
+                activeSlot={activeSlot}
+                lockedSlots={lockedSlots}
+                onSelectSlot={(slot) => setActiveSlot(slot)}
+                size="lg"
+                showLabels
+              />
+            </div>
+
+            {/* Live 60-30-10 Visual Proportion Strip */}
+            <div className="mt-5 space-y-2">
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                <span>Visual Weight / 60–30–10 Balance</span>
+                <span>Dominant Family ~{analysis.dominantShare}%</span>
+              </div>
+              <div className="flex h-3 w-full overflow-hidden rounded-full border border-black/10 bg-[#ECEAE4]">
+                {analysis.proportions.map((seg) => (
+                  <button
+                    key={seg.slot}
+                    type="button"
+                    onClick={() => setActiveSlot(seg.slot)}
+                    style={{
+                      width: `${seg.percent}%`,
+                      backgroundColor: seg.color.hex,
+                    }}
+                    title={`${SLOT_LABELS[seg.slot]}: ${seg.color.name} (${seg.percent}%)`}
+                    className="h-full border-r border-black/10 transition-all duration-200 last:border-r-0 hover:opacity-90"
+                  />
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#66645E]">
+                {analysis.proportions.map((seg) => (
+                  <span key={seg.slot} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-black/15"
+                      style={{ backgroundColor: seg.color.hex }}
+                    />
+                    <span className="font-medium text-[#2C2C2A]">
+                      {seg.color.shortName}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#8A8780]">
+                      {seg.percent}%
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Expanded Garment Library & Color Controls */}
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                Garment Slots (6)
+              </span>
+              <span className="text-[11px] text-[#66645E]">
+                {lockedCount > 0
+                  ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
+                  : 'Select a slot to pick garment silhouette & color'}
+              </span>
+            </div>
+
+            {/* 6 Slot Cards (3x2 grid) */}
+            <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {ALL_SLOTS.map((slot) => {
+                const disabled = isSlotDisabled(slot);
+                const isSelected = activeSlot === slot;
+                const isLocked = lockedSlots.has(slot) && !disabled;
+                const color = getColor(getSlotColorId(outfit, slot));
+
+                return (
+                  <div
+                    key={slot}
+                    className={`relative flex flex-col rounded-xl border p-2.5 transition ${
+                      isSelected
+                        ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
+                        : disabled
+                        ? 'border-dashed border-[#DFDDD5] bg-[#FAF9F6]/70 opacity-75 hover:border-[#BDB9AE] hover:opacity-100'
+                        : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSlot(slot)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                          {SLOT_LABELS[slot]}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <span
+                            className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                            style={{
+                              backgroundColor: disabled ? 'transparent' : color.hex,
+                            }}
+                          />
+                          <span className="truncate text-xs font-semibold text-[#1A1A19]">
+                            {getGarmentTypeSubtitle(slot)}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate pl-5 text-[11px] text-[#66645E]">
+                          {disabled ? 'Optional — click to add' : color.shortName}
+                        </div>
+                      </button>
+
+                      {!disabled && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleLock(slot);
+                          }}
+                          title={
+                            isLocked
+                              ? `Unlock ${SLOT_LABELS[slot]}`
+                              : `Lock ${SLOT_LABELS[slot]} when suggesting matches`
+                          }
+                          className={`rounded-md p-1 transition ${
+                            isLocked
+                              ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'text-[#A09C93] hover:bg-[#ECEAE4] hover:text-[#1A1A19]'
+                          }`}
+                        >
+                          {isLocked ? (
+                            <Lock className="h-3 w-3" />
+                          ) : (
+                            <Unlock className="h-3 w-3" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Active Slot: Garment Type Selector + Color Swatch Picker */}
+            <div className="space-y-4 border-t border-[#ECEAE4] pt-4">
+              {/* Garment Type Pills */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[#1A1A19]">
+                    {SLOT_LABELS[activeSlot]} Style
+                  </h2>
+                  <span className="text-[11px] text-[#66645E]">
+                    {activeSlot === 'jacket' && getOuterMeta(types.outerType).note}
+                    {activeSlot === 'midLayer' && getMidMeta(types.midType).note}
+                    {activeSlot === 'top' && getBaseMeta(types.baseType).note}
+                    {activeSlot === 'belt' &&
+                      (hasBelt
+                        ? 'Leather or woven waist anchor'
+                        : 'Optional finishing layer')}
+                    {activeSlot === 'bottoms' && getBottomsMeta(types.bottomsType).note}
+                    {activeSlot === 'shoes' && getShoesMeta(types.shoesType).note}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {activeSlot === 'jacket' &&
+                    OUTER_GARMENT_TYPES.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSetOuterType(g.id)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          types.outerType === g.id
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+
+                  {activeSlot === 'midLayer' &&
+                    MID_GARMENT_TYPES.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSetMidType(g.id)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          types.midType === g.id
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+
+                  {activeSlot === 'top' &&
+                    BASE_GARMENT_TYPES.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSetBaseType(g.id)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          types.baseType === g.id
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+
+                  {activeSlot === 'belt' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBelt(false)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          !hasBelt
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        None
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBelt(true)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          hasBelt
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        Classic Belt
+                      </button>
+                    </>
+                  )}
+
+                  {activeSlot === 'bottoms' &&
+                    BOTTOMS_GARMENT_TYPES.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSetBottomsType(g.id)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          types.bottomsType === g.id
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+
+                  {activeSlot === 'shoes' &&
+                    SHOES_GARMENT_TYPES.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSetShoesType(g.id)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          types.shoesType === g.id
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                </div>
+              </div>
+
+              {/* Color Swatches (shown whenever active slot is enabled) */}
+              {!isSlotDisabled(activeSlot) ? (
+                <div className="border-t border-[#ECEAE4] pt-4">
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                    Color for {getGarmentTypeSubtitle(activeSlot)}
+                  </h3>
+                  <ColorSwatchPicker
+                    selectedColorId={getSlotColorId(outfit, activeSlot)}
+                    onSelect={handleSelectColor}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
+                  Pick a {SLOT_LABELS[activeSlot].toLowerCase()} style above to add it to
+                  your outfit and choose its color.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (5 cols): Live Match Analyzer */}
+        <div className="space-y-5 lg:col-span-5">
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                Match Analyzer
+              </span>
+              <span className="rounded-full border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#55534D]">
+                {analysis.harmonyType}
+              </span>
+            </div>
+
+            {/* Verdict & Score */}
+            <div className="mt-4 flex items-start justify-between gap-4">
+              <div>
+                <div
+                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${vStyle.badge}`}
+                >
+                  {analysis.verdict}
+                </div>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#464540]">
+                  {analysis.summary}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className={`font-serif text-4xl leading-none ${vStyle.scoreText}`}>
+                  {analysis.score}
+                </div>
+                <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8780]">
+                  / 100
+                </div>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#ECEAE4]">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${vStyle.bar}`}
+                style={{ width: `${analysis.score}%` }}
+              />
+            </div>
+
+            {/* Practical Fashion & Formality Rules Breakdown */}
+            <div className="mt-6 space-y-2.5">
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7A7770]">
+                Color, Formality &amp; Layering Analysis
+              </h3>
+              <div className="space-y-2">
+                {analysis.insights.map((insight) => (
+                  <div
+                    key={insight.id}
+                    className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                      insight.status === 'fail'
+                        ? 'border-[#E8CDD0] bg-[#FCF7F7]'
+                        : insight.status === 'warn'
+                        ? 'border-[#EAD8BF] bg-[#FDF9F3]'
+                        : 'border-[#ECEAE4] bg-[#FAF9F6]'
+                    }`}
+                  >
+                    <RuleStatusIcon status={insight.status} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-[#1A1A19]">
+                        {insight.label}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#57554F]">
+                        {insight.detail}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Actionable Quick Swaps */}
+            {analysis.swaps.length > 0 && (
+              <div className="mt-6 border-t border-[#ECEAE4] pt-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7A7770]">
+                    Quick Swaps to Elevate
+                  </h3>
+                  <span className="text-[11px] text-[#66645E]">One-click fix</span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {analysis.swaps.map((swap) => {
+                    const fromColor = getColor(swap.fromColorId);
+                    const toColor = getColor(swap.toColorId);
+                    return (
+                      <div
+                        key={`${swap.slot}-${swap.toColorId}`}
+                        className="rounded-xl border border-[#E2E0D8] bg-[#FAF9F6] p-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
+                              {SLOT_LABELS[swap.slot].split(' ')[0]}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-medium text-[#55534D]">
+                              <span
+                                className="h-3 w-3 rounded-full border border-black/15"
+                                style={{ backgroundColor: fromColor.hex }}
+                              />
+                              {fromColor.shortName}
+                            </span>
+                            <ArrowRight className="h-3 w-3 text-[#8A8780]" />
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#1A1A19]">
+                              <span
+                                className="h-3 w-3 rounded-full border border-black/15"
+                                style={{ backgroundColor: toColor.hex }}
+                              />
+                              {toColor.shortName}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onChangeOutfit({ ...outfit, [swap.slot]: swap.toColorId });
+                              clearSuggestions();
+                            }}
+                            className="rounded-full bg-[#1A1A19] px-3 py-1 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+                          >
+                            Apply ({swap.projectedScore})
+                          </button>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-[#5E5C56]">
+                          {swap.reason}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {analysis.swaps.length === 0 &&
+              (analysis.verdictTone === 'great' || analysis.verdictTone === 'good') && (
+                <div className="mt-5 rounded-xl border border-[#DCE5DA] bg-[#F5F9F4] p-3.5 text-xs leading-relaxed text-[#2F4D34]">
+                  <strong className="font-semibold">Stylist&apos;s Note:</strong> Both your
+                  color balance and garment formality are dialed in. Try adding a Mid Layer or
+                  locking a piece and clicking <em>Suggest Matching Piece</em>.
+                </div>
+              )}
+
+            {analysis.swaps.length === 0 &&
+              (analysis.verdictTone === 'caution' || analysis.verdictTone === 'clash') && (
+                <div className="mt-5 rounded-xl border border-[#EAD8BF] bg-[#FDF9F3] p-3.5 text-xs leading-relaxed text-[#6E4518]">
+                  <strong className="font-semibold">Stylist&apos;s Note:</strong> Your color
+                  palette itself works well—adjust one of your garment silhouettes (such as
+                  Bottoms, Shoes, or Collar style) to resolve the formality or layering friction
+                  noted above.
+                </div>
+              )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
