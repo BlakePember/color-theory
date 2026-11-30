@@ -7,13 +7,23 @@ import {
   ShoesGarmentType,
 } from './garments';
 
+import {
+  GarmentPatternType,
+  PatternSlot,
+  SlotPattern,
+  getDefaultPatternColor,
+} from './patterns';
+
 export type {
   BaseGarmentType,
   BottomsGarmentType,
+  GarmentPatternType,
   GarmentSlot,
   MidGarmentType,
   OuterGarmentType,
+  PatternSlot,
   ShoesGarmentType,
+  SlotPattern,
 };
 
 export type Undertone = 'warm' | 'cool' | 'neutral';
@@ -73,6 +83,7 @@ export interface OutfitState {
   bottomsType?: BottomsGarmentType;
   shoes: string;
   shoesType?: ShoesGarmentType;
+  patterns?: Partial<Record<PatternSlot, SlotPattern>>;
 }
 
 export const GARMENT_COLORS: GarmentColor[] = [
@@ -541,6 +552,28 @@ export function getSlotColorId(outfit: OutfitState, slot: GarmentSlot): string {
   if (slot === 'belt') return outfit.belt ?? getDefaultBeltColor(outfit);
   if (slot === 'midLayer') return outfit.midLayer ?? getDefaultMidColor(outfit);
   return outfit[slot];
+}
+
+export function getSlotPattern(
+  outfit: OutfitState,
+  slot: PatternSlot
+): SlotPattern {
+  const raw = outfit.patterns?.[slot];
+  const primaryId = getSlotColorId(outfit, slot);
+  if (!raw || raw.type === 'solid') {
+    return {
+      type: 'solid',
+      color: getDefaultPatternColor(primaryId, 'vertical-stripes'),
+    };
+  }
+  const safeSecondary =
+    raw.color === primaryId
+      ? getDefaultPatternColor(primaryId, raw.type)
+      : raw.color;
+  return {
+    type: raw.type,
+    color: safeSecondary,
+  };
 }
 
 /** Helper to derive readable stroke & shading colors for SVG garments */

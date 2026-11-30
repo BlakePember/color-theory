@@ -1,17 +1,49 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  Grid2x2,
+  Link2,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { OutfitState, SLOT_LABELS, getColor } from '../data/colors';
 import { GUIDE_RULES } from '../data/guideRules';
+import {
+  PATTERN_FORMALITY_SPECTRUM,
+  PATTERN_GUIDE_CARDS,
+} from '../data/patternGuide';
+import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { OutfitSilhouette } from './OutfitSilhouette';
 
+export type GuideSection = 'color' | 'patterns';
+
 interface GuideTabProps {
+  section: GuideSection;
+  onChangeSection: (next: GuideSection) => void;
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
 }
 
-export function GuideTab({ onLoadInSandbox }: GuideTabProps) {
+export function GuideTab({
+  section,
+  onChangeSection,
+  onLoadInSandbox,
+}: GuideTabProps) {
+  const setSection = onChangeSection;
+
+  // Color Rules state
   const [selectedRuleId, setSelectedRuleId] = useState<string>(GUIDE_RULES[0].id);
   const [exampleIdxByRule, setExampleIdxByRule] = useState<Record<string, number>>({});
+
+  // Patterns 101 state
+  const [selectedPatternCardId, setSelectedPatternCardId] = useState<string>(
+    PATTERN_GUIDE_CARDS[0].id
+  );
+  const [exampleIdxByPatternCard, setExampleIdxByPatternCard] = useState<
+    Record<string, number>
+  >({});
 
   const activeRule =
     GUIDE_RULES.find((r) => r.id === selectedRuleId) ?? GUIDE_RULES[0];
@@ -19,230 +51,536 @@ export function GuideTab({ onLoadInSandbox }: GuideTabProps) {
   const activeExample =
     activeRule.examples[activeExampleIdx] ?? activeRule.examples[0];
 
-  const liveAnalysis = useMemo(
+  const activePatternCard =
+    PATTERN_GUIDE_CARDS.find((c) => c.id === selectedPatternCardId) ??
+    PATTERN_GUIDE_CARDS[0];
+  const activePatternExIdx = exampleIdxByPatternCard[activePatternCard.id] ?? 0;
+  const activePatternExample =
+    activePatternCard.examples[activePatternExIdx] ??
+    activePatternCard.examples[0];
+
+  const liveColorAnalysis = useMemo(
     () => analyzeOutfit(activeExample.outfit),
     [activeExample]
   );
 
-  const selectRule = (ruleId: string) => {
-    setSelectedRuleId(ruleId);
-  };
-
-  const selectExample = (idx: number) => {
-    setExampleIdxByRule((prev) => ({ ...prev, [activeRule.id]: idx }));
-  };
+  const livePatternAnalysis = useMemo(
+    () => analyzeOutfit(activePatternExample.outfit),
+    [activePatternExample]
+  );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="border-b border-[#E2E0D8] pb-5">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
-          03 / Color Theory for Style
-        </p>
-        <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
-          Five practical rules behind every effortless outfit.
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
-          Click any principle below to inspect its live garment palette, compare harmonious
-          versus clashing combinations, and send any example straight into the Sandbox.
-        </p>
-      </div>
-
-      {/* Interactive Split: 5 Rule Cards (left) + Live Mini Outfit Preview (right) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Rule Cards */}
-        <div className="space-y-3 lg:col-span-7">
-          {GUIDE_RULES.map((rule) => {
-            const isSelected = rule.id === activeRule.id;
-            const previewOutfit = rule.examples[0].outfit;
-            const previewSwatches = previewOutfit.hasJacket
-              ? [
-                  previewOutfit.jacket,
-                  previewOutfit.top,
-                  previewOutfit.bottoms,
-                  previewOutfit.shoes,
-                ]
-              : [previewOutfit.top, previewOutfit.bottoms, previewOutfit.shoes];
-
-            return (
-              <div
-                key={rule.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => selectRule(rule.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    selectRule(rule.id);
-                  }
-                }}
-                className={`cursor-pointer rounded-2xl border p-5 transition-all ${
-                  isSelected
-                    ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
-                    : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`font-mono text-[11px] tracking-[0.12em] ${
-                          isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
-                        }`}
-                      >
-                        RULE {rule.number}
-                      </span>
-                      {isSelected && (
-                        <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
-                          Previewing
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="font-serif text-2xl text-[#1A1A19]">{rule.title}</h2>
-                    <p className="text-xs font-medium text-[#5E5C56]">{rule.subtitle}</p>
-                  </div>
-
-                  {/* Mini swatch stack */}
-                  <div className="flex shrink-0 -space-x-1.5 pt-1">
-                    {previewSwatches.map((colorId, i) => (
-                      <span
-                        key={`${rule.id}-${colorId}-${i}`}
-                        className="h-6 w-6 rounded-full border-2 border-white shadow-xs"
-                        style={{ backgroundColor: getColor(colorId).hex }}
-                        title={getColor(colorId).name}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Expanded detail when selected */}
-                {isSelected && (
-                  <div className="mt-4 space-y-3 border-t border-[#ECEAE4] pt-4">
-                    <p className="text-sm leading-relaxed text-[#3F3E3A]">
-                      {rule.summary}
-                    </p>
-                    <ul className="space-y-1.5">
-                      {rule.keyTakeaways.map((tip, i) => (
-                        <li
-                          key={i}
-                          className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
-                        >
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
-                          <span>{tip}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      {/* Header + Sub-Section Switcher (Color Rules vs Pattern Mixing 101) */}
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
+            03 / Style Guide —{' '}
+            {section === 'color' ? 'Color Theory' : 'Pattern Mixing 101'}
+          </p>
+          <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
+            {section === 'color'
+              ? 'Five practical rules behind every effortless outfit.'
+              : 'Pattern Mixing 101: plaid, stripes, checks & weaves.'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
+            {section === 'color'
+              ? 'Click any color principle below to inspect its live garment palette, compare harmonious versus clashing combinations, and open any example in the Sandbox.'
+              : 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'}
+          </p>
         </div>
 
-        {/* Sticky Live Mini Outfit Preview Panel */}
-        <div className="lg:col-span-5">
-          <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-                Live Example Studio
-              </span>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  activeExample.isClash
-                    ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
-                    : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
-                }`}
-              >
-                {activeExample.badge ?? liveAnalysis.verdict} • {liveAnalysis.score}
-              </span>
-            </div>
+        {/* Crisp Segmented Section Switcher */}
+        <div className="inline-flex shrink-0 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
+          <button
+            type="button"
+            onClick={() => setSection('color')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+              section === 'color'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Color Rules (5)</span>
+          </button>
 
-            <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
-              {activeRule.title}
-            </h3>
+          <button
+            type="button"
+            onClick={() => setSection('patterns')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+              section === 'patterns'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Grid2x2 className="h-3.5 w-3.5" />
+            <span>Patterns (4)</span>
+          </button>
+        </div>
+      </div>
 
-            {/* Sub-example switcher pills */}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {activeRule.examples.map((ex, idx) => {
-                const active = idx === activeExampleIdx;
-                return (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    onClick={() => selectExample(idx)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                      active
-                        ? 'bg-[#1A1A19] text-[#F5F4F0]'
-                        : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
-                    }`}
-                  >
-                    {ex.label}
-                  </button>
-                );
-              })}
-            </div>
+      {/* ================================================================
+          SECTION A: COLOR RULES (5)
+         ================================================================ */}
+      {section === 'color' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-7">
+            {GUIDE_RULES.map((rule) => {
+              const isSelected = rule.id === activeRule.id;
+              const previewOutfit = rule.examples[0].outfit;
+              const previewSwatches = previewOutfit.hasJacket
+                ? [
+                    previewOutfit.jacket,
+                    previewOutfit.top,
+                    previewOutfit.bottoms,
+                    previewOutfit.shoes,
+                  ]
+                : [previewOutfit.top, previewOutfit.bottoms, previewOutfit.shoes];
 
-            {/* Mini Outfit Preview */}
-            <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
-              <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
-              <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
-              <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
-              <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
-              <OutfitSilhouette outfit={activeExample.outfit} size="md" />
-            </div>
+              return (
+                <div
+                  key={rule.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedRuleId(rule.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedRuleId(rule.id);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
+                      : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`font-mono text-[11px] tracking-[0.12em] ${
+                            isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
+                          }`}
+                        >
+                          RULE {rule.number}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
+                            Previewing
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-serif text-2xl text-[#1A1A19]">{rule.title}</h2>
+                      <p className="text-xs font-medium text-[#5E5C56]">{rule.subtitle}</p>
+                    </div>
 
-            {/* Explanation caption */}
-            <p className="mt-4 text-xs leading-relaxed text-[#464540]">
-              {activeExample.caption}
-            </p>
+                    <div className="flex shrink-0 -space-x-1.5 pt-1">
+                      {previewSwatches.map((colorId, i) => (
+                        <span
+                          key={`${rule.id}-${colorId}-${i}`}
+                          className="h-6 w-6 rounded-full border-2 border-white shadow-xs"
+                          style={{ backgroundColor: getColor(colorId).hex }}
+                          title={getColor(colorId).name}
+                        />
+                      ))}
+                    </div>
+                  </div>
 
-            {/* Garment-to-role mapping */}
-            <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
-              {activeExample.roles.map((item) => {
-                const color = getColor(activeExample.outfit[item.slot]);
-                return (
-                  <div
-                    key={item.slot}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-4 w-4 rounded-full border border-black/15"
-                        style={{ backgroundColor: color.hex }}
-                      />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
-                        {SLOT_LABELS[item.slot].split(' ')[0]}
-                      </span>
-                      <span className="font-medium text-[#1A1A19]">
-                        {color.shortName}
+                  {isSelected && (
+                    <div className="mt-4 space-y-3 border-t border-[#ECEAE4] pt-4">
+                      <p className="text-sm leading-relaxed text-[#3F3E3A]">
+                        {rule.summary}
+                      </p>
+                      <ul className="space-y-1.5">
+                        {rule.keyTakeaways.map((tip, i) => (
+                          <li
+                            key={i}
+                            className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
+                          >
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
+                            <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  Live Example Studio
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    activeExample.isClash
+                      ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
+                      : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  }`}
+                >
+                  {activeExample.badge ?? liveColorAnalysis.verdict} •{' '}
+                  {liveColorAnalysis.score}
+                </span>
+              </div>
+
+              <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
+                {activeRule.title}
+              </h3>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {activeRule.examples.map((ex, idx) => {
+                  const active = idx === activeExampleIdx;
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      onClick={() =>
+                        setExampleIdxByRule((prev) => ({
+                          ...prev,
+                          [activeRule.id]: idx,
+                        }))
+                      }
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      {ex.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+                <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+                <OutfitSilhouette outfit={activeExample.outfit} size="md" />
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-[#464540]">
+                {activeExample.caption}
+              </p>
+
+              <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
+                {activeExample.roles.map((item) => {
+                  const color = getColor(activeExample.outfit[item.slot]);
+                  return (
+                    <div
+                      key={item.slot}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-4 w-4 rounded-full border border-black/15"
+                          style={{ backgroundColor: color.hex }}
+                        />
+                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
+                          {SLOT_LABELS[item.slot].split(' ')[0]}
+                        </span>
+                        <span className="font-medium text-[#1A1A19]">
+                          {color.shortName}
+                        </span>
+                      </div>
+                      <span className="text-right text-[11px] text-[#5E5C56]">
+                        {item.role}
                       </span>
                     </div>
-                    <span className="text-right text-[11px] text-[#5E5C56]">
-                      {item.role}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
 
-            {/* Send to Sandbox CTA */}
-            <button
-              type="button"
-              onClick={() =>
-                onLoadInSandbox(
-                  activeExample.outfit,
-                  `${activeRule.title}: ${activeExample.label}`
-                )
-              }
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Experiment with This in Sandbox</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadInSandbox(
+                    activeExample.outfit,
+                    `${activeRule.title}: ${activeExample.label}`
+                  )
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Load in Sandbox</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ================================================================
+          SECTION B: PATTERN MIXING 101 (4)
+         ================================================================ */}
+      {section === 'patterns' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* 4 Concise Visual Pattern Cards */}
+          <div className="space-y-3 lg:col-span-7">
+            {PATTERN_GUIDE_CARDS.map((card) => {
+              const isSelected = card.id === activePatternCard.id;
+              return (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedPatternCardId(card.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedPatternCardId(card.id);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
+                      : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`font-mono text-[11px] tracking-[0.12em] ${
+                            isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
+                          }`}
+                        >
+                          PATTERN {card.number}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
+                            Previewing
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-serif text-2xl text-[#1A1A19]">{card.title}</h2>
+                      <p className="text-xs font-medium text-[#5E5C56]">
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <span className="rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] text-[#66645E]">
+                      {card.examples.length} Looks
+                    </span>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-4 space-y-3 border-t border-[#ECEAE4] pt-4">
+                      <p className="text-sm leading-relaxed text-[#3F3E3A]">
+                        {card.summary}
+                      </p>
+
+                      <ul className="space-y-1.5">
+                        {card.keyTakeaways.map((tip, i) => {
+                          const isDont = tip.startsWith('Avoid');
+                          return (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
+                            >
+                              {isDont ? (
+                                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A13B43]" />
+                              ) : (
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
+                              )}
+                              <span>{tip}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      {/* Visual Casual-to-Formal Pattern Spectrum inside Card 04 */}
+                      {card.showFormalitySpectrum && (
+                        <div className="mt-4 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-4">
+                          <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                            <span>Casual</span>
+                            <span>Pattern Formality Spectrum</span>
+                            <span>Tailored / Formal</span>
+                          </div>
+                          <div className="space-y-2.5">
+                            {PATTERN_FORMALITY_SPECTRUM.map((row) => (
+                              <div key={row.type} className="space-y-1">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-semibold text-[#1A1A19]">
+                                    {row.label}
+                                  </span>
+                                  <span className="text-[11px] text-[#66645E]">
+                                    {row.tier} — {row.example}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E6E4DD]">
+                                  <div
+                                    className="h-full rounded-full bg-[#1A1A19]"
+                                    style={{ width: `${row.percent}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sticky Live Pattern Studio */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  <Grid2x2 className="h-3.5 w-3.5" />
+                  <span>Live Pattern Studio</span>
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    activePatternExample.verdict === 'dont'
+                      ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
+                      : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  }`}
+                >
+                  {activePatternExample.badge} • {livePatternAnalysis.score}
+                </span>
+              </div>
+
+              <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
+                {activePatternCard.title}
+              </h3>
+
+              {/* Example Switcher Pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {activePatternCard.examples.map((ex, idx) => {
+                  const active = idx === activePatternExIdx;
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      onClick={() =>
+                        setExampleIdxByPatternCard((prev) => ({
+                          ...prev,
+                          [activePatternCard.id]: idx,
+                        }))
+                      }
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      {ex.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Live SVG Preview with Rendered Patterns */}
+              <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+                <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+                <OutfitSilhouette outfit={activePatternExample.outfit} size="md" />
+              </div>
+
+              {/* Color Bridge Visual Callout (when present) */}
+              {activePatternExample.bridgeHighlight && (
+                <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-[#DCE5DA] bg-[#F5F9F4] px-3.5 py-2.5 text-xs text-[#28472D]">
+                  <Link2 className="h-4 w-4 shrink-0 text-[#3B6241]" />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold">Bridge Color:</span>
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-black/20"
+                      style={{
+                        backgroundColor: getColor(
+                          activePatternExample.bridgeHighlight.bridgeColorId
+                        ).hex,
+                      }}
+                    />
+                    <span>
+                      <strong>
+                        {getColor(activePatternExample.bridgeHighlight.bridgeColorId).shortName}
+                      </strong>{' '}
+                      links {activePatternExample.bridgeHighlight.patternSlotLabel} →{' '}
+                      {activePatternExample.bridgeHighlight.solidSlotLabel}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <p className="mt-3.5 text-xs leading-relaxed text-[#464540]">
+                {activePatternExample.caption}
+              </p>
+
+              {/* Pattern & Garment Breakdown */}
+              <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
+                {activePatternExample.breakdown.map((row, idx) => {
+                  const pColor = getColor(row.primaryColorId);
+                  const sColor = row.secondaryColorId
+                    ? getColor(row.secondaryColorId)
+                    : null;
+                  return (
+                    <div
+                      key={`${row.slot}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex shrink-0 -space-x-1">
+                          <span
+                            className="h-3.5 w-3.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: pColor.hex }}
+                          />
+                          {sColor && (
+                            <span
+                              className="h-3.5 w-3.5 rounded-full border border-white ring-1 ring-black/15"
+                              style={{ backgroundColor: sColor.hex }}
+                            />
+                          )}
+                        </span>
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                          {row.slot}
+                        </span>
+                        <span className="truncate font-medium text-[#1A1A19]">
+                          {row.pattern === 'solid'
+                            ? `${pColor.shortName} ${row.garment}`
+                            : `${getPatternMeta(row.pattern).shortLabel} ${row.garment}`}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-right text-[11px] text-[#5E5C56]">
+                        {row.role}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Load in Sandbox Button */}
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadInSandbox(
+                    activePatternExample.outfit,
+                    `${activePatternCard.title}: ${activePatternExample.label}`
+                  )
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Load in Sandbox</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

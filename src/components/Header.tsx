@@ -30,7 +30,7 @@ const TABS: {
 }[] = [
   { id: 'sandbox', label: 'Sandbox', shortLabel: 'Sandbox', icon: Shirt },
   { id: 'wheel', label: 'Color Wheel', shortLabel: 'Wheel', icon: Compass },
-  { id: 'guide', label: 'Color Guide', shortLabel: 'Guide', icon: BookOpen },
+  { id: 'guide', label: 'Style Guide', shortLabel: 'Guide', icon: BookOpen },
   { id: 'layering', label: 'Layering', shortLabel: 'Layering', icon: Layers },
   { id: 'palettes', label: 'Palettes', shortLabel: 'Palettes', icon: Palette },
   { id: 'quiz', label: 'Quiz', shortLabel: 'Quiz', icon: Sparkles },

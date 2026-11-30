@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { OutfitState, getDefaultBeltColor, resolveGarmentTypes } from './data/colors';
 import { BrandLogo } from './components/BrandLogo';
 import { ColorWheelTab } from './components/ColorWheelTab';
-import { GuideTab } from './components/GuideTab';
+import { GuideSection, GuideTab } from './components/GuideTab';
 import { AppTab, Header } from './components/Header';
 import { LayeringTab } from './components/LayeringTab';
 import { PalettesTab } from './components/PalettesTab';
@@ -38,6 +38,7 @@ function loadQuizStats(): QuizStats {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('sandbox');
+  const [guideSection, setGuideSection] = useState<GuideSection>('color');
   const [outfit, setOutfit] = useState<OutfitState>(DEFAULT_SANDBOX_OUTFIT);
   const [loadedLabel, setLoadedLabel] = useState<string | null>(null);
   const [quizStats, setQuizStats] = useState<QuizStats>(loadQuizStats);
@@ -62,6 +63,7 @@ export function App() {
       shoesType: resolved.shoesType,
       hasBelt: nextOutfit.hasBelt ?? prev.hasBelt ?? true,
       belt: nextOutfit.belt ?? getDefaultBeltColor(nextOutfit),
+      patterns: nextOutfit.patterns ? { ...nextOutfit.patterns } : {},
     }));
     setLoadedLabel(label);
     setActiveTab('sandbox');
@@ -102,6 +104,11 @@ export function App() {
             onChangeOutfit={setOutfit}
             loadedLabel={loadedLabel}
             onClearLoadedLabel={() => setLoadedLabel(null)}
+            onOpenPatternGuide={() => {
+              setGuideSection('patterns');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -110,7 +117,11 @@ export function App() {
         )}
 
         {activeTab === 'guide' && (
-          <GuideTab onLoadInSandbox={handleLoadInSandbox} />
+          <GuideTab
+            section={guideSection}
+            onChangeSection={setGuideSection}
+            onLoadInSandbox={handleLoadInSandbox}
+          />
         )}
 
         {activeTab === 'layering' && (

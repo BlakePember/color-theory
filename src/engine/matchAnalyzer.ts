@@ -1,13 +1,16 @@
 import {
   GARMENT_COLORS,
   GarmentColor,
+  GarmentPatternType,
   GarmentSlot,
   OutfitState,
+  PatternSlot,
   SLOT_LABELS,
   getColor,
   getDefaultBeltColor,
   getDefaultMidColor,
   getSlotColorId,
+  getSlotPattern,
   resolveGarmentTypes,
 } from '../data/colors';
 import {
@@ -17,6 +20,7 @@ import {
   getOuterMeta,
   getShoesMeta,
 } from '../data/garments';
+import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 
 export type VerdictTone = 'great' | 'good' | 'caution' | 'clash';
 
@@ -31,8 +35,11 @@ export interface RuleInsight {
 
 export interface QuickSwap {
   slot: GarmentSlot;
+  swapKind?: 'color' | 'pattern';
   fromColorId: string;
   toColorId: string;
+  fromPattern?: GarmentPatternType;
+  toPattern?: GarmentPatternType;
   reason: string;
   projectedScore: number;
 }
@@ -189,12 +196,14 @@ interface CoreEvalResult {
   proportions: ProportionSegment[];
   dominantShare: number;
   flaggedSlots: Set<GarmentSlot>;
+  flaggedPatternSlots: Set<PatternSlot>;
 }
 
 function evaluateCore(outfit: OutfitState): CoreEvalResult {
   const pieces = getActivePieces(outfit);
   const colors = pieces.map((p) => p.color);
   const flaggedSlots = new Set<GarmentSlot>();
+  const flaggedPatternSlots = new Set<PatternSlot>();
   const insights: RuleInsight[] = [];
 
   let score = 92;
@@ -967,6 +976,193 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  // -------------------------------------------------------
+  // 7. PATTERN HARMONY, SCALE RULE & COLOR BRIDGING
+  // -------------------------------------------------------
+  interface ActivePatternPiece {
+    slot: PatternSlot;
+    primary: GarmentColor;
+    secondary: GarmentColor;
+    type: GarmentPatternType;
+    meta: PatternMeta;
+  }
+
+  const patternedPieces: ActivePatternPiece[] = [];
+  for (const piece of pieces) {
+    if (!isPatternSlot(piece.slot)) continue;
+    const pat = getSlotPattern(outfit, piece.slot);
+    if (pat.type !== 'solid') {
+      patternedPieces.push({
+        slot: piece.slot,
+        primary: piece.color,
+        secondary: getColor(pat.color),
+        type: pat.type,
+        meta: getPatternMeta(pat.type),
+      });
+    }
+  }
+
+  let hasPatternClash = false;
+
+  if (patternedPieces.length === 1) {
+    const p = patternedPieces[0];
+    // Check Color Bridging: does any other active solid garment repeat the secondary pattern color?
+    const bridgedPiece = pieces.find(
+      (other) =>
+        other.slot !== p.slot &&
+        (other.color.id === p.secondary.id ||
+          (p.secondary.hueFamily !== 'achromatic' &&
+            other.color.hueFamily === p.secondary.hueFamily &&
+            Math.abs(other.color.value - p.secondary.value) <= 22))
+    );
+
+    if (bridgedPiece) {
+      score += 2;
+      insights.push({
+        id: 'pattern-harmony',
+        label: 'Single Pattern + Color Bridge',
+        status: 'pass',
+        detail: `Your ${p.meta.label} (${SLOT_LABELS[p.slot]}) works as a crisp focal point, while your ${bridgedPiece.color.shortName} ${SLOT_LABELS[bridgedPiece.slot].toLowerCase()} pulls directly from its ${p.secondary.shortName} pattern detail.`,
+      });
+    } else {
+      insights.push({
+        id: 'pattern-harmony',
+        label: 'Single Pattern Anchor',
+        status: 'pass',
+        detail: `Anchoring one ${p.meta.label.toLowerCase()} piece (${SLOT_LABELS[p.slot]}) with solid garments keeps the outfit balanced and effortless.`,
+      });
+    }
+  } else if (patternedPieces.length === 2) {
+    const [p1, p2] = patternedPieces;
+    const s1 = p1.meta.scale;
+    const s2 = p2.meta.scale;
+
+    const p1Colors = [p1.primary, p1.secondary];
+    const p2Colors = [p2.primary, p2.secondary];
+    const sharesColor = p1Colors.some((c1) =>
+      p2Colors.some(
+        (c2) =>
+          c1.id === c2.id ||
+          (c1.hueFamily !== 'achromatic' && c1.hueFamily === c2.hueFamily)
+      )
+    );
+    const mostlyNeutralPrints =
+      p1Colors.every((c) => c.neutralTier !== 'accent') ||
+      p2Colors.every((c) => c.neutralTier !== 'accent');
+    const cohesivePalette = sharesColor || mostlyNeutralPrints;
+
+    if (s1 === 'bold' && s2 === 'bold') {
+      score -= 24;
+      hasPatternClash = true;
+      flaggedPatternSlots.add(p1.slot);
+      flaggedPatternSlots.add(p2.slot);
+      insights.push({
+        id: 'pattern-harmony',
+        label: 'Competing Bold Patterns',
+        status: 'fail',
+        detail: `Pairing two bold, similar-scale patterns (${p1.meta.shortLabel} and ${p2.meta.shortLabel}) creates visual noise—swap one to a solid neutral or a subtle micro texture like Herringbone or Micro-Dot.`,
+      });
+    } else if (s1 === 'medium' && s2 === 'medium' && p1.type === p2.type) {
+      score -= 18;
+      hasPatternClash = true;
+      flaggedPatternSlots.add(p1.slot);
+      flaggedPatternSlots.add(p2.slot);
+      insights.push({
+        id: 'pattern-harmony',
+        label: 'Same-Scale Pattern Clash',
+        status: 'warn',
+        detail: `Stacking two matching-scale ${p1.meta.label.toLowerCase()} pieces fights for rhythm—vary the pattern scale (big + small) or make one piece solid.`,
+      });
+    } else if (s1 === 'micro' || s2 === 'micro' || s1 !== s2) {
+      // Scale Rule satisfied! (micro+bold, micro+medium, micro+micro subtle, or medium+bold)
+      if (cohesivePalette) {
+        if (s1 === 'micro' || s2 === 'micro') score += 2;
+        insights.push({
+          id: 'pattern-harmony',
+          label: 'Pattern Mixing (Scale Rule)',
+          status: 'pass',
+          detail: `Varying scale (${p1.meta.shortLabel} + ${p2.meta.shortLabel}) within a cohesive palette lets both prints breathe instead of clashing.`,
+        });
+      } else {
+        score -= 10;
+        flaggedPatternSlots.add(p2.slot);
+        insights.push({
+          id: 'pattern-harmony',
+          label: 'Pattern Color Disconnect',
+          status: 'warn',
+          detail: `Your pattern scales contrast well (${p1.meta.shortLabel} + ${p2.meta.shortLabel}), but the colors inside both prints pull apart—tie them together with a shared neutral or bridge color.`,
+        });
+      }
+    } else {
+      // medium + medium of different types (e.g. Vertical Stripes + Gingham)
+      if (cohesivePalette) {
+        score -= 5;
+        insights.push({
+          id: 'pattern-harmony',
+          label: 'Tight Two-Pattern Mix',
+          status: 'info',
+          detail: `Combining ${p1.meta.shortLabel} and ${p2.meta.shortLabel} works best because they share colors—keep all remaining layers strictly solid.`,
+        });
+      } else {
+        score -= 16;
+        hasPatternClash = true;
+        flaggedPatternSlots.add(p1.slot);
+        flaggedPatternSlots.add(p2.slot);
+        insights.push({
+          id: 'pattern-harmony',
+          label: 'Competing Pattern Scales',
+          status: 'warn',
+          detail: `Two medium-scale patterns without a shared color compete visually—swap one piece to solid or a subtle Herringbone / Micro-Dot texture.`,
+        });
+      }
+    }
+  } else if (patternedPieces.length >= 3) {
+    score -= 34;
+    hasPatternClash = true;
+    patternedPieces.forEach((p) => flaggedPatternSlots.add(p.slot));
+    insights.push({
+      id: 'pattern-harmony',
+      label: `Too Many Patterns (${patternedPieces.length})`,
+      status: 'fail',
+      detail: `Stacking ${patternedPieces.length} separate patterns overwhelms the eye—switch at least one garment back to a solid neutral anchor.`,
+    });
+  }
+
+  // Pattern Formality Coherence Check
+  if (patternedPieces.length > 0) {
+    const casualPattern = patternedPieces.find(
+      (p) => p.type === 'plaid' || p.type === 'horizontal-stripes'
+    );
+    const formalPattern = patternedPieces.find(
+      (p) => p.type === 'herringbone' || p.type === 'vertical-stripes'
+    );
+
+    const isFormalContext =
+      shoesType === 'dress-shoes' ||
+      (outerType === 'blazer' && bottomsType === 'wool-trousers');
+
+    if (casualPattern && isFormalContext) {
+      score -= 20;
+      hasPatternClash = true;
+      flaggedPatternSlots.add(casualPattern.slot);
+      insights.push({
+        id: 'pattern-formality',
+        label: 'Pattern Formality Clash',
+        status: 'warn',
+        detail: `${casualPattern.meta.label} leans distinctly casual next to formal tailoring or Dress Shoes—switch to fine Vertical Stripes, Herringbone, or Solid, or dress down footwear to Boots/Loafers.`,
+      });
+    } else if (formalPattern && bottomsType === 'shorts') {
+      score -= 10;
+      flaggedPatternSlots.add(formalPattern.slot);
+      insights.push({
+        id: 'pattern-formality',
+        label: 'Tailored Pattern on Casual Shorts',
+        status: 'warn',
+        detail: `${formalPattern.meta.label} reads dressy beside casual Shorts—keep patterns relaxed (like Breton stripes or solid twill) for warm-weather shorts.`,
+      });
+    }
+  }
+
   // Clamp score
   score = Math.max(15, Math.min(98, Math.round(score)));
 
@@ -1011,19 +1207,23 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     verdictTone = 'good';
     verdict = hasComplementaryAccent ? 'Confident Contrast' : 'Solid Everyday Match';
     summary =
-      hasSpecificClash
+      hasSpecificClash || hasPatternClash
         ? 'Mostly cohesive, though one subtle pairing tension could be polished with a quick swap.'
         : 'Wearable and well-grounded with room to sharpen contrast or unify undertones even further.';
   } else if (score >= 52) {
     verdictTone = 'caution';
     verdict = 'Needs Balance';
     summary =
-      'A few competing values or undertone mismatches soften the look—one targeted swap will lock it in.';
+      hasPatternClash
+        ? 'Competing pattern scales or pattern overload soften the look—grounding one slot in a solid will lock it in.'
+        : 'A few competing values or undertone mismatches soften the look—one targeted swap will lock it in.';
   } else {
     verdictTone = 'clash';
     verdict = 'Clashing / Too Busy';
     summary =
-      'Too many competing focal points or clashing undertones fight for attention. Anchor 2+ pieces with neutrals.';
+      hasPatternClash
+        ? 'Too many bold patterns or clashing tones compete at once. Anchor at least two layers in solid neutrals.'
+        : 'Too many competing focal points or clashing undertones fight for attention. Anchor 2+ pieces with neutrals.';
   }
 
   const proportions: ProportionSegment[] = pieces.map((p) => ({
@@ -1042,6 +1242,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     proportions,
     dominantShare,
     flaggedSlots,
+    flaggedPatternSlots,
   };
 }
 
@@ -1115,6 +1316,33 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
     ];
 
     const candidates: QuickSwap[] = [];
+
+    // Also test simplifying flagged patterned slots back to Solid
+    for (const pSlot of core.flaggedPatternSlots) {
+      const currentPat = getSlotPattern(outfit, pSlot);
+      if (currentPat.type === 'solid') continue;
+      const testOutfit: OutfitState = {
+        ...outfit,
+        patterns: {
+          ...(outfit.patterns ?? {}),
+          [pSlot]: { type: 'solid', color: currentPat.color },
+        },
+      };
+      const testEval = evaluateCore(testOutfit);
+      if (testEval.score - core.score >= 6) {
+        const colId = getSlotColorId(outfit, pSlot);
+        candidates.push({
+          slot: pSlot,
+          swapKind: 'pattern',
+          fromColorId: colId,
+          toColorId: colId,
+          fromPattern: currentPat.type,
+          toPattern: 'solid',
+          reason: `Switching ${SLOT_LABELS[pSlot]} from ${getPatternMeta(currentPat.type).label} to Solid calms the pattern tension immediately (+${testEval.score - core.score} pts).`,
+          projectedScore: testEval.score,
+        });
+      }
+    }
 
     for (const slot of prioritizedSlots) {
       const currentId = getSlotColorId(outfit, slot);

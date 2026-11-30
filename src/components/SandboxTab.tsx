@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
+  Check,
   CheckCircle2,
+  Grid2x2,
   Info,
   Lock,
   RotateCcw,
@@ -14,16 +17,20 @@ import {
 import {
   BaseGarmentType,
   BottomsGarmentType,
+  GARMENT_COLORS,
+  GarmentPatternType,
   GarmentSlot,
   MidGarmentType,
   OuterGarmentType,
   OutfitState,
+  PatternSlot,
   SLOT_LABELS,
   ShoesGarmentType,
   getColor,
   getDefaultBeltColor,
   getDefaultMidColor,
   getSlotColorId,
+  getSlotPattern,
   resolveGarmentTypes,
 } from '../data/colors';
 import {
@@ -38,7 +45,19 @@ import {
   getOuterMeta,
   getShoesMeta,
 } from '../data/garments';
-import { RuleStatus, VerdictTone, analyzeOutfit } from '../engine/matchAnalyzer';
+import {
+  GARMENT_PATTERNS,
+  PATTERN_COLOR_PRESETS,
+  getDefaultPatternColor,
+  getPatternMeta,
+  isPatternSlot,
+} from '../data/patterns';
+import {
+  QuickSwap,
+  RuleStatus,
+  VerdictTone,
+  analyzeOutfit,
+} from '../engine/matchAnalyzer';
 import {
   OutfitSuggestion,
   generateMatchingSuggestions,
@@ -52,6 +71,7 @@ interface SandboxTabProps {
   onChangeOutfit: (next: OutfitState) => void;
   loadedLabel: string | null;
   onClearLoadedLabel: () => void;
+  onOpenPatternGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -69,6 +89,7 @@ export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
   bottomsType: 'jeans',
   shoes: 'chocolate',
   shoesType: 'chelsea-boots',
+  patterns: {},
 };
 
 const ALL_SLOTS: GarmentSlot[] = [
@@ -122,17 +143,102 @@ function RuleStatusIcon({ status }: { status: RuleStatus }) {
   }
 }
 
+/** Tiny inline SVG pattern preview tile inside each Pattern selector pill */
+function MiniPatternSwatch({
+  type,
+  primaryHex,
+  secondaryHex,
+}: {
+  type: GarmentPatternType;
+  primaryHex: string;
+  secondaryHex: string;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const pid = `mini-${uid}`;
+
+  if (type === 'solid') {
+    return (
+      <span
+        className="h-4 w-4 shrink-0 rounded-[4px] border border-black/15"
+        style={{ backgroundColor: primaryHex }}
+      />
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      className="h-4 w-4 shrink-0 rounded-[4px] border border-black/15"
+      aria-hidden="true"
+    >
+      <defs>
+        {type === 'vertical-stripes' && (
+          <pattern id={pid} width="5" height="5" patternUnits="userSpaceOnUse">
+            <rect width="5" height="5" fill={primaryHex} />
+            <rect x="0" y="0" width="1.7" height="5" fill={secondaryHex} />
+          </pattern>
+        )}
+        {type === 'horizontal-stripes' && (
+          <pattern id={pid} width="6" height="5.5" patternUnits="userSpaceOnUse">
+            <rect width="6" height="5.5" fill={primaryHex} />
+            <rect x="0" y="0" width="6" height="2" fill={secondaryHex} />
+          </pattern>
+        )}
+        {type === 'plaid' && (
+          <pattern id={pid} width="12" height="12" patternUnits="userSpaceOnUse">
+            <rect width="12" height="12" fill={primaryHex} />
+            <rect x="0" y="0" width="4" height="12" fill={secondaryHex} fillOpacity="0.52" />
+            <rect x="0" y="0" width="12" height="4" fill={secondaryHex} fillOpacity="0.52" />
+            <rect x="8" y="0" width="1.1" height="12" fill={secondaryHex} fillOpacity="0.8" />
+            <rect x="0" y="8" width="12" height="1.1" fill={secondaryHex} fillOpacity="0.8" />
+          </pattern>
+        )}
+        {type === 'gingham' && (
+          <pattern id={pid} width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill={primaryHex} />
+            <rect x="0" y="0" width="4" height="8" fill={secondaryHex} fillOpacity="0.4" />
+            <rect x="0" y="0" width="8" height="4" fill={secondaryHex} fillOpacity="0.4" />
+            <rect x="0" y="0" width="4" height="4" fill={secondaryHex} fillOpacity="0.35" />
+          </pattern>
+        )}
+        {type === 'herringbone' && (
+          <pattern id={pid} width="8" height="6" patternUnits="userSpaceOnUse">
+            <rect width="8" height="6" fill={primaryHex} />
+            <path
+              d="M0 3 L4 0 L8 3 M0 6 L4 3 L8 6"
+              fill="none"
+              stroke={secondaryHex}
+              strokeWidth="1.2"
+              strokeOpacity="0.6"
+            />
+          </pattern>
+        )}
+        {type === 'micro-dot' && (
+          <pattern id={pid} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill={primaryHex} />
+            <circle cx="1.6" cy="1.6" r="0.85" fill={secondaryHex} />
+            <circle cx="4.6" cy="4.6" r="0.85" fill={secondaryHex} />
+          </pattern>
+        )}
+      </defs>
+      <rect width="18" height="18" fill={`url(#${pid})`} />
+    </svg>
+  );
+}
+
 export function SandboxTab({
   outfit,
   onChangeOutfit,
   loadedLabel,
   onClearLoadedLabel,
+  onOpenPatternGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const [activeSlot, setActiveSlot] = useState<GarmentSlot>(
     types.outerType !== 'none' ? 'jacket' : 'top'
   );
   const [lockedSlots, setLockedSlots] = useState<Set<GarmentSlot>>(() => new Set());
+  const [showAllPatternColors, setShowAllPatternColors] = useState(false);
   const [suggestionBanner, setSuggestionBanner] = useState<{
     anchorSummary: string;
     index: number;
@@ -222,7 +328,84 @@ export function SandboxTab({
 
   const handleSelectColor = (colorId: string) => {
     clearSuggestions();
-    onChangeOutfit({ ...outfit, [activeSlot]: colorId });
+    let nextPatterns = outfit.patterns;
+    if (isPatternSlot(activeSlot)) {
+      const currentPat = outfit.patterns?.[activeSlot];
+      if (currentPat && currentPat.type !== 'solid' && currentPat.color === colorId) {
+        nextPatterns = {
+          ...(outfit.patterns ?? {}),
+          [activeSlot]: {
+            type: currentPat.type,
+            color: getDefaultPatternColor(colorId, currentPat.type),
+          },
+        };
+      }
+    }
+    onChangeOutfit({ ...outfit, [activeSlot]: colorId, patterns: nextPatterns });
+  };
+
+  const handleSelectPatternType = (
+    slot: PatternSlot,
+    nextPatternType: GarmentPatternType
+  ) => {
+    clearSuggestions();
+    const primaryId = getSlotColorId(outfit, slot);
+    const existing = outfit.patterns?.[slot];
+    const nextColor =
+      nextPatternType === 'solid'
+        ? existing?.color ?? getDefaultPatternColor(primaryId, 'vertical-stripes')
+        : existing &&
+          existing.type !== 'solid' &&
+          existing.color !== primaryId &&
+          nextPatternType !== 'herringbone' &&
+          nextPatternType !== 'plaid'
+        ? existing.color
+        : getDefaultPatternColor(primaryId, nextPatternType);
+
+    onChangeOutfit({
+      ...outfit,
+      patterns: {
+        ...(outfit.patterns ?? {}),
+        [slot]: {
+          type: nextPatternType,
+          color: nextColor,
+        },
+      },
+    });
+  };
+
+  const handleSelectPatternColor = (slot: PatternSlot, secondaryColorId: string) => {
+    clearSuggestions();
+    const currentPat = getSlotPattern(outfit, slot);
+    onChangeOutfit({
+      ...outfit,
+      patterns: {
+        ...(outfit.patterns ?? {}),
+        [slot]: {
+          type: currentPat.type,
+          color: secondaryColorId,
+        },
+      },
+    });
+  };
+
+  const handleApplyQuickSwap = (swap: QuickSwap) => {
+    clearSuggestions();
+    if (swap.swapKind === 'pattern' && isPatternSlot(swap.slot)) {
+      const currentPat = getSlotPattern(outfit, swap.slot);
+      onChangeOutfit({
+        ...outfit,
+        patterns: {
+          ...(outfit.patterns ?? {}),
+          [swap.slot]: {
+            type: swap.toPattern ?? 'solid',
+            color: currentPat.color,
+          },
+        },
+      });
+      return;
+    }
+    onChangeOutfit({ ...outfit, [swap.slot]: swap.toColorId });
   };
 
   const handleSuggestMatch = () => {
@@ -328,6 +511,21 @@ export function SandboxTab({
     (slot === 'midLayer' && !hasMid) ||
     (slot === 'belt' && !hasBelt);
 
+  const activeSupportsPattern =
+    isPatternSlot(activeSlot) && !isSlotDisabled(activeSlot);
+  const activePattern = activeSupportsPattern
+    ? getSlotPattern(outfit, activeSlot)
+    : null;
+  const activePrimaryColorId = getSlotColorId(outfit, activeSlot);
+  const activePrimaryHex = getColor(activePrimaryColorId).hex;
+
+  const secondaryColorOptions = useMemo(() => {
+    const baseList = showAllPatternColors
+      ? GARMENT_COLORS.map((c) => c.id)
+      : PATTERN_COLOR_PRESETS;
+    return baseList.filter((id) => id !== activePrimaryColorId);
+  }, [showAllPatternColors, activePrimaryColorId]);
+
   return (
     <div className="space-y-6">
       {/* Top editorial intro bar */}
@@ -337,11 +535,11 @@ export function SandboxTab({
             01 / Interactive Outfit Sandbox
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
-            Compose silhouettes, layers, and garment tones.
+            Compose silhouettes, patterns, and garment tones.
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleSuggestMatch}
@@ -359,7 +557,7 @@ export function SandboxTab({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#AEAAA0]"
           >
             <Shuffle className="h-3.5 w-3.5" />
-            <span>Shuffle Colors</span>
+            <span>Shuffle</span>
           </button>
 
           <button
@@ -382,7 +580,7 @@ export function SandboxTab({
               <span className="h-2 w-2 rounded-full bg-[#1A1A19]" />
               <span>
                 Loaded <strong className="font-semibold text-[#1A1A19]">{loadedLabel}</strong> into
-                the Sandbox. Customize any garment type or color below.
+                the Sandbox. Customize any silhouette, pattern, or color below.
               </span>
             </div>
           ) : suggestionBanner ? (
@@ -416,7 +614,7 @@ export function SandboxTab({
 
       {/* Main 12-col editorial grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN (7 cols): Studio Canvas + Garment Library Controls */}
+        {/* LEFT COLUMN (7 cols): Studio Canvas + Garment Library, Pattern & Color Controls */}
         <div className="space-y-5 lg:col-span-7">
           {/* Studio Preview Card */}
           <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
@@ -534,7 +732,7 @@ export function SandboxTab({
             </div>
           </div>
 
-          {/* Expanded Garment Library & Color Controls */}
+          {/* Expanded Garment Library, Pattern & Color Controls */}
           <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
@@ -543,7 +741,7 @@ export function SandboxTab({
               <span className="text-[11px] text-[#66645E]">
                 {lockedCount > 0
                   ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
-                  : 'Select a slot to pick garment silhouette & color'}
+                  : 'Select a slot to pick silhouette, pattern & color'}
               </span>
             </div>
 
@@ -554,6 +752,10 @@ export function SandboxTab({
                 const isSelected = activeSlot === slot;
                 const isLocked = lockedSlots.has(slot) && !disabled;
                 const color = getColor(getSlotColorId(outfit, slot));
+                const slotPat =
+                  isPatternSlot(slot) && !disabled
+                    ? getSlotPattern(outfit, slot)
+                    : null;
 
                 return (
                   <div
@@ -576,18 +778,30 @@ export function SandboxTab({
                           {SLOT_LABELS[slot]}
                         </div>
                         <div className="mt-1 flex items-center gap-1.5">
-                          <span
-                            className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
-                            style={{
-                              backgroundColor: disabled ? 'transparent' : color.hex,
-                            }}
-                          />
+                          {disabled ? (
+                            <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15" />
+                          ) : slotPat && slotPat.type !== 'solid' ? (
+                            <MiniPatternSwatch
+                              type={slotPat.type}
+                              primaryHex={color.hex}
+                              secondaryHex={getColor(slotPat.color).hex}
+                            />
+                          ) : (
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                              style={{ backgroundColor: color.hex }}
+                            />
+                          )}
                           <span className="truncate text-xs font-semibold text-[#1A1A19]">
                             {getGarmentTypeSubtitle(slot)}
                           </span>
                         </div>
                         <div className="mt-0.5 truncate pl-5 text-[11px] text-[#66645E]">
-                          {disabled ? 'Optional — click to add' : color.shortName}
+                          {disabled
+                            ? 'Optional — click to add'
+                            : slotPat && slotPat.type !== 'solid'
+                            ? `${color.shortName} · ${getPatternMeta(slotPat.type).shortLabel}`
+                            : color.shortName}
                         </div>
                       </button>
 
@@ -622,11 +836,11 @@ export function SandboxTab({
               })}
             </div>
 
-            {/* Active Slot: Garment Type Selector + Color Swatch Picker */}
+            {/* Active Slot: Garment Type + Pattern + Color Controls */}
             <div className="space-y-4 border-t border-[#ECEAE4] pt-4">
               {/* Garment Type Pills */}
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[#1A1A19]">
                     {SLOT_LABELS[activeSlot]} Style
                   </h2>
@@ -753,21 +967,137 @@ export function SandboxTab({
                 </div>
               </div>
 
-              {/* Color Swatches (shown whenever active slot is enabled) */}
+              {/* Pattern Selector (Outer, Mid, Base Top, Bottoms) */}
+              {activeSupportsPattern && activePattern && isPatternSlot(activeSlot) && (
+                <div className="space-y-3 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Grid2x2 className="h-3.5 w-3.5 text-[#7A7770]" />
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                        Pattern
+                      </h3>
+                      <span className="font-mono text-[10px] text-[#8A8780]">
+                        • {getPatternMeta(activePattern.type).formalityLabel}
+                      </span>
+                    </div>
+
+                    {onOpenPatternGuide && (
+                      <button
+                        type="button"
+                        onClick={onOpenPatternGuide}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5E5C56] transition hover:text-[#1A1A19]"
+                      >
+                        <span>Pattern Mixing 101</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Pattern Type Pills with Live Mini Swatches */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {GARMENT_PATTERNS.map((pat) => {
+                      const isSelected = activePattern.type === pat.id;
+                      const previewSecondaryHex = getColor(
+                        isSelected
+                          ? activePattern.color
+                          : getDefaultPatternColor(activePrimaryColorId, pat.id)
+                      ).hex;
+                      return (
+                        <button
+                          key={pat.id}
+                          type="button"
+                          onClick={() => handleSelectPatternType(activeSlot, pat.id)}
+                          title={pat.note}
+                          className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                            isSelected
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                          }`}
+                        >
+                          <MiniPatternSwatch
+                            type={pat.id}
+                            primaryHex={activePrimaryHex}
+                            secondaryHex={previewSecondaryHex}
+                          />
+                          <span>{pat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Secondary Pattern Color Picker (when non-solid pattern is selected) */}
+                  {activePattern.type !== 'solid' && (
+                    <div className="rounded-xl border border-[#EAE8E1] bg-[#FAF9F6] p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.09em] text-[#7A7770]">
+                            Pattern Accent Color
+                          </span>
+                          <span className="font-semibold text-[#1A1A19]">
+                            {getColor(activePattern.color).name}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAllPatternColors((v) => !v)}
+                          className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] hover:text-[#1A1A19]"
+                        >
+                          {showAllPatternColors ? 'Curated (14)' : 'Show All (23)'}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {secondaryColorOptions.map((cid) => {
+                          const c = getColor(cid);
+                          const selected = activePattern.color === cid;
+                          const isLight = c.value >= 72;
+                          return (
+                            <button
+                              key={cid}
+                              type="button"
+                              onClick={() => handleSelectPatternColor(activeSlot, cid)}
+                              title={`Pattern color: ${c.name}`}
+                              className={`group relative flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                                selected
+                                  ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                  : 'border-black/15 hover:scale-105'
+                              }`}
+                              style={{ backgroundColor: c.hex }}
+                            >
+                              {selected && (
+                                <Check
+                                  className={`h-3.5 w-3.5 ${
+                                    isLight ? 'text-[#1A1A19]' : 'text-white'
+                                  }`}
+                                  strokeWidth={2.7}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Primary Color Swatches */}
               {!isSlotDisabled(activeSlot) ? (
                 <div className="border-t border-[#ECEAE4] pt-4">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
-                    Color for {getGarmentTypeSubtitle(activeSlot)}
+                    {activePattern && activePattern.type !== 'solid'
+                      ? `Base Color for ${getGarmentTypeSubtitle(activeSlot)}`
+                      : `Color for ${getGarmentTypeSubtitle(activeSlot)}`}
                   </h3>
                   <ColorSwatchPicker
-                    selectedColorId={getSlotColorId(outfit, activeSlot)}
+                    selectedColorId={activePrimaryColorId}
                     onSelect={handleSelectColor}
                   />
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
                   Pick a {SLOT_LABELS[activeSlot].toLowerCase()} style above to add it to
-                  your outfit and choose its color.
+                  your outfit and choose its pattern and color.
                 </div>
               )}
             </div>
@@ -816,10 +1146,10 @@ export function SandboxTab({
               />
             </div>
 
-            {/* Practical Fashion & Formality Rules Breakdown */}
+            {/* Practical Fashion, Pattern & Formality Rules Breakdown */}
             <div className="mt-6 space-y-2.5">
               <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7A7770]">
-                Color, Formality &amp; Layering Analysis
+                Color, Pattern &amp; Formality Analysis
               </h3>
               <div className="space-y-2">
                 {analysis.insights.map((insight) => (
@@ -847,7 +1177,7 @@ export function SandboxTab({
               </div>
             </div>
 
-            {/* Actionable Quick Swaps */}
+            {/* Actionable Quick Swaps (Color + Pattern Swaps!) */}
             {analysis.swaps.length > 0 && (
               <div className="mt-6 border-t border-[#ECEAE4] pt-5">
                 <div className="mb-3 flex items-center justify-between">
@@ -861,9 +1191,10 @@ export function SandboxTab({
                   {analysis.swaps.map((swap) => {
                     const fromColor = getColor(swap.fromColorId);
                     const toColor = getColor(swap.toColorId);
+                    const isPatternSwap = swap.swapKind === 'pattern';
                     return (
                       <div
-                        key={`${swap.slot}-${swap.toColorId}`}
+                        key={`${swap.slot}-${swap.swapKind ?? 'color'}-${swap.toColorId}-${swap.toPattern ?? ''}`}
                         className="rounded-xl border border-[#E2E0D8] bg-[#FAF9F6] p-3.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -871,29 +1202,41 @@ export function SandboxTab({
                             <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
                               {SLOT_LABELS[swap.slot].split(' ')[0]}
                             </span>
-                            <span className="inline-flex items-center gap-1 font-medium text-[#55534D]">
-                              <span
-                                className="h-3 w-3 rounded-full border border-black/15"
-                                style={{ backgroundColor: fromColor.hex }}
-                              />
-                              {fromColor.shortName}
-                            </span>
-                            <ArrowRight className="h-3 w-3 text-[#8A8780]" />
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#1A1A19]">
-                              <span
-                                className="h-3 w-3 rounded-full border border-black/15"
-                                style={{ backgroundColor: toColor.hex }}
-                              />
-                              {toColor.shortName}
-                            </span>
+
+                            {isPatternSwap ? (
+                              <>
+                                <span className="font-medium text-[#55534D]">
+                                  {getPatternMeta(swap.fromPattern ?? 'plaid').shortLabel}
+                                </span>
+                                <ArrowRight className="h-3 w-3 text-[#8A8780]" />
+                                <span className="font-semibold text-[#1A1A19]">
+                                  Solid
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="inline-flex items-center gap-1 font-medium text-[#55534D]">
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-black/15"
+                                    style={{ backgroundColor: fromColor.hex }}
+                                  />
+                                  {fromColor.shortName}
+                                </span>
+                                <ArrowRight className="h-3 w-3 text-[#8A8780]" />
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#1A1A19]">
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-black/15"
+                                    style={{ backgroundColor: toColor.hex }}
+                                  />
+                                  {toColor.shortName}
+                                </span>
+                              </>
+                            )}
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => {
-                              onChangeOutfit({ ...outfit, [swap.slot]: swap.toColorId });
-                              clearSuggestions();
-                            }}
+                            onClick={() => handleApplyQuickSwap(swap)}
                             className="rounded-full bg-[#1A1A19] px-3 py-1 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
                           >
                             Apply ({swap.projectedScore})
@@ -912,9 +1255,9 @@ export function SandboxTab({
             {analysis.swaps.length === 0 &&
               (analysis.verdictTone === 'great' || analysis.verdictTone === 'good') && (
                 <div className="mt-5 rounded-xl border border-[#DCE5DA] bg-[#F5F9F4] p-3.5 text-xs leading-relaxed text-[#2F4D34]">
-                  <strong className="font-semibold">Stylist&apos;s Note:</strong> Both your
-                  color balance and garment formality are dialed in. Try adding a Mid Layer or
-                  locking a piece and clicking <em>Suggest Matching Piece</em>.
+                  <strong className="font-semibold">Stylist&apos;s Note:</strong> Your color
+                  balance, pattern scale, and formality are all dialed in. Try adding a subtle
+                  Herringbone weave or Striped Oxford to test pattern mixing.
                 </div>
               )}
 
@@ -922,9 +1265,8 @@ export function SandboxTab({
               (analysis.verdictTone === 'caution' || analysis.verdictTone === 'clash') && (
                 <div className="mt-5 rounded-xl border border-[#EAD8BF] bg-[#FDF9F3] p-3.5 text-xs leading-relaxed text-[#6E4518]">
                   <strong className="font-semibold">Stylist&apos;s Note:</strong> Your color
-                  palette itself works well—adjust one of your garment silhouettes (such as
-                  Bottoms, Shoes, or Collar style) to resolve the formality or layering friction
-                  noted above.
+                  palette itself works well—adjust one of your garment silhouettes or pattern
+                  formality levels to resolve the mismatch noted above.
                 </div>
               )}
           </div>
