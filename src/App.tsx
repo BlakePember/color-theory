@@ -64,6 +64,7 @@ export function App() {
       hasBelt: nextOutfit.hasBelt ?? prev.hasBelt ?? true,
       belt: nextOutfit.belt ?? getDefaultBeltColor(nextOutfit),
       patterns: nextOutfit.patterns ? { ...nextOutfit.patterns } : {},
+      accessories: nextOutfit.accessories ? { ...nextOutfit.accessories } : undefined,
     }));
     setLoadedLabel(label);
     setActiveTab('sandbox');
@@ -106,6 +107,11 @@ export function App() {
             onClearLoadedLabel={() => setLoadedLabel(null)}
             onOpenPatternGuide={() => {
               setGuideSection('patterns');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAccessoryGuide={() => {
+              setGuideSection('accessories');
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}

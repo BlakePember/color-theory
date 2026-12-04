@@ -13,6 +13,7 @@ import {
   SlotPattern,
   getDefaultPatternColor,
 } from './patterns';
+import { OutfitAccessories } from './accessories';
 
 export type {
   BaseGarmentType,
@@ -21,6 +22,7 @@ export type {
   GarmentSlot,
   MidGarmentType,
   OuterGarmentType,
+  OutfitAccessories,
   PatternSlot,
   ShoesGarmentType,
   SlotPattern,
@@ -84,6 +86,7 @@ export interface OutfitState {
   shoes: string;
   shoesType?: ShoesGarmentType;
   patterns?: Partial<Record<PatternSlot, SlotPattern>>;
+  accessories?: OutfitAccessories;
 }
 
 export const GARMENT_COLORS: GarmentColor[] = [

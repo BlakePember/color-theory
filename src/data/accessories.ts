@@ -1,0 +1,393 @@
+import { OutfitState, getColor, getDefaultBeltColor } from './colors';
+
+export type NeckwearType = 'none' | 'necktie' | 'knit-tie' | 'bow-tie' | 'scarf';
+export type NeckwearPatternType = 'solid' | 'repp-stripes' | 'micro-dot' | 'plaid';
+
+export type BeltStyleType = 'none' | 'dress-leather' | 'casual-leather' | 'braided';
+
+export type WatchType = 'none' | 'leather-strap' | 'metal-bracelet' | 'field-canvas';
+
+export type MetalFinish = 'silver' | 'gold';
+
+export type PocketSquarePatternType = 'solid' | 'bordered' | 'micro-dot' | 'plaid';
+
+export type AccessoryFocus = 'neckwear' | 'belt' | 'watch' | 'pocketSquare';
+
+export interface OutfitAccessories {
+  neckwear?: {
+    type: NeckwearType;
+    color: string;
+    pattern: NeckwearPatternType;
+    patternColor: string;
+  };
+  beltStyle?: BeltStyleType;
+  beltMetal?: MetalFinish;
+  watch?: {
+    type: WatchType;
+    strapColor: string;
+    metal: MetalFinish;
+  };
+  hardwareFinish?: MetalFinish;
+  pocketSquare?: {
+    enabled: boolean;
+    color: string;
+    pattern: PocketSquarePatternType;
+    patternColor: string;
+  };
+}
+
+export interface ResolvedAccessories {
+  neckwear: {
+    type: NeckwearType;
+    color: string;
+    pattern: NeckwearPatternType;
+    patternColor: string;
+  };
+  beltStyle: BeltStyleType;
+  beltMetal: MetalFinish;
+  watch: {
+    type: WatchType;
+    strapColor: string;
+    metal: MetalFinish;
+  };
+  hardwareFinish: MetalFinish;
+  pocketSquare: {
+    enabled: boolean;
+    color: string;
+    pattern: PocketSquarePatternType;
+    patternColor: string;
+  };
+}
+
+export const NECKWEAR_TYPES: {
+  id: NeckwearType;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  note: string;
+}[] = [
+  { id: 'none', label: 'None', shortLabel: 'None', formality: 0, note: 'Open collar' },
+  {
+    id: 'necktie',
+    label: 'Necktie',
+    shortLabel: 'Necktie',
+    formality: 4.5,
+    note: 'Classic silk blade; tailored & business ready',
+  },
+  {
+    id: 'knit-tie',
+    label: 'Knit Tie',
+    shortLabel: 'Knit Tie',
+    formality: 3.4,
+    note: 'Square-bottom textured knit; smart-casual hero',
+  },
+  {
+    id: 'bow-tie',
+    label: 'Bow Tie',
+    shortLabel: 'Bow Tie',
+    formality: 4.4,
+    note: 'Structured winged knot; sharp evening or ivy flair',
+  },
+  {
+    id: 'scarf',
+    label: 'Scarf',
+    shortLabel: 'Scarf',
+    formality: 2.8,
+    note: 'Draped wool/cashmere neck layer; easy 10% accent',
+  },
+];
+
+export const NECKWEAR_PATTERNS: {
+  id: NeckwearPatternType;
+  label: string;
+  shortLabel: string;
+  scale: 'none' | 'micro' | 'medium' | 'bold';
+}[] = [
+  { id: 'solid', label: 'Solid', shortLabel: 'Solid', scale: 'none' },
+  { id: 'repp-stripes', label: 'Repp / Diagonal Stripes', shortLabel: 'Repp Stripe', scale: 'medium' },
+  { id: 'micro-dot', label: 'Micro-Dot', shortLabel: 'Micro-Dot', scale: 'micro' },
+  { id: 'plaid', label: 'Plaid', shortLabel: 'Plaid', scale: 'bold' },
+];
+
+export const BELT_STYLES: {
+  id: BeltStyleType;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  isLeather: boolean;
+  note: string;
+}[] = [
+  { id: 'none', label: 'None', shortLabel: 'None', formality: 0, isLeather: false, note: 'No belt' },
+  {
+    id: 'dress-leather',
+    label: 'Leather Dress Belt',
+    shortLabel: 'Dress Belt',
+    formality: 4.5,
+    isLeather: true,
+    note: 'Slim smooth leather & sleek frame buckle',
+  },
+  {
+    id: 'casual-leather',
+    label: 'Casual Leather Belt',
+    shortLabel: 'Casual Leather',
+    formality: 2.8,
+    isLeather: true,
+    note: 'Full-grain stitched strap for jeans & chinos',
+  },
+  {
+    id: 'braided',
+    label: 'Braided Belt',
+    shortLabel: 'Braided',
+    formality: 2.2,
+    isLeather: false,
+    note: 'Textured woven strap; relaxes leather rules',
+  },
+];
+
+export const WATCH_TYPES: {
+  id: WatchType;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  note: string;
+}[] = [
+  { id: 'none', label: 'None', shortLabel: 'None', formality: 0, note: 'Bare wrist' },
+  {
+    id: 'leather-strap',
+    label: 'Leather-Strap Watch',
+    shortLabel: 'Leather Watch',
+    formality: 4.0,
+    note: 'Classic dress or everyday leather strap (align with belt & shoes)',
+  },
+  {
+    id: 'metal-bracelet',
+    label: 'Metal Bracelet Watch',
+    shortLabel: 'Metal Watch',
+    formality: 3.7,
+    note: 'Versatile steel or gold link bracelet (align metal with buckle)',
+  },
+  {
+    id: 'field-canvas',
+    label: 'Field / Canvas Watch',
+    shortLabel: 'Field Watch',
+    formality: 2.0,
+    note: 'Rugged woven NATO/canvas strap for casual looks',
+  },
+];
+
+export const POCKET_SQUARE_PATTERNS: {
+  id: PocketSquarePatternType;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'solid', label: 'Solid', shortLabel: 'Solid' },
+  { id: 'bordered', label: 'Contrast Border', shortLabel: 'Bordered' },
+  { id: 'micro-dot', label: 'Micro-Dot', shortLabel: 'Micro-Dot' },
+  { id: 'plaid', label: 'Plaid', shortLabel: 'Plaid' },
+];
+
+export const METAL_FINISHES: {
+  id: MetalFinish;
+  label: string;
+  shortLabel: string;
+  hex: string;
+  strokeHex: string;
+}[] = [
+  {
+    id: 'silver',
+    label: 'Silver / Steel',
+    shortLabel: 'Silver',
+    hex: '#C4C8CE',
+    strokeHex: '#6F757D',
+  },
+  {
+    id: 'gold',
+    label: 'Gold / Brass',
+    shortLabel: 'Gold',
+    hex: '#CCA656',
+    strokeHex: '#84672A',
+  },
+];
+
+/** Curated leather & webbing tones surfaced for Belt & Leather Watch Strap */
+export const BELT_TONE_PRESETS: { id: string; label: string }[] = [
+  { id: 'black', label: 'Black' },
+  { id: 'chocolate', label: 'Dark Brown' },
+  { id: 'cognac', label: 'Cognac / Tan' },
+  { id: 'camel', label: 'Suede Tan' },
+  { id: 'burgundy', label: 'Oxblood' },
+  { id: 'navy', label: 'Navy' },
+  { id: 'olive', label: 'Olive' },
+  { id: 'stone', label: 'Stone' },
+];
+
+export const WATCH_STRAP_LEATHER_PRESETS: { id: string; label: string }[] = [
+  { id: 'black', label: 'Black' },
+  { id: 'chocolate', label: 'Dark Brown' },
+  { id: 'cognac', label: 'Cognac / Tan' },
+  { id: 'burgundy', label: 'Oxblood' },
+  { id: 'navy', label: 'Navy' },
+];
+
+export const WATCH_STRAP_FIELD_PRESETS: { id: string; label: string }[] = [
+  { id: 'olive', label: 'Olive' },
+  { id: 'navy', label: 'Navy' },
+  { id: 'khaki', label: 'Khaki' },
+  { id: 'charcoal', label: 'Charcoal' },
+  { id: 'black', label: 'Black' },
+  { id: 'burgundy', label: 'Burgundy' },
+];
+
+export const NECKWEAR_COLOR_PRESETS: string[] = [
+  'burgundy',
+  'navy',
+  'forest-green',
+  'charcoal',
+  'black',
+  'terracotta',
+  'camel',
+  'chocolate',
+  'plum',
+  'olive',
+  'slate-blue',
+  'mustard',
+  'cream',
+  'heather-gray',
+  'dusty-rose',
+];
+
+export const POCKET_SQUARE_COLOR_PRESETS: string[] = [
+  'white',
+  'cream',
+  'sky-blue',
+  'burgundy',
+  'navy',
+  'terracotta',
+  'camel',
+  'forest-green',
+  'sage',
+  'mustard',
+  'dusty-rose',
+  'plum',
+  'charcoal',
+];
+
+export function getMetalMeta(finish: MetalFinish) {
+  return METAL_FINISHES.find((m) => m.id === finish) ?? METAL_FINISHES[0];
+}
+
+export function getNeckwearMeta(type: NeckwearType) {
+  return NECKWEAR_TYPES.find((n) => n.id === type) ?? NECKWEAR_TYPES[0];
+}
+
+export function getNeckwearPatternMeta(pattern: NeckwearPatternType) {
+  return NECKWEAR_PATTERNS.find((p) => p.id === pattern) ?? NECKWEAR_PATTERNS[0];
+}
+
+export function getBeltStyleMeta(style: BeltStyleType) {
+  return BELT_STYLES.find((b) => b.id === style) ?? BELT_STYLES[0];
+}
+
+export function getWatchMeta(type: WatchType) {
+  return WATCH_TYPES.find((w) => w.id === type) ?? WATCH_TYPES[0];
+}
+
+export function getDefaultNeckwearPatternColor(primaryId: string): string {
+  const c = getColor(primaryId);
+  if (primaryId === 'navy' || primaryId === 'forest-green') return 'burgundy';
+  if (primaryId === 'burgundy') return 'navy';
+  if (primaryId === 'charcoal' || primaryId === 'black') return 'white';
+  if (c.value <= 45) return c.undertone === 'warm' ? 'cream' : 'white';
+  return 'navy';
+}
+
+export function getDefaultPocketSquarePatternColor(primaryId: string): string {
+  if (primaryId === 'white' || primaryId === 'cream') return 'navy';
+  return 'white';
+}
+
+export type LeatherFamily = 'black' | 'dark-brown' | 'tan-cognac' | 'oxblood' | 'non-leather';
+
+export function getLeatherFamily(colorId: string): LeatherFamily {
+  if (colorId === 'black' || colorId === 'charcoal') return 'black';
+  if (colorId === 'chocolate') return 'dark-brown';
+  if (colorId === 'cognac' || colorId === 'camel') return 'tan-cognac';
+  if (colorId === 'burgundy') return 'oxblood';
+  return 'non-leather';
+}
+
+export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
+  const raw = outfit.accessories;
+  const beltColorId = outfit.belt ?? getDefaultBeltColor(outfit);
+  const beltColor = getColor(beltColorId);
+
+  const inferredHardware: MetalFinish =
+    raw?.hardwareFinish ??
+    (beltColor.undertone === 'warm' ? 'gold' : 'silver');
+
+  const beltStyle: BeltStyleType = outfit.hasBelt
+    ? raw?.beltStyle && raw.beltStyle !== 'none'
+      ? raw.beltStyle
+      : outfit.bottomsType === 'wool-trousers' || outfit.shoesType === 'dress-shoes'
+      ? 'dress-leather'
+      : 'casual-leather'
+    : 'none';
+
+  const beltMetal: MetalFinish = raw?.beltMetal ?? inferredHardware;
+
+  const neckRaw = raw?.neckwear;
+  const neckColor = neckRaw?.color ?? 'burgundy';
+  const neckPattern = neckRaw?.pattern ?? 'solid';
+  const neckPatternColor =
+    neckRaw?.patternColor && neckRaw.patternColor !== neckColor
+      ? neckRaw.patternColor
+      : getDefaultNeckwearPatternColor(neckColor);
+
+  const watchRaw = raw?.watch;
+  const watchType: WatchType = watchRaw?.type ?? 'none';
+  const watchStrapColor =
+    watchRaw?.strapColor ??
+    (watchType === 'field-canvas' ? 'olive' : beltColorId);
+  const watchMetal: MetalFinish = watchRaw?.metal ?? inferredHardware;
+
+  const psRaw = raw?.pocketSquare;
+  const psColor = psRaw?.color ?? 'white';
+  const psPattern = psRaw?.pattern ?? 'bordered';
+  const psPatternColor =
+    psRaw?.patternColor && psRaw.patternColor !== psColor
+      ? psRaw.patternColor
+      : getDefaultPocketSquarePatternColor(psColor);
+
+  return {
+    neckwear: {
+      type: neckRaw?.type ?? 'none',
+      color: neckColor,
+      pattern: neckPattern,
+      patternColor: neckPatternColor,
+    },
+    beltStyle,
+    beltMetal,
+    watch: {
+      type: watchType,
+      strapColor: watchStrapColor,
+      metal: watchMetal,
+    },
+    hardwareFinish: inferredHardware,
+    pocketSquare: {
+      enabled: Boolean(psRaw?.enabled),
+      color: psColor,
+      pattern: psPattern,
+      patternColor: psPatternColor,
+    },
+  };
+}
+
+export function countActiveAccessories(outfit: OutfitState): number {
+  const acc = resolveAccessories(outfit);
+  let count = 0;
+  if (acc.neckwear.type !== 'none') count++;
+  if (acc.beltStyle !== 'none') count++;
+  if (acc.watch.type !== 'none') count++;
+  if (acc.pocketSquare.enabled) count++;
+  return count;
+}

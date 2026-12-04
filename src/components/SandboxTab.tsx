@@ -9,11 +9,19 @@ import {
   Info,
   Lock,
   RotateCcw,
+  Shirt,
   Shuffle,
   Sparkles,
   Unlock,
+  Watch,
   XCircle,
 } from 'lucide-react';
+import {
+  AccessoryFocus,
+  countActiveAccessories,
+  resolveAccessories,
+} from '../data/accessories';
+import { AccessoriesPanel } from './AccessoriesPanel';
 import {
   BaseGarmentType,
   BottomsGarmentType,
@@ -72,6 +80,7 @@ interface SandboxTabProps {
   loadedLabel: string | null;
   onClearLoadedLabel: () => void;
   onOpenPatternGuide?: () => void;
+  onOpenAccessoryGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -90,7 +99,25 @@ export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
   shoes: 'chocolate',
   shoesType: 'chelsea-boots',
   patterns: {},
+  accessories: {
+    beltStyle: 'casual-leather',
+    beltMetal: 'gold',
+    hardwareFinish: 'gold',
+    watch: {
+      type: 'leather-strap',
+      strapColor: 'chocolate',
+      metal: 'gold',
+    },
+  },
 };
+
+const GARMENT_SLOTS: GarmentSlot[] = [
+  'jacket',
+  'midLayer',
+  'top',
+  'bottoms',
+  'shoes',
+];
 
 const ALL_SLOTS: GarmentSlot[] = [
   'jacket',
@@ -232,11 +259,14 @@ export function SandboxTab({
   loadedLabel,
   onClearLoadedLabel,
   onOpenPatternGuide,
+  onOpenAccessoryGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
+  const [editorMode, setEditorMode] = useState<'garments' | 'accessories'>('garments');
   const [activeSlot, setActiveSlot] = useState<GarmentSlot>(
     types.outerType !== 'none' ? 'jacket' : 'top'
   );
+  const [activeAccessory, setActiveAccessory] = useState<AccessoryFocus>('neckwear');
   const [lockedSlots, setLockedSlots] = useState<Set<GarmentSlot>>(() => new Set());
   const [showAllPatternColors, setShowAllPatternColors] = useState(false);
   const [suggestionBanner, setSuggestionBanner] = useState<{
@@ -254,6 +284,10 @@ export function SandboxTab({
   const hasOuter = types.outerType !== 'none';
   const hasMid = types.midType !== 'none';
   const hasBelt = Boolean(outfit.hasBelt);
+  const activeAccessoryCount = useMemo(
+    () => countActiveAccessories(outfit),
+    [outfit]
+  );
 
   const analysis = useMemo(() => analyzeOutfit(outfit), [outfit]);
   const vStyle = verdictStyles(analysis.verdictTone);
@@ -317,13 +351,25 @@ export function SandboxTab({
 
   const handleToggleBelt = (enable?: boolean) => {
     const nextHasBelt = enable ?? !hasBelt;
+    const acc = resolveAccessories(outfit);
     clearSuggestions();
     onChangeOutfit({
       ...outfit,
       hasBelt: nextHasBelt,
       belt: outfit.belt ?? getDefaultBeltColor(outfit),
+      accessories: {
+        ...acc,
+        beltStyle: nextHasBelt
+          ? acc.beltStyle === 'none'
+            ? 'casual-leather'
+            : acc.beltStyle
+          : 'none',
+      },
     });
-    if (nextHasBelt) setActiveSlot('belt');
+    if (nextHasBelt) {
+      setEditorMode('accessories');
+      setActiveAccessory('belt');
+    }
   };
 
   const handleSelectColor = (colorId: string) => {
@@ -391,6 +437,61 @@ export function SandboxTab({
 
   const handleApplyQuickSwap = (swap: QuickSwap) => {
     clearSuggestions();
+    if (swap.swapKind === 'accessory') {
+      const acc = resolveAccessories(outfit);
+      if (swap.accessoryAction === 'sync-metals') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            beltMetal: acc.watch.metal,
+            hardwareFinish: acc.watch.metal,
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'pocket-square-white') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            pocketSquare: {
+              enabled: true,
+              color: 'white',
+              pattern: 'bordered',
+              patternColor: acc.neckwear.color,
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'tie-darker') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            neckwear: {
+              ...acc.neckwear,
+              color: swap.toColorId,
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'watch-strap-match') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            watch: {
+              ...acc.watch,
+              strapColor: swap.toColorId,
+            },
+          },
+        });
+        return;
+      }
+    }
     if (swap.swapKind === 'pattern' && isPatternSlot(swap.slot)) {
       const currentPat = getSlotPattern(outfit, swap.slot);
       onChangeOutfit({
@@ -684,9 +785,22 @@ export function SandboxTab({
               <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 border-b border-r border-[#C7C4B9]" />
               <OutfitSilhouette
                 outfit={outfit}
-                activeSlot={activeSlot}
+                activeSlot={editorMode === 'garments' ? activeSlot : null}
+                activeAccessory={editorMode === 'accessories' ? activeAccessory : null}
                 lockedSlots={lockedSlots}
-                onSelectSlot={(slot) => setActiveSlot(slot)}
+                onSelectSlot={(slot) => {
+                  if (slot === 'belt') {
+                    setEditorMode('accessories');
+                    setActiveAccessory('belt');
+                  } else {
+                    setEditorMode('garments');
+                    setActiveSlot(slot);
+                  }
+                }}
+                onSelectAccessory={(focus) => {
+                  setEditorMode('accessories');
+                  setActiveAccessory(focus);
+                }}
                 size="lg"
                 showLabels
               />
@@ -732,22 +846,74 @@ export function SandboxTab({
             </div>
           </div>
 
-          {/* Expanded Garment Library, Pattern & Color Controls */}
+          {/* Expanded Garment Library & Tabbed Accessories Card */}
           <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-                Garment Slots (6)
-              </span>
+            {/* Clean 2-Tab Editorial Mode Switcher: Garments vs Accessories */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-4">
+              <div className="inline-flex rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('garments')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                    editorMode === 'garments'
+                      ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                      : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+                  }`}
+                >
+                  <Shirt className="h-3.5 w-3.5" />
+                  <span>Garments (5)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('accessories')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                    editorMode === 'accessories'
+                      ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                      : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+                  }`}
+                >
+                  <Watch className="h-3.5 w-3.5" />
+                  <span>Accessories</span>
+                  {activeAccessoryCount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] leading-none ${
+                        editorMode === 'accessories'
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'bg-white text-[#1A1A19]'
+                      }`}
+                    >
+                      {activeAccessoryCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
               <span className="text-[11px] text-[#66645E]">
-                {lockedCount > 0
-                  ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
-                  : 'Select a slot to pick silhouette, pattern & color'}
+                {editorMode === 'garments'
+                  ? lockedCount > 0
+                    ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
+                    : 'Pick silhouette, pattern & color'
+                  : 'Ties, belts, watch, hardware & pocket square'}
               </span>
             </div>
 
-            {/* 6 Slot Cards (3x2 grid) */}
+            {editorMode === 'accessories' ? (
+              <AccessoriesPanel
+                outfit={outfit}
+                activeFocus={activeAccessory}
+                onSelectFocus={setActiveAccessory}
+                onChangeOutfit={(next) => {
+                  clearSuggestions();
+                  onChangeOutfit(next);
+                }}
+                onOpenAccessoryGuide={onOpenAccessoryGuide}
+              />
+            ) : (
+              <>
+            {/* 5 Main Garment Slot Cards */}
             <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {ALL_SLOTS.map((slot) => {
+              {GARMENT_SLOTS.map((slot) => {
                 const disabled = isSlotDisabled(slot);
                 const isSelected = activeSlot === slot;
                 const isLocked = lockedSlots.has(slot) && !disabled;
@@ -1101,6 +1267,8 @@ export function SandboxTab({
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -1192,18 +1360,25 @@ export function SandboxTab({
                     const fromColor = getColor(swap.fromColorId);
                     const toColor = getColor(swap.toColorId);
                     const isPatternSwap = swap.swapKind === 'pattern';
+                    const isAccessorySwap = swap.swapKind === 'accessory';
                     return (
                       <div
-                        key={`${swap.slot}-${swap.swapKind ?? 'color'}-${swap.toColorId}-${swap.toPattern ?? ''}`}
+                        key={`${swap.slot}-${swap.swapKind ?? 'color'}-${swap.accessoryAction ?? ''}-${swap.toColorId}-${swap.toPattern ?? ''}`}
                         className="rounded-xl border border-[#E2E0D8] bg-[#FAF9F6] p-3.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-xs">
                             <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
-                              {SLOT_LABELS[swap.slot].split(' ')[0]}
+                              {isAccessorySwap
+                                ? 'Accessory'
+                                : SLOT_LABELS[swap.slot].split(' ')[0]}
                             </span>
 
-                            {isPatternSwap ? (
+                            {isAccessorySwap ? (
+                              <span className="font-semibold text-[#1A1A19]">
+                                {swap.accessoryLabel}
+                              </span>
+                            ) : isPatternSwap ? (
                               <>
                                 <span className="font-medium text-[#55534D]">
                                   {getPatternMeta(swap.fromPattern ?? 'plaid').shortLabel}

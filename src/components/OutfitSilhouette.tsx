@@ -12,6 +12,14 @@ import {
   resolveGarmentTypes,
 } from '../data/colors';
 import {
+  AccessoryFocus,
+  NeckwearPatternType,
+  PocketSquarePatternType,
+  getMetalMeta,
+  getNeckwearMeta,
+  resolveAccessories,
+} from '../data/accessories';
+import {
   getBaseMeta,
   getBottomsMeta,
   getMidMeta,
@@ -28,9 +36,11 @@ import {
 interface OutfitSilhouetteProps {
   outfit: OutfitState;
   activeSlot?: GarmentSlot | null;
+  activeAccessory?: AccessoryFocus | null;
   lockedSlots?: Set<GarmentSlot>;
   missingSlot?: GarmentSlot | null;
   onSelectSlot?: (slot: GarmentSlot) => void;
+  onSelectAccessory?: (accessory: AccessoryFocus) => void;
   size?: 'sm' | 'md' | 'lg';
   showLabels?: boolean;
 }
@@ -54,21 +64,9 @@ function SvgGarmentPatternDef({
     const pitch = slot === 'bottoms' ? 9 : 7;
     const stripeW = slot === 'bottoms' ? 1.5 : 2.1;
     return (
-      <pattern
-        id={id}
-        width={pitch}
-        height={pitch}
-        patternUnits="userSpaceOnUse"
-      >
+      <pattern id={id} width={pitch} height={pitch} patternUnits="userSpaceOnUse">
         <rect width={pitch} height={pitch} fill={primaryHex} />
-        <rect
-          x="0"
-          y="0"
-          width={stripeW}
-          height={pitch}
-          fill={secondaryHex}
-          fillOpacity="0.88"
-        />
+        <rect x="0" y="0" width={stripeW} height={pitch} fill={secondaryHex} fillOpacity="0.88" />
       </pattern>
     );
   }
@@ -77,14 +75,7 @@ function SvgGarmentPatternDef({
     return (
       <pattern id={id} width="12" height="10.5" patternUnits="userSpaceOnUse">
         <rect width="12" height="10.5" fill={primaryHex} />
-        <rect
-          x="0"
-          y="0"
-          width="12"
-          height="3.3"
-          fill={secondaryHex}
-          fillOpacity="0.9"
-        />
+        <rect x="0" y="0" width="12" height="3.3" fill={secondaryHex} fillOpacity="0.9" />
       </pattern>
     );
   }
@@ -93,57 +84,12 @@ function SvgGarmentPatternDef({
     return (
       <pattern id={id} width="20" height="20" patternUnits="userSpaceOnUse">
         <rect width="20" height="20" fill={primaryHex} />
-        {/* Broad woven twill bands */}
-        <rect
-          x="0"
-          y="0"
-          width="6.5"
-          height="20"
-          fill={secondaryHex}
-          fillOpacity="0.48"
-        />
-        <rect
-          x="0"
-          y="0"
-          width="20"
-          height="6.5"
-          fill={secondaryHex}
-          fillOpacity="0.48"
-        />
-        {/* Subtle inner center split */}
-        <rect
-          x="2.7"
-          y="0"
-          width="1.1"
-          height="20"
-          fill={primaryHex}
-          fillOpacity="0.42"
-        />
-        <rect
-          x="0"
-          y="2.7"
-          width="20"
-          height="1.1"
-          fill={primaryHex}
-          fillOpacity="0.42"
-        />
-        {/* Crisp secondary overcheck line */}
-        <rect
-          x="13"
-          y="0"
-          width="1.35"
-          height="20"
-          fill={secondaryHex}
-          fillOpacity="0.74"
-        />
-        <rect
-          x="0"
-          y="13"
-          width="20"
-          height="1.35"
-          fill={secondaryHex}
-          fillOpacity="0.74"
-        />
+        <rect x="0" y="0" width="6.5" height="20" fill={secondaryHex} fillOpacity="0.48" />
+        <rect x="0" y="0" width="20" height="6.5" fill={secondaryHex} fillOpacity="0.48" />
+        <rect x="2.7" y="0" width="1.1" height="20" fill={primaryHex} fillOpacity="0.42" />
+        <rect x="0" y="2.7" width="20" height="1.1" fill={primaryHex} fillOpacity="0.42" />
+        <rect x="13" y="0" width="1.35" height="20" fill={secondaryHex} fillOpacity="0.74" />
+        <rect x="0" y="13" width="20" height="1.35" fill={secondaryHex} fillOpacity="0.74" />
       </pattern>
     );
   }
@@ -152,30 +98,9 @@ function SvgGarmentPatternDef({
     return (
       <pattern id={id} width="11" height="11" patternUnits="userSpaceOnUse">
         <rect width="11" height="11" fill={primaryHex} />
-        <rect
-          x="0"
-          y="0"
-          width="5.5"
-          height="11"
-          fill={secondaryHex}
-          fillOpacity="0.36"
-        />
-        <rect
-          x="0"
-          y="0"
-          width="11"
-          height="5.5"
-          fill={secondaryHex}
-          fillOpacity="0.36"
-        />
-        <rect
-          x="0"
-          y="0"
-          width="5.5"
-          height="5.5"
-          fill={secondaryHex}
-          fillOpacity="0.34"
-        />
+        <rect x="0" y="0" width="5.5" height="11" fill={secondaryHex} fillOpacity="0.36" />
+        <rect x="0" y="0" width="11" height="5.5" fill={secondaryHex} fillOpacity="0.36" />
+        <rect x="0" y="0" width="5.5" height="5.5" fill={secondaryHex} fillOpacity="0.34" />
       </pattern>
     );
   }
@@ -202,24 +127,62 @@ function SvgGarmentPatternDef({
     );
   }
 
-  // micro-dot
   return (
     <pattern id={id} width="9" height="9" patternUnits="userSpaceOnUse">
       <rect width="9" height="9" fill={primaryHex} />
-      <circle
-        cx="2.25"
-        cy="2.25"
-        r="0.95"
-        fill={secondaryHex}
-        fillOpacity="0.82"
-      />
-      <circle
-        cx="6.75"
-        cy="6.75"
-        r="0.95"
-        fill={secondaryHex}
-        fillOpacity="0.82"
-      />
+      <circle cx="2.25" cy="2.25" r="0.95" fill={secondaryHex} fillOpacity="0.82" />
+      <circle cx="6.75" cy="6.75" r="0.95" fill={secondaryHex} fillOpacity="0.82" />
+    </pattern>
+  );
+}
+
+function SvgAccessoryPatternDef({
+  id,
+  type,
+  primaryHex,
+  secondaryHex,
+}: {
+  id: string;
+  type: NeckwearPatternType | PocketSquarePatternType;
+  primaryHex: string;
+  secondaryHex: string;
+}) {
+  if (type === 'solid' || type === 'bordered') return null;
+
+  if (type === 'repp-stripes') {
+    return (
+      <pattern
+        id={id}
+        width="10"
+        height="10"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(38)"
+      >
+        <rect width="10" height="10" fill={primaryHex} />
+        <rect x="0" y="0" width="2.8" height="10" fill={secondaryHex} fillOpacity="0.9" />
+        <rect x="4.1" y="0" width="0.8" height="10" fill={secondaryHex} fillOpacity="0.55" />
+      </pattern>
+    );
+  }
+
+  if (type === 'plaid') {
+    return (
+      <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
+        <rect width="12" height="12" fill={primaryHex} />
+        <rect x="0" y="0" width="4" height="12" fill={secondaryHex} fillOpacity="0.46" />
+        <rect x="0" y="0" width="12" height="4" fill={secondaryHex} fillOpacity="0.46" />
+        <rect x="8" y="0" width="1" height="12" fill={secondaryHex} fillOpacity="0.78" />
+        <rect x="0" y="8" width="12" height="1" fill={secondaryHex} fillOpacity="0.78" />
+      </pattern>
+    );
+  }
+
+  // micro-dot
+  return (
+    <pattern id={id} width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill={primaryHex} />
+      <circle cx="1.8" cy="1.8" r="0.85" fill={secondaryHex} fillOpacity="0.86" />
+      <circle cx="5.3" cy="5.3" r="0.85" fill={secondaryHex} fillOpacity="0.86" />
     </pattern>
   );
 }
@@ -227,17 +190,24 @@ function SvgGarmentPatternDef({
 export function OutfitSilhouette({
   outfit,
   activeSlot = null,
+  activeAccessory = null,
   lockedSlots,
   missingSlot = null,
   onSelectSlot,
+  onSelectAccessory,
   size = 'lg',
   showLabels = false,
 }: OutfitSilhouetteProps) {
   const uid = useId().replace(/:/g, '');
   const types = resolveGarmentTypes(outfit);
+  const acc = resolveAccessories(outfit);
+
   const hasOuter = types.outerType !== 'none';
   const hasMid = types.midType !== 'none';
-  const hasBelt = Boolean(outfit.hasBelt);
+  const hasBelt = acc.beltStyle !== 'none';
+  const hasNeckwear = acc.neckwear.type !== 'none';
+  const hasPocketSquare = acc.pocketSquare.enabled && types.outerType === 'blazer';
+  const hasWatch = acc.watch.type !== 'none';
 
   const jacketColor = getColor(outfit.jacket);
   const midColor = getColor(outfit.midLayer ?? getDefaultMidColor(outfit));
@@ -246,23 +216,33 @@ export function OutfitSilhouette({
   const bottomsColor = getColor(outfit.bottoms);
   const shoesColor = getColor(outfit.shoes);
 
+  const neckColor = getColor(acc.neckwear.color);
+  const neckPatColor = getColor(acc.neckwear.patternColor);
+  const psColor = getColor(acc.pocketSquare.color);
+  const psPatColor = getColor(acc.pocketSquare.patternColor);
+  const watchStrapColor = getColor(acc.watch.strapColor);
+
   const jacketShade = getGarmentShading(jacketColor.hex, jacketColor.value);
   const midShade = getGarmentShading(midColor.hex, midColor.value);
   const topShade = getGarmentShading(topColor.hex, topColor.value);
   const beltShade = getGarmentShading(beltColor.hex, beltColor.value);
   const bottomsShade = getGarmentShading(bottomsColor.hex, bottomsColor.value);
   const shoesShade = getGarmentShading(shoesColor.hex, shoesColor.value);
+  const neckShade = getGarmentShading(neckColor.hex, neckColor.value);
+  const psShade = getGarmentShading(psColor.hex, psColor.value);
 
   const jacketPattern = getSlotPattern(outfit, 'jacket');
   const midPattern = getSlotPattern(outfit, 'midLayer');
   const topPattern = getSlotPattern(outfit, 'top');
   const bottomsPattern = getSlotPattern(outfit, 'bottoms');
 
-  const buckleColor = beltColor.undertone === 'warm' ? '#C4A362' : '#B5BAC0';
-  const buckleStroke = beltColor.undertone === 'warm' ? '#8A6F3B' : '#73787F';
+  const beltMetalMeta = getMetalMeta(acc.beltMetal);
+  const watchMetalMeta = getMetalMeta(acc.watch.metal);
 
   const interactive = Boolean(onSelectSlot);
+  const accInteractive = Boolean(onSelectAccessory || onSelectSlot);
   const slotCursor = interactive ? 'cursor-pointer' : 'cursor-default';
+  const accCursor = accInteractive ? 'cursor-pointer' : 'cursor-default';
 
   const widthClass =
     size === 'sm'
@@ -273,11 +253,15 @@ export function OutfitSilhouette({
 
   const isMissing = (slot: GarmentSlot) => missingSlot === slot;
   const isActive = (slot: GarmentSlot) => activeSlot === slot;
+  const isAccActive = (focus: AccessoryFocus) => activeAccessory === focus;
 
   const missingFill = '#ECEAE4';
   const missingStroke = '#9D998E';
 
   const patIdFor = (slot: PatternSlot) => `msb-pat-${uid}-${slot}`;
+  const neckPatId = `msb-neck-${uid}`;
+  const psPatId = `msb-ps-${uid}`;
+  const braidPatId = `msb-braid-${uid}`;
   const shadowId = `garmentShadow-${uid}`;
   const sheenId = `fabricSheen-${uid}`;
 
@@ -289,6 +273,17 @@ export function OutfitSilhouette({
     }
     return hex;
   };
+
+  const neckFill =
+    acc.neckwear.pattern !== 'solid' ? `url(#${neckPatId})` : neckColor.hex;
+
+  const psFill =
+    acc.pocketSquare.pattern !== 'solid' && acc.pocketSquare.pattern !== 'bordered'
+      ? `url(#${psPatId})`
+      : psColor.hex;
+
+  const beltFill =
+    acc.beltStyle === 'braided' ? `url(#${braidPatId})` : beltColor.hex;
 
   const strokeFor = (slot: GarmentSlot, defaultStroke: string) => {
     if (isMissing(slot)) return missingStroke;
@@ -312,6 +307,14 @@ export function OutfitSilhouette({
       ? colorName
       : `${colorName} · ${getPatternMeta(patType).shortLabel}`;
 
+  const handleClickAccessory = (focus: AccessoryFocus) => {
+    if (onSelectAccessory) {
+      onSelectAccessory(focus);
+    } else if (focus === 'belt') {
+      onSelectSlot?.('belt');
+    }
+  };
+
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <svg
@@ -332,6 +335,10 @@ export function OutfitSilhouette({
             : ''
         }${labelWithPattern(topColor.name, topPattern.type)} ${
           getBaseMeta(types.baseType).label
+        }${
+          hasNeckwear
+            ? `, ${neckColor.name} ${getNeckwearMeta(acc.neckwear.type).label}`
+            : ''
         }, ${hasBelt ? `${beltColor.name} belt, ` : ''}${labelWithPattern(
           bottomsColor.name,
           bottomsPattern.type
@@ -355,7 +362,7 @@ export function OutfitSilhouette({
             <stop offset="100%" stopColor="#000000" stopOpacity="0.07" />
           </linearGradient>
 
-          {/* Crisp Garment-Scaled Pattern Definitions */}
+          {/* Garment Pattern Definitions */}
           {PATTERN_SLOTS.map((slot) => {
             const p = getSlotPattern(outfit, slot);
             if (p.type === 'solid') return null;
@@ -370,6 +377,46 @@ export function OutfitSilhouette({
               />
             );
           })}
+
+          {/* Neckwear Pattern Definition */}
+          {hasNeckwear && (
+            <SvgAccessoryPatternDef
+              id={neckPatId}
+              type={acc.neckwear.pattern}
+              primaryHex={neckColor.hex}
+              secondaryHex={neckPatColor.hex}
+            />
+          )}
+
+          {/* Pocket Square Pattern Definition */}
+          {hasPocketSquare && (
+            <SvgAccessoryPatternDef
+              id={psPatId}
+              type={acc.pocketSquare.pattern}
+              primaryHex={psColor.hex}
+              secondaryHex={psPatColor.hex}
+            />
+          )}
+
+          {/* Braided Belt Weave Pattern */}
+          {acc.beltStyle === 'braided' && (
+            <pattern id={braidPatId} width="7" height="7" patternUnits="userSpaceOnUse">
+              <rect width="7" height="7" fill={beltColor.hex} />
+              <path
+                d="M0 3.5 L3.5 0 L7 3.5 L3.5 7 Z"
+                fill="none"
+                stroke={beltShade.highlight}
+                strokeWidth="1"
+                strokeOpacity="0.45"
+              />
+              <path
+                d="M0 0 L7 7 M7 0 L0 7"
+                stroke={beltShade.shadow}
+                strokeWidth="0.7"
+                strokeOpacity="0.55"
+              />
+            </pattern>
+          )}
         </defs>
 
         {/* Ground shadow beneath shoes */}
@@ -396,18 +443,7 @@ export function OutfitSilhouette({
           {types.bottomsType === 'shorts' ? (
             <>
               <path
-                d="M92 197
-                   L188 197
-                   L194 282
-                   Q194 286 189 286
-                   L149 286
-                   Q145 286 144 281
-                   L142 246
-                   Q140 241 138 246
-                   L136 281
-                   Q135 286 131 286
-                   L91 286
-                   Q86 286 86 282 Z"
+                d="M92 197 L188 197 L194 282 Q194 286 189 286 L149 286 Q145 286 144 281 L142 246 Q140 241 138 246 L136 281 Q135 286 131 286 L91 286 Q86 286 86 282 Z"
                 fill={fillFor('bottoms', bottomsColor.hex)}
                 stroke={strokeFor('bottoms', bottomsShade.stroke)}
                 strokeWidth={strokeWidthFor('bottoms')}
@@ -417,46 +453,17 @@ export function OutfitSilhouette({
               />
               {!isMissing('bottoms') && (
                 <>
-                  <path
-                    d="M92 208 L188 208"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1.1"
-                  />
-                  <path
-                    d="M140 198 L140 235 Q140 241 135 242"
-                    fill="none"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1.1"
-                  />
-                  <path
-                    d="M95 210 Q105 224 103 240 M185 210 Q175 224 177 240"
-                    fill="none"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1.1"
-                  />
-                  <path
-                    d="M87 279 L135 279 M145 279 L193 279"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1"
-                  />
+                  <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                  <path d="M140 198 L140 235 Q140 241 135 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                  <path d="M95 210 Q105 224 103 240 M185 210 Q175 224 177 240" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                  <path d="M87 279 L135 279 M145 279 L193 279" stroke={bottomsShade.detail} strokeWidth="1" />
                 </>
               )}
             </>
           ) : (
             <>
               <path
-                d="M92 197
-                   L188 197
-                   L194 358
-                   Q194 363 189 363
-                   L155 363
-                   Q151 363 150 358
-                   L143 248
-                   Q140 243 137 248
-                   L130 358
-                   Q129 363 125 363
-                   L91 363
-                   Q86 363 86 358 Z"
+                d="M92 197 L188 197 L194 358 Q194 363 189 363 L155 363 Q151 363 150 358 L143 248 Q140 243 137 248 L130 358 Q129 363 125 363 L91 363 Q86 363 86 358 Z"
                 fill={fillFor('bottoms', bottomsColor.hex)}
                 stroke={strokeFor('bottoms', bottomsShade.stroke)}
                 strokeWidth={strokeWidthFor('bottoms')}
@@ -471,82 +478,32 @@ export function OutfitSilhouette({
                     fill={`url(#${sheenId})`}
                     pointerEvents="none"
                   />
-                  <path
-                    d="M92 208 L188 208"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1.1"
-                  />
-                  <path
-                    d="M140 198 L140 236 Q140 242 135 243"
-                    fill="none"
-                    stroke={bottomsShade.detail}
-                    strokeWidth="1.1"
-                  />
+                  <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                  <path d="M140 198 L140 236 Q140 242 135 243" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
 
                   {types.bottomsType === 'jeans' && (
                     <>
-                      <path
-                        d="M93 224 Q109 224 113 209 M187 224 Q171 224 167 209"
-                        fill="none"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1.25"
-                      />
-                      <path
-                        d="M172 213 L182 213 L181 220 L173 220 Z"
-                        fill="none"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="0.9"
-                      />
+                      <path d="M93 224 Q109 224 113 209 M187 224 Q171 224 167 209" fill="none" stroke={bottomsShade.detail} strokeWidth="1.25" />
+                      <path d="M172 213 L182 213 L181 220 L173 220 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.9" />
                       <circle cx="112" cy="212" r="1.2" fill={bottomsShade.detail} />
                       <circle cx="168" cy="212" r="1.2" fill={bottomsShade.detail} />
-                      <path
-                        d="M87 353 L129 353 M151 353 L193 353"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1.3"
-                        strokeDasharray="3 2"
-                      />
+                      <path d="M87 353 L129 353 M151 353 L193 353" stroke={bottomsShade.detail} strokeWidth="1.3" strokeDasharray="3 2" />
                     </>
                   )}
 
                   {types.bottomsType === 'chinos' && (
                     <>
-                      <path
-                        d="M96 209 Q104 224 102 242 M184 209 Q176 224 178 242"
-                        fill="none"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1.1"
-                      />
-                      <path
-                        d="M87 355 L129 355 M151 355 L193 355"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1"
-                      />
+                      <path d="M96 209 Q104 224 102 242 M184 209 Q176 224 178 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                      <path d="M87 355 L129 355 M151 355 L193 355" stroke={bottomsShade.detail} strokeWidth="1" />
                     </>
                   )}
 
                   {types.bottomsType === 'wool-trousers' && (
                     <>
-                      <path
-                        d="M95 210 L100 238 M185 210 L180 238"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1"
-                      />
-                      <path
-                        d="M114 209 L114 226 M121 209 L120 222 M166 209 L166 226 M159 209 L160 222"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1.15"
-                      />
-                      <path
-                        d="M114 228 L108 358 M166 228 L172 358"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1.1"
-                        opacity="0.9"
-                      />
-                      <path
-                        d="M87 356 L129 356 M151 356 L193 356"
-                        stroke={bottomsShade.detail}
-                        strokeWidth="1"
-                      />
+                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                      <path d="M114 209 L114 226 M121 209 L120 222 M166 209 L166 226 M159 209 L160 222" stroke={bottomsShade.detail} strokeWidth="1.15" />
+                      <path d="M114 228 L108 358 M166 228 L172 358" stroke={bottomsShade.detail} strokeWidth="1.1" opacity="0.9" />
+                      <path d="M87 356 L129 356 M151 356 L193 356" stroke={bottomsShade.detail} strokeWidth="1" />
                     </>
                   )}
                 </>
@@ -556,20 +513,8 @@ export function OutfitSilhouette({
 
           {isMissing('bottoms') && (
             <g>
-              <circle
-                cx="140"
-                cy="226"
-                r="14"
-                fill="#FFFFFF"
-                stroke="#B5B1A6"
-                strokeWidth="1.2"
-              />
-              <text
-                x="140"
-                y="231"
-                textAnchor="middle"
-                className="fill-[#5E5C56] font-mono text-[15px] font-semibold"
-              >
+              <circle cx="140" cy="226" r="14" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+              <text x="140" y="231" textAnchor="middle" className="fill-[#5E5C56] font-mono text-[15px] font-semibold">
                 ?
               </text>
             </g>
@@ -577,95 +522,104 @@ export function OutfitSilhouette({
         </g>
 
         {/* ============================================================
-            2. BELT (Optional Threaded Waistband Strap & Metal Buckle)
+            2. BELT (Dress Leather | Casual Leather | Braided + Metal Buckle)
            ============================================================ */}
         {hasBelt && !isMissing('bottoms') && (
           <g
-            onClick={() => onSelectSlot?.('belt')}
-            className={`${slotCursor} transition-opacity`}
+            onClick={() => handleClickAccessory('belt')}
+            className={`${accCursor} transition-opacity`}
           >
-            <rect
-              x="91"
-              y="198"
-              width="98"
-              height="9.5"
-              rx="2"
-              fill={fillFor('belt', beltColor.hex)}
-              stroke={strokeFor('belt', beltShade.stroke)}
-              strokeWidth={strokeWidthFor('belt')}
-              style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-            />
-            <line
-              x1="93"
-              y1="200.5"
-              x2="187"
-              y2="200.5"
-              stroke={beltShade.detail}
-              strokeWidth="0.65"
-              strokeDasharray="2 2"
-            />
-            <line
-              x1="93"
-              y1="205"
-              x2="187"
-              y2="205"
-              stroke={beltShade.detail}
-              strokeWidth="0.65"
-              strokeDasharray="2 2"
-            />
-            <rect
-              x="125"
-              y="197.2"
-              width="4.2"
-              height="11.1"
-              rx="1"
-              fill={beltColor.hex}
-              stroke={beltShade.stroke}
-              strokeWidth="0.9"
-              style={{ transition: 'fill 220ms ease' }}
-            />
-            {[102, 118, 158, 174].map((lx) => (
-              <rect
-                key={lx}
-                x={lx}
-                y="196.8"
-                width="3.8"
-                height="11.8"
-                rx="0.8"
-                fill={fillFor('bottoms', bottomsColor.hex)}
-                stroke={bottomsShade.stroke}
-                strokeWidth="0.8"
-              />
-            ))}
-            <rect
-              x="133"
-              y="197.2"
-              width="14"
-              height="11.1"
-              rx="2"
-              fill="none"
-              stroke={buckleColor}
-              strokeWidth="2.2"
-            />
-            <rect
-              x="133"
-              y="197.2"
-              width="14"
-              height="11.1"
-              rx="2"
-              fill="none"
-              stroke={buckleStroke}
-              strokeWidth="0.6"
-            />
-            <line
-              x1="134"
-              y1="202.75"
-              x2="142.5"
-              y2="202.75"
-              stroke={buckleColor}
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
+            {(() => {
+              const isDress = acc.beltStyle === 'dress-leather';
+              const strapY = isDress ? 198.8 : 197.8;
+              const strapH = isDress ? 8.0 : 9.8;
+              const buckleH = isDress ? 9.8 : 11.4;
+              const buckleY = isDress ? 197.9 : 197.0;
+              return (
+                <>
+                  <rect
+                    x="91"
+                    y={strapY}
+                    width="98"
+                    height={strapH}
+                    rx={isDress ? 1.5 : 2}
+                    fill={beltFill}
+                    stroke={
+                      isAccActive('belt') || isActive('belt')
+                        ? '#1A1A19'
+                        : beltShade.stroke
+                    }
+                    strokeWidth={isAccActive('belt') || isActive('belt') ? 2 : 1.15}
+                  />
+                  {/* Stitching on Casual Leather Belt */}
+                  {acc.beltStyle === 'casual-leather' && (
+                    <>
+                      <line x1="93" y1="200.2" x2="187" y2="200.2" stroke={beltShade.detail} strokeWidth="0.65" strokeDasharray="2 2" />
+                      <line x1="93" y1="205.2" x2="187" y2="205.2" stroke={beltShade.detail} strokeWidth="0.65" strokeDasharray="2 2" />
+                    </>
+                  )}
+                  {/* Smooth polished edge highlight on Dress Belt */}
+                  {isDress && (
+                    <line x1="93" y1="200.4" x2="187" y2="200.4" stroke={beltShade.highlight} strokeOpacity="0.35" strokeWidth="0.9" />
+                  )}
+                  {/* Leather keeper loop */}
+                  <rect
+                    x="125"
+                    y={buckleY}
+                    width="4"
+                    height={buckleH}
+                    rx="1"
+                    fill={beltColor.hex}
+                    stroke={beltShade.stroke}
+                    strokeWidth="0.85"
+                  />
+                  {/* Trouser belt loops */}
+                  {[102, 118, 158, 174].map((lx) => (
+                    <rect
+                      key={lx}
+                      x={lx}
+                      y="196.8"
+                      width="3.8"
+                      height="11.8"
+                      rx="0.8"
+                      fill={fillFor('bottoms', bottomsColor.hex)}
+                      stroke={bottomsShade.stroke}
+                      strokeWidth="0.8"
+                    />
+                  ))}
+                  {/* Buckle reflecting Silver/Steel vs Gold/Brass Metal Finish */}
+                  <rect
+                    x="133"
+                    y={buckleY}
+                    width={isDress ? 13.5 : 14.5}
+                    height={buckleH}
+                    rx={isDress ? 1.2 : 2.3}
+                    fill="none"
+                    stroke={beltMetalMeta.hex}
+                    strokeWidth={isDress ? 2.0 : 2.4}
+                  />
+                  <rect
+                    x="133"
+                    y={buckleY}
+                    width={isDress ? 13.5 : 14.5}
+                    height={buckleH}
+                    rx={isDress ? 1.2 : 2.3}
+                    fill="none"
+                    stroke={beltMetalMeta.strokeHex}
+                    strokeWidth="0.65"
+                  />
+                  <line
+                    x1="134"
+                    y1={buckleY + buckleH / 2}
+                    x2="142.5"
+                    y2={buckleY + buckleH / 2}
+                    stroke={beltMetalMeta.hex}
+                    strokeWidth="1.55"
+                    strokeLinecap="round"
+                  />
+                </>
+              );
+            })()}
           </g>
         )}
 
@@ -681,61 +635,21 @@ export function OutfitSilhouette({
             <>
               {types.baseType === 'tshirt' || types.baseType === 'polo' ? (
                 <path
-                  d="M113 30
-                     Q140 42 167 30
-                     L203 42
-                     Q214 47 220 62
-                     L232 104
-                     Q233 110 227 112
-                     L205 117
-                     Q199 117 197 111
-                     L191 88
-                     L191 179
-                     Q191 186 184 187
-                     L96 187
-                     Q89 186 89 179
-                     L89 88
-                     L83 111
-                     Q81 117 75 117
-                     L53 112
-                     Q47 110 48 104
-                     L60 62
-                     Q66 47 77 42 Z"
+                  d="M113 30 Q140 42 167 30 L203 42 Q214 47 220 62 L232 104 Q233 110 227 112 L205 117 Q199 117 197 111 L191 88 L191 179 Q191 186 184 187 L96 187 Q89 186 89 179 L89 88 L83 111 Q81 117 75 117 L53 112 Q47 110 48 104 L60 62 Q66 47 77 42 Z"
                   fill={fillFor('top', topColor.hex)}
                   stroke={strokeFor('top', topShade.stroke)}
                   strokeWidth={strokeWidthFor('top')}
                   strokeDasharray={dashFor('top')}
                   strokeLinejoin="round"
-                  style={{ transition: 'stroke 220ms ease' }}
                 />
               ) : (
                 <path
-                  d="M113 30
-                     Q140 42 167 30
-                     L204 42
-                     Q215 47 220 62
-                     L236 164
-                     Q237 170 231 172
-                     L212 174
-                     Q206 174 204 167
-                     L192 92
-                     L191 179
-                     Q191 186 184 187
-                     L96 187
-                     Q89 186 89 179
-                     L88 92
-                     L76 167
-                     Q74 174 68 174
-                     L49 172
-                     Q43 170 44 164
-                     L60 62
-                     Q65 47 76 42 Z"
+                  d="M113 30 Q140 42 167 30 L204 42 Q215 47 220 62 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 179 Q191 186 184 187 L96 187 Q89 186 89 179 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 62 Q65 47 76 42 Z"
                   fill={fillFor('top', topColor.hex)}
                   stroke={strokeFor('top', topShade.stroke)}
                   strokeWidth={strokeWidthFor('top')}
                   strokeDasharray={dashFor('top')}
                   strokeLinejoin="round"
-                  style={{ transition: 'stroke 220ms ease' }}
                 />
               )}
 
@@ -743,123 +657,41 @@ export function OutfitSilhouette({
                 <>
                   {types.baseType === 'tshirt' && (
                     <>
-                      <path
-                        d="M113 30 Q140 43 167 30"
-                        fill="none"
-                        stroke={topShade.detail}
-                        strokeWidth="3.5"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M50 106 L80 112 M200 112 L230 106 M90 179 L190 179"
-                        stroke={topShade.detail}
-                        strokeWidth="1"
-                      />
+                      <path d="M113 30 Q140 43 167 30" fill="none" stroke={topShade.detail} strokeWidth="3.5" strokeLinecap="round" />
+                      <path d="M50 106 L80 112 M200 112 L230 106 M90 179 L190 179" stroke={topShade.detail} strokeWidth="1" />
                     </>
                   )}
-
                   {types.baseType === 'polo' && (
                     <>
-                      <path
-                        d="M112 28 L124 49 L140 40 L156 49 L168 28 Q140 34 112 28 Z"
-                        fill={fillFor('top', topColor.hex)}
-                        stroke={topShade.stroke}
-                        strokeWidth="1.2"
-                        strokeLinejoin="round"
-                      />
-                      <rect
-                        x="136.5"
-                        y="40"
-                        width="7"
-                        height="36"
-                        rx="1.5"
-                        fill={topColor.hex}
-                        fillOpacity="0.65"
-                        stroke={topShade.detail}
-                        strokeWidth="1"
-                      />
+                      <path d="M112 28 L124 49 L140 40 L156 49 L168 28 Q140 34 112 28 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.2" strokeLinejoin="round" />
+                      <rect x="136.5" y="40" width="7" height="36" rx="1.5" fill={topColor.hex} fillOpacity="0.65" stroke={topShade.detail} strokeWidth="1" />
                       <circle cx="140" cy="52" r="1.5" fill={topShade.detail} />
                       <circle cx="140" cy="65" r="1.5" fill={topShade.detail} />
-                      <path
-                        d="M50 105 L81 111 M199 111 L230 105 M90 179 L190 179"
-                        stroke={topShade.detail}
-                        strokeWidth="1.3"
-                      />
+                      <path d="M50 105 L81 111 M199 111 L230 105 M90 179 L190 179" stroke={topShade.detail} strokeWidth="1.3" />
                     </>
                   )}
-
                   {types.baseType === 'oxford' && (
                     <>
-                      <path
-                        d="M112 26 L124 51 L140 40 L156 51 L168 26 Q140 32 112 26 Z"
-                        fill={fillFor('top', topColor.hex)}
-                        stroke={topShade.stroke}
-                        strokeWidth="1.25"
-                        strokeLinejoin="round"
-                      />
+                      <path d="M112 26 L124 51 L140 40 L156 51 L168 26 Q140 32 112 26 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.25" strokeLinejoin="round" />
                       <circle cx="124" cy="46.5" r="1.1" fill={topShade.detail} />
                       <circle cx="156" cy="46.5" r="1.1" fill={topShade.detail} />
-                      <line
-                        x1="136.5"
-                        y1="40"
-                        x2="136.5"
-                        y2="186"
-                        stroke={topShade.detail}
-                        strokeWidth="0.95"
-                      />
-                      <line
-                        x1="143.5"
-                        y1="40"
-                        x2="143.5"
-                        y2="186"
-                        stroke={topShade.detail}
-                        strokeWidth="0.95"
-                      />
+                      <line x1="136.5" y1="40" x2="136.5" y2="186" stroke={topShade.detail} strokeWidth="0.95" />
+                      <line x1="143.5" y1="40" x2="143.5" y2="186" stroke={topShade.detail} strokeWidth="0.95" />
                       {[56, 82, 108, 134, 160].map((by) => (
                         <circle key={by} cx="140" cy={by} r="1.5" fill={topShade.detail} />
                       ))}
-                      <path
-                        d="M156 78 L178 78 L178 99 L167 104 L156 99 Z"
-                        fill="none"
-                        stroke={topShade.detail}
-                        strokeWidth="1"
-                      />
-                      <path
-                        d="M46 158 L74 162 M206 162 L234 158"
-                        stroke={topShade.detail}
-                        strokeWidth="1.2"
-                      />
+                      <path d="M156 78 L178 78 L178 99 L167 104 L156 99 Z" fill="none" stroke={topShade.detail} strokeWidth="1" />
+                      <path d="M46 158 L74 162 M206 162 L234 158" stroke={topShade.detail} strokeWidth="1.2" />
                     </>
                   )}
-
                   {types.baseType === 'henley' && (
                     <>
-                      <path
-                        d="M113 30 Q140 43 167 30"
-                        fill="none"
-                        stroke={topShade.detail}
-                        strokeWidth="3.2"
-                        strokeLinecap="round"
-                      />
-                      <rect
-                        x="136.2"
-                        y="38"
-                        width="7.6"
-                        height="44"
-                        rx="2"
-                        fill={topColor.hex}
-                        fillOpacity="0.65"
-                        stroke={topShade.detail}
-                        strokeWidth="1"
-                      />
+                      <path d="M113 30 Q140 43 167 30" fill="none" stroke={topShade.detail} strokeWidth="3.2" strokeLinecap="round" />
+                      <rect x="136.2" y="38" width="7.6" height="44" rx="2" fill={topColor.hex} fillOpacity="0.65" stroke={topShade.detail} strokeWidth="1" />
                       {[48, 60, 72].map((by) => (
                         <circle key={by} cx="140" cy={by} r="1.5" fill={topShade.detail} />
                       ))}
-                      <path
-                        d="M47 161 L73 164 M207 164 L233 161 M90 179 L190 179"
-                        stroke={topShade.detail}
-                        strokeWidth="1.1"
-                      />
+                      <path d="M47 161 L73 164 M207 164 L233 161 M90 179 L190 179" stroke={topShade.detail} strokeWidth="1.1" />
                     </>
                   )}
                 </>
@@ -873,39 +705,16 @@ export function OutfitSilhouette({
                 stroke={strokeFor('top', topShade.stroke)}
                 strokeWidth={strokeWidthFor('top')}
                 strokeDasharray={dashFor('top')}
-                style={{ transition: 'stroke 220ms ease' }}
               />
               {!isMissing('top') && (
                 <>
                   {types.baseType === 'tshirt' && (
-                    <path
-                      d="M113 31 Q140 44 167 31"
-                      fill="none"
-                      stroke={topShade.detail}
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
+                    <path d="M113 31 Q140 44 167 31" fill="none" stroke={topShade.detail} strokeWidth="3.2" strokeLinecap="round" />
                   )}
                   {types.baseType === 'henley' && (
                     <>
-                      <path
-                        d="M113 31 Q140 44 167 31"
-                        fill="none"
-                        stroke={topShade.detail}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                      <rect
-                        x="136.5"
-                        y="39"
-                        width="7"
-                        height="42"
-                        rx="1.5"
-                        fill={topColor.hex}
-                        fillOpacity="0.65"
-                        stroke={topShade.detail}
-                        strokeWidth="0.95"
-                      />
+                      <path d="M113 31 Q140 44 167 31" fill="none" stroke={topShade.detail} strokeWidth="3" strokeLinecap="round" />
+                      <rect x="136.5" y="39" width="7" height="42" rx="1.5" fill={topColor.hex} fillOpacity="0.65" stroke={topShade.detail} strokeWidth="0.95" />
                       {[49, 61, 73].map((by) => (
                         <circle key={by} cx="140" cy={by} r="1.4" fill={topShade.detail} />
                       ))}
@@ -913,26 +722,9 @@ export function OutfitSilhouette({
                   )}
                   {(types.baseType === 'oxford' || types.baseType === 'polo') && (
                     <>
-                      <line
-                        x1="137"
-                        y1="40"
-                        x2="137"
-                        y2={types.baseType === 'oxford' ? 185 : 74}
-                        stroke={topShade.detail}
-                        strokeWidth="0.9"
-                      />
-                      <line
-                        x1="143"
-                        y1="40"
-                        x2="143"
-                        y2={types.baseType === 'oxford' ? 185 : 74}
-                        stroke={topShade.detail}
-                        strokeWidth="0.9"
-                      />
-                      {(types.baseType === 'oxford'
-                        ? [56, 82, 108, 134, 160]
-                        : [52, 65]
-                      ).map((by) => (
+                      <line x1="137" y1="40" x2="137" y2={types.baseType === 'oxford' ? 185 : 74} stroke={topShade.detail} strokeWidth="0.9" />
+                      <line x1="143" y1="40" x2="143" y2={types.baseType === 'oxford' ? 185 : 74} stroke={topShade.detail} strokeWidth="0.9" />
+                      {(types.baseType === 'oxford' ? [56, 82, 108, 134, 160] : [52, 65]).map((by) => (
                         <circle key={by} cx="140" cy={by} r="1.4" fill={topShade.detail} />
                       ))}
                     </>
@@ -944,25 +736,68 @@ export function OutfitSilhouette({
 
           {isMissing('top') && (
             <g>
-              <circle
-                cx="140"
-                cy="112"
-                r="14"
-                fill="#FFFFFF"
-                stroke="#B5B1A6"
-                strokeWidth="1.2"
-              />
-              <text
-                x="140"
-                y="117"
-                textAnchor="middle"
-                className="fill-[#5E5C56] font-mono text-[15px] font-semibold"
-              >
+              <circle cx="140" cy="112" r="14" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+              <text x="140" y="117" textAnchor="middle" className="fill-[#5E5C56] font-mono text-[15px] font-semibold">
                 ?
               </text>
             </g>
           )}
         </g>
+
+        {/* ============================================================
+            3B. NECKTIE / KNIT TIE (Layered over Shirt, UNDER Mid/Outer Layers!)
+           ============================================================ */}
+        {!isMissing('top') &&
+          (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') && (
+            <g
+              onClick={() => handleClickAccessory('neckwear')}
+              className={`${accCursor} transition-opacity`}
+            >
+              {/* Tie Blade (pointed for Necktie, square-bottom for Knit Tie) */}
+              {acc.neckwear.type === 'necktie' ? (
+                <path
+                  d="M136.5 46 L143.5 46 L146.8 172 L140 183.5 L133.2 172 Z"
+                  fill={neckFill}
+                  stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                  strokeWidth={isAccActive('neckwear') ? 1.9 : 1.05}
+                  strokeLinejoin="round"
+                />
+              ) : (
+                <>
+                  <path
+                    d="M136.8 46 L143.2 46 L145.2 178 Q145.2 180 143.5 180 L136.5 180 Q134.8 180 134.8 178 Z"
+                    fill={neckFill}
+                    stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                    strokeWidth={isAccActive('neckwear') ? 1.9 : 1.05}
+                    strokeLinejoin="round"
+                  />
+                  {/* Subtle horizontal knit-tie texture lines */}
+                  {[62, 82, 102, 122, 142, 162].map((ky) => (
+                    <line
+                      key={ky}
+                      x1="136"
+                      y1={ky}
+                      x2="144"
+                      y2={ky}
+                      stroke={neckShade.detail}
+                      strokeWidth="0.7"
+                      strokeOpacity="0.6"
+                    />
+                  ))}
+                </>
+              )}
+              {/* Four-in-hand Tie Knot anchored right at the shirt collar */}
+              <path
+                d="M135 37 L145 37 L143.3 46.8 L136.7 46.8 Z"
+                fill={neckFill}
+                stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
+                strokeLinejoin="round"
+              />
+              {/* Subtle dimple line under knot */}
+              <line x1="140" y1="47.5" x2="140" y2="55" stroke={neckShade.detail} strokeWidth="0.9" />
+            </g>
+          )}
 
         {/* ============================================================
             4. MID LAYER (Crewneck Sweater | Cardigan | Quarter-Zip)
@@ -977,26 +812,7 @@ export function OutfitSilhouette({
               <>
                 {hasMidArms ? (
                   <path
-                    d="M111 33
-                       Q140 50 169 33
-                       L204 43
-                       Q215 48 220 63
-                       L236 164
-                       Q237 170 231 172
-                       L212 174
-                       Q206 174 204 167
-                       L192 92
-                       L191 180
-                       Q191 187 184 188
-                       L96 188
-                       Q89 187 89 180
-                       L88 92
-                       L76 167
-                       Q74 174 68 174
-                       L49 172
-                       Q43 170 44 164
-                       L60 63
-                       Q65 48 76 43 Z"
+                    d="M111 33 Q140 50 169 33 L204 43 Q215 48 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 63 Q65 48 76 43 Z"
                     fill={fillFor('midLayer', midColor.hex)}
                     stroke={strokeFor('midLayer', midShade.stroke)}
                     strokeWidth={strokeWidthFor('midLayer')}
@@ -1004,36 +820,17 @@ export function OutfitSilhouette({
                   />
                 ) : (
                   <path
-                    d="M111 34
-                       Q140 51 169 34
-                       L179 40
-                       L179 188
-                       L101 188
-                       L101 40 Z"
+                    d="M111 34 Q140 51 169 34 L179 40 L179 188 L101 188 L101 40 Z"
                     fill={fillFor('midLayer', midColor.hex)}
                     stroke={strokeFor('midLayer', midShade.stroke)}
                     strokeWidth={strokeWidthFor('midLayer')}
                     strokeLinejoin="round"
                   />
                 )}
-                <path
-                  d="M112 35 Q140 52 168 35"
-                  fill="none"
-                  stroke={midShade.detail}
-                  strokeWidth="4.2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d={hasMidArms ? 'M90 177 L190 177' : 'M102 178 L178 178'}
-                  stroke={midShade.detail}
-                  strokeWidth="1.2"
-                />
+                <path d="M112 35 Q140 52 168 35" fill="none" stroke={midShade.detail} strokeWidth="4.2" strokeLinecap="round" />
+                <path d={hasMidArms ? 'M90 177 L190 177' : 'M102 178 L178 178'} stroke={midShade.detail} strokeWidth="1.2" />
                 {hasMidArms && (
-                  <path
-                    d="M47 161 L73 164 M207 164 L233 161"
-                    stroke={midShade.detail}
-                    strokeWidth="1.3"
-                  />
+                  <path d="M47 161 L73 164 M207 164 L233 161" stroke={midShade.detail} strokeWidth="1.3" />
                 )}
               </>
             )}
@@ -1042,70 +839,23 @@ export function OutfitSilhouette({
               <>
                 {hasMidArms ? (
                   <>
-                    <path
-                      d="M115 31 L76 43 Q65 48 60 63 L44 164 Q43 170 49 172 L68 174 Q74 174 76 167 L88 92 L89 180 Q89 188 96 188 L136 188 L136 96 L115 31 Z"
-                      fill={fillFor('midLayer', midColor.hex)}
-                      stroke={strokeFor('midLayer', midShade.stroke)}
-                      strokeWidth={strokeWidthFor('midLayer')}
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M165 31 L204 43 Q215 48 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 188 184 188 L144 188 L144 96 L165 31 Z"
-                      fill={fillFor('midLayer', midColor.hex)}
-                      stroke={strokeFor('midLayer', midShade.stroke)}
-                      strokeWidth={strokeWidthFor('midLayer')}
-                      strokeLinejoin="round"
-                    />
+                    <path d="M115 31 L76 43 Q65 48 60 63 L44 164 Q43 170 49 172 L68 174 Q74 174 76 167 L88 92 L89 180 Q89 188 96 188 L136 188 L136 96 L115 31 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
+                    <path d="M165 31 L204 43 Q215 48 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 188 184 188 L144 188 L144 96 L165 31 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
                   </>
                 ) : (
                   <>
-                    <path
-                      d="M116 32 L101 40 L101 188 L136 188 L136 96 Z"
-                      fill={fillFor('midLayer', midColor.hex)}
-                      stroke={strokeFor('midLayer', midShade.stroke)}
-                      strokeWidth={strokeWidthFor('midLayer')}
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M164 32 L179 40 L179 188 L144 188 L144 96 Z"
-                      fill={fillFor('midLayer', midColor.hex)}
-                      stroke={strokeFor('midLayer', midShade.stroke)}
-                      strokeWidth={strokeWidthFor('midLayer')}
-                      strokeLinejoin="round"
-                    />
+                    <path d="M116 32 L101 40 L101 188 L136 188 L136 96 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
+                    <path d="M164 32 L179 40 L179 188 L144 188 L144 96 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
                   </>
                 )}
-                <path
-                  d="M115 32 L136 96 L136 187 M165 32 L144 96 L144 187"
-                  fill="none"
-                  stroke={midShade.detail}
-                  strokeWidth="1.6"
-                />
+                <path d="M115 32 L136 96 L136 187 M165 32 L144 96 L144 187" fill="none" stroke={midShade.detail} strokeWidth="1.6" />
                 {[108, 130, 152, 174].map((by) => (
                   <circle key={by} cx="132" cy={by} r="1.8" fill={midShade.detail} />
                 ))}
                 {hasMidArms && (
                   <>
-                    <rect
-                      x="97"
-                      y="148"
-                      width="20"
-                      height="22"
-                      rx="2"
-                      fill="none"
-                      stroke={midShade.detail}
-                      strokeWidth="1"
-                    />
-                    <rect
-                      x="163"
-                      y="148"
-                      width="20"
-                      height="22"
-                      rx="2"
-                      fill="none"
-                      stroke={midShade.detail}
-                      strokeWidth="1"
-                    />
+                    <rect x="97" y="148" width="20" height="22" rx="2" fill="none" stroke={midShade.detail} strokeWidth="1" />
+                    <rect x="163" y="148" width="20" height="22" rx="2" fill="none" stroke={midShade.detail} strokeWidth="1" />
                   </>
                 )}
               </>
@@ -1114,58 +864,20 @@ export function OutfitSilhouette({
             {types.midType === 'quarter-zip' && (
               <>
                 {hasMidArms ? (
-                  <path
-                    d="M114 25 L122 25 L128 45 L140 72 L152 45 L158 25 L166 25 L171 35 L204 44 Q215 49 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 63 Q65 49 76 44 L109 35 Z"
-                    fill={fillFor('midLayer', midColor.hex)}
-                    stroke={strokeFor('midLayer', midShade.stroke)}
-                    strokeWidth={strokeWidthFor('midLayer')}
-                    strokeLinejoin="round"
-                  />
+                  <path d="M114 25 L122 25 L128 45 L140 72 L152 45 L158 25 L166 25 L171 35 L204 44 Q215 49 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 63 Q65 49 76 44 L109 35 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
                 ) : (
-                  <path
-                    d="M115 26 L123 26 L129 46 L140 72 L151 46 L157 26 L165 26 L179 40 L179 188 L101 188 L101 40 Z"
-                    fill={fillFor('midLayer', midColor.hex)}
-                    stroke={strokeFor('midLayer', midShade.stroke)}
-                    strokeWidth={strokeWidthFor('midLayer')}
-                    strokeLinejoin="round"
-                  />
+                  <path d="M115 26 L123 26 L129 46 L140 72 L151 46 L157 26 L165 26 L179 40 L179 188 L101 188 L101 40 Z" fill={fillFor('midLayer', midColor.hex)} stroke={strokeFor('midLayer', midShade.stroke)} strokeWidth={strokeWidthFor('midLayer')} strokeLinejoin="round" />
                 )}
-                <path
-                  d="M115 26 L128 46 L140 72 L152 46 L165 26"
-                  fill="none"
-                  stroke={midShade.detail}
-                  strokeWidth="1.5"
-                />
-                <line
-                  x1="140"
-                  y1="72"
-                  x2="140"
-                  y2="92"
-                  stroke="#B5BAC0"
-                  strokeWidth="1.8"
-                  strokeDasharray="2 1.5"
-                />
-                <rect
-                  x="138.2"
-                  y="70"
-                  width="3.6"
-                  height="7.5"
-                  rx="1"
-                  fill="#B5BAC0"
-                  stroke="#66686D"
-                  strokeWidth="0.6"
-                />
-                <path
-                  d={hasMidArms ? 'M90 178 L190 178' : 'M102 178 L178 178'}
-                  stroke={midShade.detail}
-                  strokeWidth="1.2"
-                />
+                <path d="M115 26 L128 46 L140 72 L152 46 L165 26" fill="none" stroke={midShade.detail} strokeWidth="1.5" />
+                <line x1="140" y1="72" x2="140" y2="92" stroke="#B5BAC0" strokeWidth="1.8" strokeDasharray="2 1.5" />
+                <rect x="138.2" y="70" width="3.6" height="7.5" rx="1" fill="#B5BAC0" stroke="#66686D" strokeWidth="0.6" />
+                <path d={hasMidArms ? 'M90 178 L190 178' : 'M102 178 L178 178'} stroke={midShade.detail} strokeWidth="1.2" />
               </>
             )}
           </g>
         )}
 
-        {/* Base Top Collar Overlay (carries the base top's pattern too!) */}
+        {/* Base Top Collar Overlay (keeps Oxford / Polo collar points crisp above Crewneck/Tie knot!) */}
         {!isBaseStandalone &&
           !isMissing('top') &&
           (types.baseType === 'oxford' || types.baseType === 'polo') && (
@@ -1186,6 +898,54 @@ export function OutfitSilhouette({
             </g>
           )}
 
+        {/* Re-draw Tie Knot cleanly on top of collar join when Mid Layer is worn (so knot peeks naturally inside Oxford collar!) */}
+        {!isMissing('top') &&
+          (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') && (
+            <g onClick={() => handleClickAccessory('neckwear')} className={accCursor}>
+              <path
+                d="M135.2 37.2 L144.8 37.2 L143.2 46.6 L136.8 46.6 Z"
+                fill={neckFill}
+                stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
+                strokeLinejoin="round"
+              />
+            </g>
+          )}
+
+        {/* ============================================================
+            4B. BOW TIE (Crisp Winged Butterfly Knot at Collar)
+           ============================================================ */}
+        {!isMissing('top') && acc.neckwear.type === 'bow-tie' && (
+          <g onClick={() => handleClickAccessory('neckwear')} className={accCursor}>
+            {/* Left & Right Wings */}
+            <path
+              d="M137 39 L125 34 Q122 36 122 41 Q122 46 125 48 L137 43 Z"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
+              strokeLinejoin="round"
+            />
+            <path
+              d="M143 39 L155 34 Q158 36 158 41 Q158 46 155 48 L143 43 Z"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
+              strokeLinejoin="round"
+            />
+            {/* Center Knot Band */}
+            <rect
+              x="136.8"
+              y="37.2"
+              width="6.4"
+              height="7.6"
+              rx="1.6"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
+            />
+          </g>
+        )}
+
         {/* ============================================================
             5. OUTER LAYER (Blazer | Bomber | Denim Jacket | Overshirt | Overcoat)
            ============================================================ */}
@@ -1197,28 +957,9 @@ export function OutfitSilhouette({
           >
             {types.outerType === 'overshirt' && (
               <>
-                <path
-                  d="M114 27 L73 39 Q60 44 55 60 L36 170 Q35 176 41 178 L62 180 Q68 180 70 173 L84 98 L83 185 Q83 192 90 192 L119 192 Q123 192 123 187 L121 56 L114 27 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M166 27 L207 39 Q220 44 225 60 L244 170 Q245 176 239 178 L218 180 Q212 180 210 173 L196 98 L197 185 Q197 192 190 192 L161 192 Q157 192 157 187 L159 56 L166 27 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M114 27 L102 47 L119 64 M166 27 L178 47 L161 64"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.28"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.15"
-                  strokeLinejoin="round"
-                />
+                <path d="M114 27 L73 39 Q60 44 55 60 L36 170 Q35 176 41 178 L62 180 Q68 180 70 173 L84 98 L83 185 Q83 192 90 192 L119 192 Q123 192 123 187 L121 56 L114 27 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M166 27 L207 39 Q220 44 225 60 L244 170 Q245 176 239 178 L218 180 Q212 180 210 173 L196 98 L197 185 Q197 192 190 192 L161 192 Q157 192 157 187 L159 56 L166 27 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M114 27 L102 47 L119 64 M166 27 L178 47 L161 64" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.15" strokeLinejoin="round" />
                 <rect x="91" y="142" width="23" height="25" rx="2.5" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
                 <rect x="166" y="142" width="23" height="25" rx="2.5" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
                 <rect x="168" y="86" width="19" height="20" rx="2" fill="none" stroke={jacketShade.detail} strokeWidth="1" />
@@ -1231,36 +972,10 @@ export function OutfitSilhouette({
 
             {types.outerType === 'blazer' && (
               <>
-                <path
-                  d="M115 26 L71 37 Q58 41 54 57 L37 169 Q36 175 42 177 L62 179 Q68 179 70 172 L85 97 L85 184 Q86 193 97 193 L118 193 Q126 192 128 182 L125 118 L115 26 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M165 26 L209 37 Q222 41 226 57 L243 169 Q244 175 238 177 L218 179 Q212 179 210 172 L195 97 L195 184 Q194 193 183 193 L162 193 Q154 192 152 182 L155 118 L165 26 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M115 26 L101 52 L110 56 L101 66 L125 118"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.28"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.25"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M165 26 L179 52 L170 56 L179 66 L155 118"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.28"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.25"
-                  strokeLinejoin="round"
-                />
+                <path d="M115 26 L71 37 Q58 41 54 57 L37 169 Q36 175 42 177 L62 179 Q68 179 70 172 L85 97 L85 184 Q86 193 97 193 L118 193 Q126 192 128 182 L125 118 L115 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M165 26 L209 37 Q222 41 226 57 L243 169 Q244 175 238 177 L218 179 Q212 179 210 172 L195 97 L195 184 Q194 193 183 193 L162 193 Q154 192 152 182 L155 118 L165 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M115 26 L101 52 L110 56 L101 66 L125 118" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
+                <path d="M165 26 L179 52 L170 56 L179 66 L155 118" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
                 <path d="M166 86 L186 83" stroke={jacketShade.detail} strokeWidth="1.6" strokeLinecap="round" />
                 <path d="M91 148 L115 148 L114 155 L92 155 Z" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
                 <path d="M165 148 L189 148 L188 155 L166 155 Z" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
@@ -1271,27 +986,9 @@ export function OutfitSilhouette({
 
             {types.outerType === 'bomber' && (
               <>
-                <path
-                  d="M114 31 L74 41 Q59 46 54 62 L37 166 Q36 173 43 175 L64 176 Q70 176 72 169 L84 99 L83 180 Q83 187 90 187 L122 187 L122 50 L114 31 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M166 31 L206 41 Q221 46 226 62 L243 166 Q244 173 237 175 L216 176 Q210 176 208 169 L196 99 L197 180 Q197 187 190 187 L158 187 L158 50 L166 31 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M114 31 Q117 44 122 50 M166 31 Q163 44 158 50"
-                  fill="none"
-                  stroke={jacketShade.detail}
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                />
+                <path d="M114 31 L74 41 Q59 46 54 62 L37 166 Q36 173 43 175 L64 176 Q70 176 72 169 L84 99 L83 180 Q83 187 90 187 L122 187 L122 50 L114 31 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M166 31 L206 41 Q221 46 226 62 L243 166 Q244 173 237 175 L216 176 Q210 176 208 169 L196 99 L197 180 Q197 187 190 187 L158 187 L158 50 L166 31 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M114 31 Q117 44 122 50 M166 31 Q163 44 158 50" fill="none" stroke={jacketShade.detail} strokeWidth="3.2" strokeLinecap="round" />
                 <line x1="121" y1="52" x2="121" y2="185" stroke="#B5BAC0" strokeWidth="1.5" strokeDasharray="2.2 1.8" />
                 <line x1="159" y1="52" x2="159" y2="185" stroke="#B5BAC0" strokeWidth="1.5" strokeDasharray="2.2 1.8" />
                 <path d="M84 174 L121 174 M159 174 L196 174" stroke={jacketShade.detail} strokeWidth="1.3" />
@@ -1305,28 +1002,9 @@ export function OutfitSilhouette({
 
             {types.outerType === 'denim-jacket' && (
               <>
-                <path
-                  d="M114 27 L73 39 Q60 44 55 60 L37 168 Q36 174 42 176 L62 178 Q68 178 70 171 L84 98 L84 182 Q84 187 90 187 L122 187 L122 52 L114 27 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M166 27 L207 39 Q220 44 225 60 L243 168 Q244 174 238 176 L218 178 Q212 178 210 171 L196 98 L196 182 Q196 187 190 187 L158 187 L158 52 L166 27 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M114 27 L100 47 L120 60 M166 27 L180 47 L160 60"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.26"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                />
+                <path d="M114 27 L73 39 Q60 44 55 60 L37 168 Q36 174 42 176 L62 178 Q68 178 70 171 L84 98 L84 182 Q84 187 90 187 L122 187 L122 52 L114 27 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M166 27 L207 39 Q220 44 225 60 L243 168 Q244 174 238 176 L218 178 Q212 178 210 171 L196 98 L196 182 Q196 187 190 187 L158 187 L158 52 L166 27 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M114 27 L100 47 L120 60 M166 27 L180 47 L160 60" fill={jacketShade.highlight} fillOpacity="0.26" stroke={jacketShade.detail} strokeWidth="1.2" strokeLinejoin="round" />
                 <path d="M90 79 L112 79 L111 102 L91 102 Z M90 80 L101 89 L112 80" fill="none" stroke={jacketShade.detail} strokeWidth="1.15" />
                 <path d="M168 79 L190 79 L189 102 L169 102 Z M168 80 L179 89 L190 80" fill="none" stroke={jacketShade.detail} strokeWidth="1.15" />
                 <path d="M93 102 L98 177 M111 102 L109 177 M169 102 L171 177 M187 102 L182 177" stroke={jacketShade.detail} strokeWidth="1" strokeDasharray="3 1.5" />
@@ -1339,42 +1017,103 @@ export function OutfitSilhouette({
 
             {types.outerType === 'overcoat' && (
               <>
-                <path
-                  d="M115 25 L70 37 Q56 42 51 59 L34 174 Q33 180 39 182 L60 184 Q66 184 68 177 L82 100 L78 265 Q78 271 85 271 L118 271 Q122 271 122 266 L122 114 L115 25 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M165 25 L210 37 Q224 42 229 59 L246 174 Q247 180 241 182 L220 184 Q214 184 212 177 L198 100 L202 265 Q202 271 195 271 L162 271 Q158 271 158 266 L158 114 L165 25 Z"
-                  fill={fillFor('jacket', jacketColor.hex)}
-                  stroke={strokeFor('jacket', jacketShade.stroke)}
-                  strokeWidth={strokeWidthFor('jacket')}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M115 25 L96 54 L106 59 L95 72 L122 122"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.28"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.3"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M165 25 L184 54 L174 59 L185 72 L158 122"
-                  fill={jacketShade.highlight}
-                  fillOpacity="0.28"
-                  stroke={jacketShade.detail}
-                  strokeWidth="1.3"
-                  strokeLinejoin="round"
-                />
+                <path d="M115 25 L70 37 Q56 42 51 59 L34 174 Q33 180 39 182 L60 184 Q66 184 68 177 L82 100 L78 265 Q78 271 85 271 L118 271 Q122 271 122 266 L122 114 L115 25 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M165 25 L210 37 Q224 42 229 59 L246 174 Q247 180 241 182 L220 184 Q214 184 212 177 L198 100 L202 265 Q202 271 195 271 L162 271 Q158 271 158 266 L158 114 L165 25 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M115 25 L96 54 L106 59 L95 72 L122 122" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.3" strokeLinejoin="round" />
+                <path d="M165 25 L184 54 L174 59 L185 72 L158 122" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.3" strokeLinejoin="round" />
                 <path d="M87 166 L108 186 M193 166 L172 186" stroke={jacketShade.detail} strokeWidth="1.7" strokeLinecap="round" />
                 <circle cx="115" cy="134" r="2.3" fill={jacketShade.detail} />
                 <circle cx="115" cy="166" r="2.3" fill={jacketShade.detail} />
                 <circle cx="115" cy="198" r="2.3" fill={jacketShade.detail} />
               </>
             )}
+          </g>
+        )}
+
+        {/* ============================================================
+            5B. POCKET SQUARE (Peeking from Blazer Left Chest Welt Pocket)
+           ============================================================ */}
+        {hasPocketSquare && (
+          <g
+            onClick={() => handleClickAccessory('pocketSquare')}
+            className={`${accCursor} transition-opacity`}
+          >
+            {/* Double-Peak Tailored Fold */}
+            <path
+              d="M167.5 85.4 L171.5 74.5 L176.8 79.4 L181.2 72.8 L185.2 82.8 Z"
+              fill={psFill}
+              stroke={
+                isAccActive('pocketSquare')
+                  ? '#1A1A19'
+                  : acc.pocketSquare.pattern === 'bordered'
+                  ? psPatColor.hex
+                  : psShade.stroke
+              }
+              strokeWidth={
+                isAccActive('pocketSquare')
+                  ? 1.9
+                  : acc.pocketSquare.pattern === 'bordered'
+                  ? 1.7
+                  : 1.05
+              }
+              strokeLinejoin="round"
+            />
+            {/* Re-draw crisp blazer chest welt lip over base of pocket square */}
+            <path
+              d="M166 86 L186 83"
+              stroke={jacketShade.stroke}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
+
+        {/* ============================================================
+            5C. SCARF (Draped Warm Neck Wrap Over Collar / Framing Outerwear)
+           ============================================================ */}
+        {acc.neckwear.type === 'scarf' && (
+          <g
+            onClick={() => handleClickAccessory('neckwear')}
+            className={`${accCursor} transition-opacity`}
+            filter={`url(#${shadowId})`}
+          >
+            {/* Right Hanging Tail */}
+            <path
+              d="M142 46 L159 46 L160 154 L144 154 Z"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.9 : 1.1}
+              strokeLinejoin="round"
+            />
+            {/* Left Hanging Tail (overlapping softly) */}
+            <path
+              d="M122 44 L141 44 L139 144 L121 144 Z"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.9 : 1.1}
+              strokeLinejoin="round"
+            />
+            {/* Draped Neck Loop Wrap */}
+            <path
+              d="M115 27 Q140 36 165 27 Q171 39 162 52 Q140 60 118 52 Q109 39 115 27 Z"
+              fill={neckFill}
+              stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+              strokeWidth={isAccActive('neckwear') ? 1.9 : 1.15}
+              strokeLinejoin="round"
+            />
+            {/* Subtle fold & fringe ticks */}
+            <path
+              d="M119 42 Q140 49 161 42"
+              fill="none"
+              stroke={neckShade.detail}
+              strokeWidth="1"
+            />
+            {[123, 127, 131, 135, 138].map((fx) => (
+              <line key={`l-${fx}`} x1={fx} y1="144" x2={fx} y2="151" stroke={neckColor.hex} strokeWidth="1.2" strokeLinecap="round" />
+            ))}
+            {[146, 150, 154, 158].map((fx) => (
+              <line key={`r-${fx}`} x1={fx} y1="154" x2={fx} y2="161" stroke={neckColor.hex} strokeWidth="1.2" strokeLinecap="round" />
+            ))}
           </g>
         )}
 
@@ -1388,38 +1127,12 @@ export function OutfitSilhouette({
         >
           {types.shoesType === 'sneakers' && (
             <>
-              <path
-                d="M95 375 L126 375 L130 392 Q131 404 118 405 L84 405 Q74 405 74 398 Q74 391 84 388 L93 383 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
-              <path
-                d="M154 375 L185 375 L187 383 L196 388 Q206 391 206 398 Q206 405 196 405 L162 405 Q149 404 150 392 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
+              <path d="M95 375 L126 375 L130 392 Q131 404 118 405 L84 405 Q74 405 74 398 Q74 391 84 388 L93 383 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
+              <path d="M154 375 L185 375 L187 383 L196 388 Q206 391 206 398 Q206 405 196 405 L162 405 Q149 404 150 392 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
               {!isMissing('shoes') && (
                 <>
-                  <path
-                    d="M75 399 L129 399 M151 399 L205 399"
-                    stroke={shoesColor.value < 35 ? '#E9E6DE' : shoesShade.detail}
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M93 384 L103 387 M89 388 L99 391 M187 384 L177 387 M191 388 L181 391"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.25"
-                    strokeLinecap="round"
-                  />
+                  <path d="M75 399 L129 399 M151 399 L205 399" stroke={shoesColor.value < 35 ? '#E9E6DE' : shoesShade.detail} strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M93 384 L103 387 M89 388 L99 391 M187 384 L177 387 M191 388 L181 391" stroke={shoesShade.detail} strokeWidth="1.25" strokeLinecap="round" />
                 </>
               )}
             </>
@@ -1427,38 +1140,12 @@ export function OutfitSilhouette({
 
           {types.shoesType === 'loafers' && (
             <>
-              <path
-                d="M99 381 Q113 387 127 380 L130 395 Q130 404 119 404 L111 404 L110 402 L82 402 Q72 402 72 396 Q73 389 85 387 L96 384 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
-              <path
-                d="M181 381 Q167 387 153 380 L150 395 Q150 404 161 404 L169 404 L170 402 L198 402 Q208 402 208 396 Q207 389 195 387 L184 384 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
+              <path d="M99 381 Q113 387 127 380 L130 395 Q130 404 119 404 L111 404 L110 402 L82 402 Q72 402 72 396 Q73 389 85 387 L96 384 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
+              <path d="M181 381 Q167 387 153 380 L150 395 Q150 404 161 404 L169 404 L170 402 L198 402 Q208 402 208 396 Q207 389 195 387 L184 384 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
               {!isMissing('shoes') && (
                 <>
-                  <path
-                    d="M91 387 L102 396 M86 389 L97 397 M189 387 L178 396 M194 389 L183 397"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M74 399 L110 399 L112 403 L128 403 M206 399 L170 399 L168 403 L152 403"
-                    fill="none"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.4"
-                  />
+                  <path d="M91 387 L102 396 M86 389 L97 397 M189 387 L178 396 M194 389 L183 397" stroke={shoesShade.detail} strokeWidth="1.5" strokeLinecap="round" />
+                  <path d="M74 399 L110 399 L112 403 L128 403 M206 399 L170 399 L168 403 L152 403" fill="none" stroke={shoesShade.detail} strokeWidth="1.4" />
                 </>
               )}
             </>
@@ -1466,47 +1153,14 @@ export function OutfitSilhouette({
 
           {types.shoesType === 'chelsea-boots' && (
             <>
-              <path
-                d="M97 359 L126 359 L129 394 Q130 405 118 405 L110 405 L109 402 L82 402 Q72 402 72 395 Q73 387 86 384 L95 378 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
-              <path
-                d="M154 359 L183 359 L185 378 L194 384 Q207 387 208 395 Q208 402 198 402 L171 402 L170 405 L162 405 Q150 405 151 394 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
+              <path d="M97 359 L126 359 L129 394 Q130 405 118 405 L110 405 L109 402 L82 402 Q72 402 72 395 Q73 387 86 384 L95 378 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
+              <path d="M154 359 L183 359 L185 378 L194 384 Q207 387 208 395 Q208 402 198 402 L171 402 L170 405 L162 405 Q150 405 151 394 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
               {!isMissing('shoes') && (
                 <>
-                  <path
-                    d="M107 360 L107 380 Q113 386 119 380 L119 360"
-                    fill={shoesShade.shadow}
-                    fillOpacity="0.45"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M161 360 L161 380 Q167 386 173 380 L173 360"
-                    fill={shoesShade.shadow}
-                    fillOpacity="0.45"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.2"
-                  />
+                  <path d="M107 360 L107 380 Q113 386 119 380 L119 360" fill={shoesShade.shadow} fillOpacity="0.45" stroke={shoesShade.detail} strokeWidth="1.2" />
+                  <path d="M161 360 L161 380 Q167 386 173 380 L173 360" fill={shoesShade.shadow} fillOpacity="0.45" stroke={shoesShade.detail} strokeWidth="1.2" />
                   <path d="M126 356 L128 361 M154 356 L152 361" stroke={shoesShade.stroke} strokeWidth="1.8" strokeLinecap="round" />
-                  <path
-                    d="M73 399 L110 399 L111 404 L128 404 M207 399 L170 399 L169 404 L152 404"
-                    fill="none"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.7"
-                  />
+                  <path d="M73 399 L110 399 L111 404 L128 404 M207 399 L170 399 L169 404 L152 404" fill="none" stroke={shoesShade.detail} strokeWidth="1.7" />
                 </>
               )}
             </>
@@ -1514,39 +1168,13 @@ export function OutfitSilhouette({
 
           {types.shoesType === 'dress-shoes' && (
             <>
-              <path
-                d="M97 375 L127 375 L130 395 Q130 405 119 405 L110 405 L109 401 L76 401 Q68 401 69 395 Q70 389 83 387 L94 382 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
-              <path
-                d="M153 375 L183 375 L186 382 L197 387 Q210 389 211 395 Q212 401 204 401 L171 401 L170 405 L161 405 Q150 405 150 395 Z"
-                fill={fillFor('shoes', shoesColor.hex)}
-                stroke={strokeFor('shoes', shoesShade.stroke)}
-                strokeWidth={strokeWidthFor('shoes')}
-                strokeDasharray={dashFor('shoes')}
-                strokeLinejoin="round"
-                style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
-              />
+              <path d="M97 375 L127 375 L130 395 Q130 405 119 405 L110 405 L109 401 L76 401 Q68 401 69 395 Q70 389 83 387 L94 382 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
+              <path d="M153 375 L183 375 L186 382 L197 387 Q210 389 211 395 Q212 401 204 401 L171 401 L170 405 L161 405 Q150 405 150 395 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
               {!isMissing('shoes') && (
                 <>
                   <path d="M82 388 L85 399 M198 388 L195 399" stroke={shoesShade.detail} strokeWidth="1.2" />
-                  <path
-                    d="M95 381 L103 384 M92 384 L100 387 M89 387 L97 390 M185 381 L177 384 M188 384 L180 387 M191 387 L183 390"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M70 398 L109 398 L111 403 L128 403 M210 398 L171 398 L169 403 L152 403"
-                    fill="none"
-                    stroke={shoesShade.detail}
-                    strokeWidth="1.4"
-                  />
+                  <path d="M95 381 L103 384 M92 384 L100 387 M89 387 L97 390 M185 381 L177 384 M188 384 L180 387 M191 387 L183 390" stroke={shoesShade.detail} strokeWidth="1" strokeLinecap="round" />
+                  <path d="M70 398 L109 398 L111 403 L128 403 M210 398 L171 398 L169 403 L152 403" fill="none" stroke={shoesShade.detail} strokeWidth="1.4" />
                 </>
               )}
             </>
@@ -1554,25 +1182,110 @@ export function OutfitSilhouette({
 
           {isMissing('shoes') && (
             <g>
-              <circle
-                cx="140"
-                cy="391"
-                r="12"
-                fill="#FFFFFF"
-                stroke="#B5B1A6"
-                strokeWidth="1.2"
-              />
-              <text
-                x="140"
-                y="395.5"
-                textAnchor="middle"
-                className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
-              >
+              <circle cx="140" cy="391" r="12" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+              <text x="140" y="395.5" textAnchor="middle" className="fill-[#5E5C56] font-mono text-[13px] font-semibold">
                 ?
               </text>
             </g>
           )}
         </g>
+
+        {/* ============================================================
+            7. WATCH & METAL FINISH STUDIO WRIST BADGE (Lower-Left Margin)
+           ============================================================ */}
+        {hasWatch && (
+          <g
+            transform="translate(22, 306)"
+            onClick={() => handleClickAccessory('watch')}
+            className={`${accCursor} transition-opacity`}
+          >
+            {/* Clean Blueprint Spec Badge Frame */}
+            <rect
+              x="-12"
+              y="-6"
+              width="58"
+              height="92"
+              rx="8"
+              fill="#FFFFFF"
+              fillOpacity="0.9"
+              stroke={isAccActive('watch') ? '#1A1A19' : '#DFDDD5'}
+              strokeWidth={isAccActive('watch') ? 1.6 : 1}
+            />
+            {/* Top & Bottom Strap / Bracelet */}
+            {acc.watch.type === 'metal-bracelet' ? (
+              <>
+                <rect x="11.5" y="2" width="11" height="20" rx="1.5" fill={watchMetalMeta.hex} stroke={watchMetalMeta.strokeHex} strokeWidth="0.8" />
+                <rect x="11.5" y="42" width="11" height="20" rx="1.5" fill={watchMetalMeta.hex} stroke={watchMetalMeta.strokeHex} strokeWidth="0.8" />
+                {[7, 12, 17, 47, 52, 57].map((ly) => (
+                  <line key={ly} x1="11.5" y1={ly} x2="22.5" y2={ly} stroke={watchMetalMeta.strokeHex} strokeWidth="0.65" />
+                ))}
+              </>
+            ) : (
+              <>
+                <rect x="12" y="2" width="10" height="20" rx="1.5" fill={watchStrapColor.hex} stroke="rgba(26,26,25,0.22)" strokeWidth="0.8" />
+                <rect x="12" y="42" width="10" height="20" rx="1.5" fill={watchStrapColor.hex} stroke="rgba(26,26,25,0.22)" strokeWidth="0.8" />
+                {acc.watch.type === 'field-canvas' && (
+                  <rect x="11" y="48" width="12" height="3.2" rx="0.8" fill={watchMetalMeta.hex} stroke={watchMetalMeta.strokeHex} strokeWidth="0.6" />
+                )}
+              </>
+            )}
+
+            {/* Watch Case Bezel + Crown */}
+            <rect x="27" y="29.5" width="3" height="5" rx="1" fill={watchMetalMeta.hex} stroke={watchMetalMeta.strokeHex} strokeWidth="0.6" />
+            <circle cx="17" cy="32" r="11.2" fill={watchMetalMeta.hex} stroke={watchMetalMeta.strokeHex} strokeWidth="1" />
+            {/* Dial Face */}
+            <circle
+              cx="17"
+              cy="32"
+              r="8.4"
+              fill={acc.watch.type === 'field-canvas' ? '#252628' : '#FAF9F5'}
+              stroke={watchMetalMeta.strokeHex}
+              strokeWidth="0.5"
+            />
+            {/* Minimalist 10:10 Hands */}
+            <line
+              x1="17"
+              y1="32"
+              x2="13.2"
+              y2="29"
+              stroke={acc.watch.type === 'field-canvas' ? '#F5F4F0' : '#1A1A19'}
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="17"
+              y1="32"
+              x2="21.5"
+              y2="28"
+              stroke={acc.watch.type === 'field-canvas' ? '#F5F4F0' : '#1A1A19'}
+              strokeWidth="1"
+              strokeLinecap="round"
+            />
+            <circle cx="17" cy="32" r="1" fill={watchMetalMeta.hex} />
+
+            {/* Crisp Spec Text */}
+            <text
+              x="17"
+              y="72.5"
+              textAnchor="middle"
+              className="fill-[#7A7770] font-mono text-[6.5px] uppercase tracking-[0.08em]"
+            >
+              {acc.watch.type === 'metal-bracelet'
+                ? 'BRACELET'
+                : acc.watch.type === 'field-canvas'
+                ? 'FIELD'
+                : 'LEATHER'}
+            </text>
+            <text
+              x="17"
+              y="81"
+              textAnchor="middle"
+              className="fill-[#1A1A19] font-mono text-[7px] font-semibold uppercase tracking-[0.06em]"
+            >
+              {watchMetalMeta.shortLabel}
+            </text>
+          </g>
+        )}
 
         {/* Clean Non-Overlapping Editorial Slot Callouts */}
         {showLabels && (
@@ -1590,7 +1303,7 @@ export function OutfitSilhouette({
             )}
             <SlotTag
               x={26}
-              y={74}
+              y={70}
               label={getBaseMeta(types.baseType).shortLabel}
               colorName={
                 isMissing('top')
@@ -1604,7 +1317,7 @@ export function OutfitSilhouette({
             {hasMid && (
               <SlotTag
                 x={26}
-                y={136}
+                y={124}
                 label={getMidMeta(types.midType).shortLabel}
                 colorName={labelWithPattern(midColor.shortName, midPattern.type)}
                 active={isActive('midLayer')}
@@ -1612,15 +1325,35 @@ export function OutfitSilhouette({
                 align="right"
               />
             )}
+            {hasNeckwear && (
+              <SlotTag
+                x={26}
+                y={hasMid ? 166 : 128}
+                label={getNeckwearMeta(acc.neckwear.type).shortLabel}
+                colorName={neckColor.shortName}
+                active={isAccActive('neckwear')}
+                align="right"
+              />
+            )}
             {hasBelt && (
               <SlotTag
                 x={26}
                 y={205}
-                label="Belt"
+                label={`Belt · ${beltMetalMeta.shortLabel}`}
                 colorName={beltColor.shortName}
-                active={isActive('belt')}
+                active={isActive('belt') || isAccActive('belt')}
                 locked={lockedSlots?.has('belt')}
                 align="right"
+              />
+            )}
+            {hasPocketSquare && (
+              <SlotTag
+                x={254}
+                y={138}
+                label="Pocket Sq"
+                colorName={psColor.shortName}
+                active={isAccActive('pocketSquare')}
+                align="left"
               />
             )}
             <SlotTag

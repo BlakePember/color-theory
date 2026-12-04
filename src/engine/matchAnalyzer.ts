@@ -21,6 +21,14 @@ import {
   getShoesMeta,
 } from '../data/garments';
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
+import {
+  getBeltStyleMeta,
+  getLeatherFamily,
+  getMetalMeta,
+  getNeckwearMeta,
+  getNeckwearPatternMeta,
+  resolveAccessories,
+} from '../data/accessories';
 
 export type VerdictTone = 'great' | 'good' | 'caution' | 'clash';
 
@@ -35,7 +43,13 @@ export interface RuleInsight {
 
 export interface QuickSwap {
   slot: GarmentSlot;
-  swapKind?: 'color' | 'pattern';
+  swapKind?: 'color' | 'pattern' | 'accessory';
+  accessoryAction?:
+    | 'sync-metals'
+    | 'watch-strap-match'
+    | 'pocket-square-white'
+    | 'tie-darker';
+  accessoryLabel?: string;
   fromColorId: string;
   toColorId: string;
   fromPattern?: GarmentPatternType;
@@ -338,6 +352,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     : null;
 
   const garmentTypes = resolveGarmentTypes(outfit);
+  const accessories = resolveAccessories(outfit);
 
   const majorPieces: { slot: GarmentSlot; color: GarmentColor }[] = [
     ...(jacketColor ? [{ slot: 'jacket' as GarmentSlot, color: jacketColor }] : []),
@@ -515,48 +530,119 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
-  // Rule G: Classic Belt & Shoe Leather Coordination
-  if (beltColor) {
-    const warmLeathers = new Set(['chocolate', 'cognac', 'camel']);
-    const beltShoeLeatherClash =
-      (beltColor.id === 'black' && warmLeathers.has(shoesColor.id)) ||
-      (warmLeathers.has(beltColor.id) && shoesColor.id === 'black');
+  // Rule G: The Leather Rule (Shoes + Leather Belt + Leather Watch Strap)
+  const isLeatherShoe =
+    garmentTypes.shoesType !== 'sneakers' &&
+    getLeatherFamily(shoesColor.id) !== 'non-leather';
+  const isLeatherBelt =
+    beltColor !== null &&
+    getBeltStyleMeta(accessories.beltStyle).isLeather &&
+    getLeatherFamily(beltColor.id) !== 'non-leather';
+  const isLeatherWatch =
+    accessories.watch.type === 'leather-strap' &&
+    getLeatherFamily(accessories.watch.strapColor) !== 'non-leather';
 
-    if (beltShoeLeatherClash) {
-      score -= 20;
-      hasSpecificClash = true;
-      flaggedSlots.add('belt');
-      flaggedSlots.add('shoes');
+  const leatherItems: { label: string; color: GarmentColor; family: ReturnType<typeof getLeatherFamily> }[] = [];
+  if (isLeatherShoe) {
+    leatherItems.push({
+      label: getShoesMeta(garmentTypes.shoesType).shortLabel.toLowerCase(),
+      color: shoesColor,
+      family: getLeatherFamily(shoesColor.id),
+    });
+  }
+  if (isLeatherBelt && beltColor) {
+    leatherItems.push({
+      label: 'belt',
+      color: beltColor,
+      family: getLeatherFamily(beltColor.id),
+    });
+  }
+  if (isLeatherWatch) {
+    const strapCol = getColor(accessories.watch.strapColor);
+    leatherItems.push({
+      label: 'watch strap',
+      color: strapCol,
+      family: getLeatherFamily(strapCol.id),
+    });
+  }
+
+  const hasBlackLeather = leatherItems.some((l) => l.family === 'black');
+  const hasWarmBrownLeather = leatherItems.some(
+    (l) => l.family === 'dark-brown' || l.family === 'tan-cognac'
+  );
+
+  // Also check explicit belt-on-black-pants warm clash
+  const warmBeltOnBlackBottoms =
+    beltColor &&
+    bottomsColor.id === 'black' &&
+    (beltColor.id === 'cognac' ||
+      beltColor.id === 'chocolate' ||
+      beltColor.id === 'terracotta');
+
+  if (hasBlackLeather && hasWarmBrownLeather) {
+    const blackOne = leatherItems.find((l) => l.family === 'black')!;
+    const brownOne = leatherItems.find(
+      (l) => l.family === 'dark-brown' || l.family === 'tan-cognac'
+    )!;
+    const isBeltShoeClash =
+      (blackOne.label === 'belt' || brownOne.label === 'belt') &&
+      (blackOne.label !== 'watch strap' && brownOne.label !== 'watch strap');
+
+    score -= isBeltShoeClash ? 20 : 12;
+    hasSpecificClash = true;
+    if (isLeatherBelt) flaggedSlots.add('belt');
+    if (isLeatherShoe) flaggedSlots.add('shoes');
+    insights.push({
+      id: 'belt-shoe',
+      label: 'The Leather Rule: Clash',
+      status: isBeltShoeClash ? 'fail' : 'warn',
+      detail: `Your ${blackOne.color.shortName} ${blackOne.label} clashes with your ${brownOne.color.shortName} ${brownOne.label}—keep leather shoes, belts, and watch straps in the same color family.`,
+    });
+  } else if (warmBeltOnBlackBottoms && beltColor) {
+    score -= 16;
+    hasSpecificClash = true;
+    flaggedSlots.add('belt');
+    insights.push({
+      id: 'belt-bottoms',
+      label: 'Warm Belt on Jet Black Bottoms',
+      status: 'warn',
+      detail: `A warm ${beltColor.shortName} belt creates an abrupt break across Jet Black trousers—switch to Jet Black or Charcoal for a seamless waist line.`,
+    });
+  } else if (leatherItems.length >= 2) {
+    const exactAllMatch = leatherItems.every(
+      (l) => l.family === leatherItems[0].family
+    );
+    const allWarmBrowns = leatherItems.every(
+      (l) => l.family === 'dark-brown' || l.family === 'tan-cognac'
+    );
+    if (exactAllMatch || allWarmBrowns) {
+      if (leatherItems.length >= 3) score += 2;
+      const listNames = leatherItems.map((l) => l.label).join(', ');
       insights.push({
         id: 'belt-shoe',
-        label: 'Belt & Shoe Leather Clash',
-        status: 'fail',
-        detail: `A ${beltColor.shortName} belt with ${shoesColor.shortName} shoes breaks visual continuity—keep black leather with black, and warm browns together.`,
-      });
-    } else if (
-      bottomsColor.id === 'black' &&
-      (beltColor.id === 'cognac' ||
-        beltColor.id === 'chocolate' ||
-        beltColor.id === 'terracotta')
-    ) {
-      score -= 16;
-      hasSpecificClash = true;
-      flaggedSlots.add('belt');
-      insights.push({
-        id: 'belt-bottoms',
-        label: 'Warm Belt on Jet Black Bottoms',
-        status: 'warn',
-        detail: `A warm ${beltColor.shortName} belt creates an abrupt break across Jet Black trousers—switch to Jet Black or Charcoal for a seamless waist line.`,
-      });
-    } else if (
-      beltColor.id === shoesColor.id ||
-      (warmLeathers.has(beltColor.id) && warmLeathers.has(shoesColor.id))
-    ) {
-      insights.push({
-        id: 'belt-shoe',
-        label: 'Belt & Shoe Coordination',
+        label:
+          leatherItems.length >= 3
+            ? 'The Leather Rule: Full Alignment'
+            : 'Leather Coordination',
         status: 'pass',
-        detail: `Your ${beltColor.shortName} belt echoes your ${shoesColor.shortName} footwear, tying the waist and shoes together effortlessly.`,
+        detail: `Your ${leatherItems[0].color.shortName} leather tones align cleanly across ${listNames}, anchoring the entire look.`,
+      });
+    }
+  } else if (
+    beltColor &&
+    (accessories.beltStyle === 'braided' || garmentTypes.shoesType === 'sneakers')
+  ) {
+    // Relaxed casual exception: sneakers or braided belt
+    const beltShoePlainClash =
+      beltColor.id === 'black' &&
+      (shoesColor.id === 'chocolate' || shoesColor.id === 'cognac');
+    if (!beltShoePlainClash && (outfit.accessories?.beltStyle === 'braided')) {
+      insights.push({
+        id: 'belt-shoe',
+        label: 'Relaxed Casual Belt Pairing',
+        status: 'info',
+        detail:
+          'A braided belt naturally relaxes the strict leather-matching rule, making casual chinos, denim, and sneakers easy to pair.',
       });
     }
   }
@@ -1163,6 +1249,262 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  // -------------------------------------------------------
+  // 8. MENSWEAR ACCESSORIES (METALS, TIES, POCKET SQUARE & 10% ACCENT)
+  // -------------------------------------------------------
+  let hasAccessoryIssue = false;
+
+  // 8A. The Metal Rule (Belt Buckle vs. Watch Hardware)
+  if (accessories.beltStyle !== 'none' && accessories.watch.type !== 'none') {
+    const bMetal = getMetalMeta(accessories.beltMetal);
+    const wMetal = getMetalMeta(accessories.watch.metal);
+    if (accessories.beltMetal === accessories.watch.metal) {
+      insights.push({
+        id: 'metal-rule',
+        label: 'The Metal Rule: Matched',
+        status: 'pass',
+        detail: `Consistent ${wMetal.label} hardware across your watch and belt buckle gives the outfit a refined, cohesive finish.`,
+      });
+    } else {
+      score -= 6;
+      insights.push({
+        id: 'metal-rule',
+        label: 'Mixed Metal Finishes',
+        status: 'info',
+        detail: `Your watch is ${wMetal.label} while your belt buckle is ${bMetal.label}—matching metals subtly elevates tailored outfits.`,
+      });
+    }
+  }
+
+  // 8B. Belt & Watch Formality Polish
+  if (
+    accessories.beltStyle === 'dress-leather' &&
+    bottomsType === 'shorts'
+  ) {
+    score -= 10;
+    hasAccessoryIssue = true;
+    insights.push({
+      id: 'belt-formality',
+      label: 'Dress Belt on Casual Shorts',
+      status: 'warn',
+      detail:
+        'A slim dress leather belt feels overly formal on Shorts—switch to a Braided or Casual Leather belt.',
+    });
+  } else if (
+    accessories.beltStyle === 'braided' &&
+    shoesType === 'dress-shoes' &&
+    outerType === 'blazer'
+  ) {
+    score -= 8;
+    insights.push({
+      id: 'belt-formality',
+      label: 'Casual Belt with Formal Suiting',
+      status: 'warn',
+      detail:
+        'A braided belt reads relaxed against Dress Shoes and a Blazer—upgrade to a Leather Dress Belt.',
+    });
+  } else if (
+    accessories.watch.type === 'field-canvas' &&
+    shoesType === 'dress-shoes' &&
+    outerType === 'blazer'
+  ) {
+    score -= 6;
+    insights.push({
+      id: 'watch-formality',
+      label: 'Casual Watch on Formal Suiting',
+      status: 'info',
+      detail:
+        'A rugged canvas Field Watch pulls casual against Dress Shoes—a Leather-Strap or Metal Bracelet Watch matches tailoring seamlessly.',
+    });
+  }
+
+  // 8C. Tie & Shirt Pairing Rules
+  const neckType = accessories.neckwear.type;
+  const isTieOrBow =
+    neckType === 'necktie' || neckType === 'knit-tie' || neckType === 'bow-tie';
+  const neckColor = getColor(accessories.neckwear.color);
+  const neckMeta = getNeckwearMeta(neckType);
+  const neckPatMeta = getNeckwearPatternMeta(accessories.neckwear.pattern);
+
+  if (isTieOrBow) {
+    // Formality Check: Tie requires collared dress/oxford shirt & real trousers/chinos/jeans (never T-shirt, Polo, Henley, Shorts)
+    if (
+      baseType === 'tshirt' ||
+      baseType === 'polo' ||
+      baseType === 'henley' ||
+      bottomsType === 'shorts'
+    ) {
+      score -= 22;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'tie-formality',
+        label: 'Tie Formality Clash',
+        status: 'fail',
+        detail: `A ${neckMeta.label} needs a collared button-down (Oxford) and trousers—pairing one with a ${
+          bottomsType === 'shorts' ? 'Shorts silhouette' : getBaseMeta(baseType).label
+        } breaks menswear structure.`,
+      });
+    } else if (
+      (neckType === 'necktie' || neckType === 'bow-tie') &&
+      (outerType === 'bomber' || outerType === 'denim-jacket') &&
+      shoesType === 'sneakers'
+    ) {
+      score -= 10;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'tie-formality',
+        label: 'Silk Tie with Streetwear',
+        status: 'warn',
+        detail: `A formal ${neckMeta.label} sits uneasily with a ${getOuterMeta(outerType).shortLabel} and Sneakers—try a textured Knit Tie or switch to a Blazer and Loafers.`,
+      });
+    }
+
+    // Darker-Than-Shirt Check
+    if (neckColor.value > topColor.value + 10) {
+      score -= 12;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'tie-contrast',
+        label: 'Tie Lighter Than Shirt',
+        status: 'warn',
+        detail: `Your ${neckColor.shortName} ${neckMeta.shortLabel.toLowerCase()} is lighter than your ${topColor.shortName} shirt—classic style pairs a darker tie over a lighter shirt so the knot anchors cleanly.`,
+      });
+    } else if (
+      neckColor.value <= topColor.value - 14 &&
+      baseType === 'oxford' &&
+      bottomsType !== 'shorts'
+    ) {
+      insights.push({
+        id: 'tie-contrast',
+        label: 'Tie Value & Collar Framing',
+        status: 'pass',
+        detail: `Your darker ${neckColor.shortName} ${neckMeta.shortLabel.toLowerCase()} grounds cleanly against your lighter ${topColor.shortName} Oxford shirt.`,
+      });
+    }
+
+    // Tie vs. Shirt Pattern Scale Rule
+    const topPat = getSlotPattern(outfit, 'top');
+    if (topPat.type !== 'solid' && accessories.neckwear.pattern !== 'solid') {
+      const topMeta = getPatternMeta(topPat.type);
+      const tScale = neckPatMeta.scale;
+      const sameStripeClash =
+        topPat.type === 'vertical-stripes' &&
+        accessories.neckwear.pattern === 'repp-stripes';
+      const boldClash = topMeta.scale === 'bold' && tScale === 'bold';
+
+      if (boldClash || (sameStripeClash && neckColor.id !== topPat.color)) {
+        score -= 14;
+        hasAccessoryIssue = true;
+        insights.push({
+          id: 'tie-pattern',
+          label: 'Tie & Shirt Pattern Clash',
+          status: 'warn',
+          detail: `Pairing a ${neckPatMeta.shortLabel} tie with a ${topMeta.shortLabel} shirt creates competing neck clutter—vary scale (e.g., Micro-Dot tie on Stripes) or keep one solid.`,
+        });
+      } else if (tScale === 'micro' || topMeta.scale === 'micro' || tScale !== topMeta.scale) {
+        insights.push({
+          id: 'tie-pattern',
+          label: 'Tie & Shirt Pattern Scale',
+          status: 'pass',
+          detail: `Varying scale between your ${topMeta.shortLabel} shirt and ${neckPatMeta.shortLabel} tie keeps the collar zone crisp and legible.`,
+        });
+      }
+    }
+  }
+
+  // 8D. The Pocket Square Rule
+  if (accessories.pocketSquare.enabled) {
+    const psColor = getColor(accessories.pocketSquare.color);
+    const psPat = accessories.pocketSquare.pattern;
+    const psPatColor = getColor(accessories.pocketSquare.patternColor);
+
+    if (outerType !== 'blazer') {
+      score -= 6;
+      insights.push({
+        id: 'pocket-square',
+        label: 'Pocket Square Needs a Blazer',
+        status: 'info',
+        detail:
+          'Pocket squares sit inside a tailored breast welt pocket—select Blazer in Outer Layer to display it properly.',
+      });
+    } else if (
+      isTieOrBow &&
+      psColor.id === neckColor.id &&
+      (psPat === accessories.neckwear.pattern ||
+        (psPat === 'solid' && accessories.neckwear.pattern === 'solid'))
+    ) {
+      score -= 20;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'pocket-square',
+        label: 'Matchy-Matchy Pocket Square',
+        status: 'warn',
+        detail: `Your pocket square duplicates your ${neckColor.shortName} tie identically—complement instead of copying by pulling a secondary accent color or crisp White linen.`,
+      });
+    } else {
+      // Check if it pulls secondary tie/shirt color or uses timeless crisp White/Cream
+      const pullsTieSecondary =
+        isTieOrBow &&
+        accessories.neckwear.pattern !== 'solid' &&
+        (psColor.id === accessories.neckwear.patternColor ||
+          (psPat !== 'solid' && psPatColor.id === accessories.neckwear.patternColor));
+      const pullsTiePrimaryAsAccent =
+        isTieOrBow &&
+        psColor.id !== neckColor.id &&
+        psPat !== 'solid' &&
+        psPatColor.id === neckColor.id;
+      const isTimelessWhite =
+        (psColor.id === 'white' || psColor.id === 'cream') &&
+        (!isTieOrBow || neckColor.id !== psColor.id);
+
+      if (pullsTieSecondary || pullsTiePrimaryAsAccent) {
+        score += 2;
+        insights.push({
+          id: 'pocket-square',
+          label: 'Pocket Square Complement',
+          status: 'pass',
+          detail: `Your ${psColor.shortName} pocket square subtly echoes your tie’s secondary detail without looking matchy-matchy.`,
+        });
+      } else if (isTimelessWhite) {
+        insights.push({
+          id: 'pocket-square',
+          label: 'Classic Pocket Square Fold',
+          status: 'pass',
+          detail: `Crisp ${psColor.shortName} linen frames the blazer pocket cleanly and works with every shirt and tie.`,
+        });
+      } else {
+        insights.push({
+          id: 'pocket-square',
+          label: 'Pocket Square Contrast',
+          status: 'pass',
+          detail: `Your ${psColor.shortName} pocket square complements the upper half with independent color interest.`,
+        });
+      }
+    }
+  }
+
+  // 8E. The 10% Accent Rule (Accessory Accent over Neutral Foundation)
+  const garmentsAllNeutral = uniqueAccentColors.length === 0;
+  const accentNeckwear =
+    neckType !== 'none' && neckColor.neutralTier === 'accent';
+  const accentPocketSquare =
+    accessories.pocketSquare.enabled &&
+    outerType === 'blazer' &&
+    getColor(accessories.pocketSquare.color).neutralTier === 'accent';
+
+  if (garmentsAllNeutral && (accentNeckwear || accentPocketSquare) && !hasAccessoryIssue) {
+    score += 3;
+    const popLabel = accentNeckwear
+      ? `${neckColor.shortName} ${neckMeta.shortLabel}`
+      : `${getColor(accessories.pocketSquare.color).shortName} Pocket Square`;
+    insights.push({
+      id: 'ten-percent-accent',
+      label: 'The 10% Accent Rule',
+      status: 'pass',
+      detail: `Textbook 60–30–10 styling: your neutral garment canvas lets your ${popLabel} deliver a focused 10% pop of color.`,
+    });
+  }
+
   // Clamp score
   score = Math.max(15, Math.min(98, Math.round(score)));
 
@@ -1207,14 +1549,16 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     verdictTone = 'good';
     verdict = hasComplementaryAccent ? 'Confident Contrast' : 'Solid Everyday Match';
     summary =
-      hasSpecificClash || hasPatternClash
+      hasSpecificClash || hasPatternClash || hasAccessoryIssue
         ? 'Mostly cohesive, though one subtle pairing tension could be polished with a quick swap.'
         : 'Wearable and well-grounded with room to sharpen contrast or unify undertones even further.';
   } else if (score >= 52) {
     verdictTone = 'caution';
     verdict = 'Needs Balance';
     summary =
-      hasPatternClash
+      hasAccessoryIssue
+        ? 'An accessory clash (leather, tie formality, or pocket square duplication) pulls the look off balance—one quick tweak fixes it.'
+        : hasPatternClash
         ? 'Competing pattern scales or pattern overload soften the look—grounding one slot in a solid will lock it in.'
         : 'A few competing values or undertone mismatches soften the look—one targeted swap will lock it in.';
   } else {
@@ -1296,8 +1640,13 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
   const core = evaluateCore(outfit);
   const swaps: QuickSwap[] = [];
 
-  // Suggest 1–2 quick swaps whenever score < 88 or any warning/failure insight exists
-  const hasIssue = core.insights.some((i) => i.status === 'fail' || i.status === 'warn');
+  // Suggest 1–2 quick swaps whenever score < 88, any warn/fail exists, or metals are mixed
+  const hasIssue = core.insights.some(
+    (i) =>
+      i.status === 'fail' ||
+      i.status === 'warn' ||
+      (i.id === 'metal-rule' && i.status === 'info')
+  );
 
   if (core.score < 88 || hasIssue) {
     const activeSlots: GarmentSlot[] = [
@@ -1316,6 +1665,118 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
     ];
 
     const candidates: QuickSwap[] = [];
+
+    // Also test Accessory Quick Swaps (mixed metals, matchy pocket square, leather watch strap clash, light tie)
+    const acc = resolveAccessories(outfit);
+    const hasMixedMetals = core.insights.some((i) => i.id === 'metal-rule' && i.status === 'info');
+    if (hasMixedMetals) {
+      const testSync: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          beltMetal: acc.watch.metal,
+          hardwareFinish: acc.watch.metal,
+        },
+      };
+      const evalSync = evaluateCore(testSync);
+      candidates.push({
+        slot: 'belt',
+        swapKind: 'accessory',
+        accessoryAction: 'sync-metals',
+        accessoryLabel: `Sync Metals → ${getMetalMeta(acc.watch.metal).shortLabel}`,
+        fromColorId: getSlotColorId(outfit, 'belt'),
+        toColorId: getSlotColorId(outfit, 'belt'),
+        reason: `Matches your belt buckle finish to your ${getMetalMeta(acc.watch.metal).label} watch hardware.`,
+        projectedScore: evalSync.score,
+      });
+    }
+
+    const hasMatchyPs = core.insights.some((i) => i.id === 'pocket-square' && i.status === 'warn');
+    if (hasMatchyPs) {
+      const testPs: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          pocketSquare: {
+            enabled: true,
+            color: 'white',
+            pattern: 'bordered',
+            patternColor: acc.neckwear.color,
+          },
+        },
+      };
+      const evalPs = evaluateCore(testPs);
+      candidates.push({
+        slot: 'jacket',
+        swapKind: 'accessory',
+        accessoryAction: 'pocket-square-white',
+        accessoryLabel: 'Pocket Sq → White Bordered',
+        fromColorId: acc.pocketSquare.color,
+        toColorId: 'white',
+        reason: `Replaces the duplicate pocket square with timeless White linen bordered in ${getColor(acc.neckwear.color).shortName}.`,
+        projectedScore: evalPs.score,
+      });
+    }
+
+    const hasLightTie = core.insights.some((i) => i.id === 'tie-contrast' && i.status === 'warn');
+    if (hasLightTie) {
+      const darkChoice = outfit.top === 'navy' ? 'burgundy' : 'navy';
+      const testTie: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          neckwear: {
+            ...acc.neckwear,
+            color: darkChoice,
+          },
+        },
+      };
+      const evalTie = evaluateCore(testTie);
+      if (evalTie.score > core.score) {
+        candidates.push({
+          slot: 'top',
+          swapKind: 'accessory',
+          accessoryAction: 'tie-darker',
+          accessoryLabel: `Tie → ${getColor(darkChoice).shortName}`,
+          fromColorId: acc.neckwear.color,
+          toColorId: darkChoice,
+          reason: `Anchors a darker ${getColor(darkChoice).shortName} tie over your shirt for cleaner face-framing contrast.`,
+          projectedScore: evalTie.score,
+        });
+      }
+    }
+
+    const hasLeatherWatchClash =
+      acc.watch.type === 'leather-strap' &&
+      core.insights.some(
+        (i) => i.id === 'belt-shoe' && (i.status === 'warn' || i.status === 'fail') && i.detail.includes('watch strap')
+      );
+    if (hasLeatherWatchClash) {
+      const matchTarget = getLeatherFamily(outfit.shoes) !== 'non-leather' ? outfit.shoes : getSlotColorId(outfit, 'belt');
+      const testWatch: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          watch: {
+            ...acc.watch,
+            strapColor: matchTarget,
+          },
+        },
+      };
+      const evalWatch = evaluateCore(testWatch);
+      if (evalWatch.score > core.score) {
+        candidates.push({
+          slot: 'shoes',
+          swapKind: 'accessory',
+          accessoryAction: 'watch-strap-match',
+          accessoryLabel: `Watch Strap → ${getColor(matchTarget).shortName}`,
+          fromColorId: acc.watch.strapColor,
+          toColorId: matchTarget,
+          reason: `Aligns your leather watch strap with your ${getColor(matchTarget).shortName} leather family.`,
+          projectedScore: evalWatch.score,
+        });
+      }
+    }
 
     // Also test simplifying flagged patterned slots back to Solid
     for (const pSlot of core.flaggedPatternSlots) {

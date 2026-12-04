@@ -6,9 +6,11 @@ import {
   Grid2x2,
   Link2,
   Sparkles,
+  Watch,
   X,
 } from 'lucide-react';
 import { OutfitState, SLOT_LABELS, getColor } from '../data/colors';
+import { ACCESSORY_GUIDE_CARDS } from '../data/accessoryGuide';
 import { GUIDE_RULES } from '../data/guideRules';
 import {
   PATTERN_FORMALITY_SPECTRUM,
@@ -18,7 +20,7 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { OutfitSilhouette } from './OutfitSilhouette';
 
-export type GuideSection = 'color' | 'patterns';
+export type GuideSection = 'color' | 'patterns' | 'accessories';
 
 interface GuideTabProps {
   section: GuideSection;
@@ -45,6 +47,14 @@ export function GuideTab({
     Record<string, number>
   >({});
 
+  // Accessories 101 state
+  const [selectedAccCardId, setSelectedAccCardId] = useState<string>(
+    ACCESSORY_GUIDE_CARDS[0].id
+  );
+  const [exampleIdxByAccCard, setExampleIdxByAccCard] = useState<
+    Record<string, number>
+  >({});
+
   const activeRule =
     GUIDE_RULES.find((r) => r.id === selectedRuleId) ?? GUIDE_RULES[0];
   const activeExampleIdx = exampleIdxByRule[activeRule.id] ?? 0;
@@ -59,6 +69,13 @@ export function GuideTab({
     activePatternCard.examples[activePatternExIdx] ??
     activePatternCard.examples[0];
 
+  const activeAccCard =
+    ACCESSORY_GUIDE_CARDS.find((c) => c.id === selectedAccCardId) ??
+    ACCESSORY_GUIDE_CARDS[0];
+  const activeAccExIdx = exampleIdxByAccCard[activeAccCard.id] ?? 0;
+  const activeAccExample =
+    activeAccCard.examples[activeAccExIdx] ?? activeAccCard.examples[0];
+
   const liveColorAnalysis = useMemo(
     () => analyzeOutfit(activeExample.outfit),
     [activeExample]
@@ -69,33 +86,46 @@ export function GuideTab({
     [activePatternExample]
   );
 
+  const liveAccAnalysis = useMemo(
+    () => analyzeOutfit(activeAccExample.outfit),
+    [activeAccExample]
+  );
+
   return (
     <div className="space-y-6">
-      {/* Header + Sub-Section Switcher (Color Rules vs Pattern Mixing 101) */}
+      {/* Header + Sub-Section Switcher (Color Rules vs Patterns vs Accessories) */}
       <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
             03 / Style Guide —{' '}
-            {section === 'color' ? 'Color Theory' : 'Pattern Mixing 101'}
+            {section === 'color'
+              ? 'Color Theory'
+              : section === 'patterns'
+              ? 'Pattern Mixing 101'
+              : 'Accessories 101'}
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             {section === 'color'
               ? 'Five practical rules behind every effortless outfit.'
-              : 'Pattern Mixing 101: plaid, stripes, checks & weaves.'}
+              : section === 'patterns'
+              ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
+              : 'Accessories 101: leathers, metals, ties & pocket squares.'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
             {section === 'color'
               ? 'Click any color principle below to inspect its live garment palette, compare harmonious versus clashing combinations, and open any example in the Sandbox.'
-              : 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'}
+              : section === 'patterns'
+              ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
+              : 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'}
           </p>
         </div>
 
-        {/* Crisp Segmented Section Switcher */}
-        <div className="inline-flex shrink-0 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
+        {/* Crisp 3-Section Editorial Switcher */}
+        <div className="inline-flex shrink-0 flex-wrap rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
           <button
             type="button"
             onClick={() => setSection('color')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
               section === 'color'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -108,7 +138,7 @@ export function GuideTab({
           <button
             type="button"
             onClick={() => setSection('patterns')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
               section === 'patterns'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -116,6 +146,19 @@ export function GuideTab({
           >
             <Grid2x2 className="h-3.5 w-3.5" />
             <span>Patterns (4)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('accessories')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              section === 'accessories'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Watch className="h-3.5 w-3.5" />
+            <span>Accessories (5)</span>
           </button>
         </div>
       </div>
@@ -569,6 +612,202 @@ export function GuideTab({
                   onLoadInSandbox(
                     activePatternExample.outfit,
                     `${activePatternCard.title}: ${activePatternExample.label}`
+                  )
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Load in Sandbox</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          SECTION C: ACCESSORIES 101 (5)
+         ================================================================ */}
+      {section === 'accessories' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* 5 Visual Accessory Cards */}
+          <div className="space-y-3 lg:col-span-7">
+            {ACCESSORY_GUIDE_CARDS.map((card) => {
+              const isSelected = card.id === activeAccCard.id;
+              return (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedAccCardId(card.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedAccCardId(card.id);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
+                      : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`font-mono text-[11px] tracking-[0.12em] ${
+                            isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
+                          }`}
+                        >
+                          ACCESSORY {card.number}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
+                            Previewing
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-serif text-2xl text-[#1A1A19]">{card.title}</h2>
+                      <p className="text-xs font-medium text-[#5E5C56]">
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <span className="rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] text-[#66645E]">
+                      {card.examples.length} Looks
+                    </span>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-4 space-y-3 border-t border-[#ECEAE4] pt-4">
+                      <p className="text-sm leading-relaxed text-[#3F3E3A]">
+                        {card.summary}
+                      </p>
+                      <ul className="space-y-1.5">
+                        {card.keyTakeaways.map((tip, i) => {
+                          const isDont =
+                            tip.startsWith('Never') || tip.startsWith('Avoid');
+                          return (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
+                            >
+                              {isDont ? (
+                                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A13B43]" />
+                              ) : (
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
+                              )}
+                              <span>{tip}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sticky Live Accessories Studio */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  <Watch className="h-3.5 w-3.5" />
+                  <span>Live Accessories Studio</span>
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    activeAccExample.verdict === 'dont'
+                      ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
+                      : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  }`}
+                >
+                  {activeAccExample.badge} • {liveAccAnalysis.score}
+                </span>
+              </div>
+
+              <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
+                {activeAccCard.title}
+              </h3>
+
+              {/* Example Switcher Pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {activeAccCard.examples.map((ex, idx) => {
+                  const active = idx === activeAccExIdx;
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      onClick={() =>
+                        setExampleIdxByAccCard((prev) => ({
+                          ...prev,
+                          [activeAccCard.id]: idx,
+                        }))
+                      }
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      {ex.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Live SVG Preview with Rendered Ties, Pocket Square, Belt & Watch Badge */}
+              <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+                <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+                <OutfitSilhouette outfit={activeAccExample.outfit} size="md" />
+              </div>
+
+              <p className="mt-3.5 text-xs leading-relaxed text-[#464540]">
+                {activeAccExample.caption}
+              </p>
+
+              {/* Accessory Spec Breakdown */}
+              <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
+                {activeAccExample.specs.map((row, idx) => {
+                  const col = getColor(row.colorId);
+                  return (
+                    <div
+                      key={`${row.slot}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                          {row.slot}
+                        </span>
+                        <span className="truncate font-medium text-[#1A1A19]">
+                          {row.detail}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-right text-[11px] text-[#5E5C56]">
+                        {row.note}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Load in Sandbox CTA */}
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadInSandbox(
+                    activeAccExample.outfit,
+                    `${activeAccCard.title}: ${activeAccExample.label}`
                   )
                 }
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
