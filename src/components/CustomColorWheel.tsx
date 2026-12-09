@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal, Sparkles } from 'lucide-react';
+import { BookmarkPlus, Check, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
   GarmentSlot,
   findMutedMenswearAlternatives,
@@ -13,6 +13,7 @@ import {
   muteHexForMenswear,
   normalizeHex,
 } from '../data/colorMath';
+import { saveCustomColor } from '../data/savedColors';
 
 interface CustomColorWheelProps {
   selectedColorId: string;
@@ -35,6 +36,8 @@ export function CustomColorWheel({
   const [sat, setSat] = useState(initialHsl.s);
   const [light, setLight] = useState(initialHsl.l);
   const [hexDraft, setHexDraft] = useState(selected.hex);
+  const [saveName, setSaveName] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingRef = useRef(false);
@@ -349,6 +352,60 @@ export function CustomColorWheel({
             )}
           </div>
         </div>
+      </div>
+
+      {/* Save Custom Color to localStorage */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EAE8E1] pt-3">
+        <input
+          type="text"
+          value={saveName}
+          maxLength={32}
+          placeholder="Optional name (e.g., My Olive Jacket)"
+          onChange={(e) => setSaveName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const saved = saveCustomColor(activeHex, saveName);
+              if (saved) {
+                onSelect(saved.hex);
+                setSaveName('');
+                setJustSaved(true);
+                window.setTimeout(() => setJustSaved(false), 1600);
+              }
+            }
+          }}
+          className="min-w-[160px] flex-1 rounded-lg border border-[#DFDDD5] bg-white px-2.5 py-1.5 text-xs text-[#1A1A19] placeholder:text-[#9A978E] focus:border-[#1A1A19] focus:outline-none"
+          aria-label="Optional name for saved custom color"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const saved = saveCustomColor(activeHex, saveName);
+            if (saved) {
+              onSelect(saved.hex);
+              setSaveName('');
+              setJustSaved(true);
+              window.setTimeout(() => setJustSaved(false), 1600);
+            }
+          }}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+            justSaved
+              ? 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+              : 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0] hover:bg-[#333330]'
+          }`}
+        >
+          {justSaved ? (
+            <>
+              <Check className="h-3.5 w-3.5" />
+              <span>Saved</span>
+            </>
+          ) : (
+            <>
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              <span>Save Color</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Muted menswear swatch suggestions whenever a neon / loud tone is dialed in */}

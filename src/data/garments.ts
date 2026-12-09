@@ -9,6 +9,9 @@ export type GarmentSlot =
 export type OuterGarmentType =
   | 'none'
   | 'blazer'
+  | 'suit-jacket'
+  | 'tuxedo-jacket'
+  | 'double-breasted'
   | 'bomber'
   | 'denim-jacket'
   | 'overshirt'
@@ -23,12 +26,16 @@ export type MidGarmentType =
   | 'mock-neck'
   | 'collared-knit'
   | 'sweater-vest'
-  | 'hoodie';
+  | 'hoodie'
+  | 'waistcoat'
+  | 'cummerbund';
 
 export type BaseGarmentType =
   | 'tshirt'
   | 'polo'
   | 'oxford'
+  | 'dress-shirt'
+  | 'tuxedo-shirt'
   | 'henley'
   | 'hawaiian';
 
@@ -36,6 +43,10 @@ export type BottomsGarmentType =
   | 'jeans'
   | 'chinos'
   | 'wool-trousers'
+  | 'flat-front-dress'
+  | 'pleated-dress'
+  | 'suit-trousers'
+  | 'tuxedo-trousers'
   | 'chino-shorts'
   | 'linen-shorts'
   | 'tailored-shorts'
@@ -73,9 +84,33 @@ export const OUTER_GARMENT_TYPES: GarmentTypeOption<OuterGarmentType>[] = [
     id: 'blazer',
     label: 'Blazer',
     shortLabel: 'Blazer',
-    formality: 4.5,
+    formality: 4.4,
     season: 'all',
-    note: 'Structured lapels, smart-casual to tailored',
+    note: 'Structured notched lapels for smart-casual separates',
+  },
+  {
+    id: 'suit-jacket',
+    label: 'Suit Jacket',
+    shortLabel: 'Suit Jkt',
+    formality: 4.8,
+    season: 'all',
+    note: 'Matched tailored suit jacket; pairs identically with suit trousers',
+  },
+  {
+    id: 'tuxedo-jacket',
+    label: 'Tuxedo Jacket',
+    shortLabel: 'Tuxedo Jkt',
+    formality: 5.0,
+    season: 'all',
+    note: 'Black-tie dinner jacket with satin peak lapels & covered buttons',
+  },
+  {
+    id: 'double-breasted',
+    label: 'Double-Breasted Jacket',
+    shortLabel: 'DB Jacket',
+    formality: 4.9,
+    season: 'all',
+    note: 'Overlapping 6×2 button front & wide peak lapels; commanding tailoring',
   },
   {
     id: 'bomber',
@@ -105,7 +140,7 @@ export const OUTER_GARMENT_TYPES: GarmentTypeOption<OuterGarmentType>[] = [
     id: 'overcoat',
     label: 'Overcoat',
     shortLabel: 'Overcoat',
-    formality: 4.2,
+    formality: 4.3,
     season: 'cool',
     note: 'Long tailored wool coat, elevated cool-weather frame',
   },
@@ -177,6 +212,22 @@ export const MID_GARMENT_TYPES: GarmentTypeOption<MidGarmentType>[] = [
     season: 'cool',
     note: 'Relaxed hooded fleece; casual off-duty & bomber/denim layering',
   },
+  {
+    id: 'waistcoat',
+    label: 'Waistcoat (Suit Vest)',
+    shortLabel: 'Waistcoat',
+    formality: 4.7,
+    season: 'all',
+    note: 'Tailored 5-button formal vest; completes a 3-piece suit or tuxedo',
+  },
+  {
+    id: 'cummerbund',
+    label: 'Cummerbund',
+    shortLabel: 'Cummerbund',
+    formality: 5.0,
+    season: 'all',
+    note: 'Pleated satin waist sash worn exclusively with a tuxedo & bow tie',
+  },
 ];
 
 export const BASE_GARMENT_TYPES: GarmentTypeOption<BaseGarmentType>[] = [
@@ -203,6 +254,22 @@ export const BASE_GARMENT_TYPES: GarmentTypeOption<BaseGarmentType>[] = [
     formality: 3.8,
     season: 'all',
     note: 'Crisp button-down collar, smart-casual staple',
+  },
+  {
+    id: 'dress-shirt',
+    label: 'Dress Shirt (Spread / French Cuff)',
+    shortLabel: 'Dress Shirt',
+    formality: 4.6,
+    season: 'all',
+    note: 'Smooth poplin spread collar & French cuffs; business & cocktail standard',
+  },
+  {
+    id: 'tuxedo-shirt',
+    label: 'Tuxedo Shirt (Wing / Pleated)',
+    shortLabel: 'Tux Shirt',
+    formality: 5.0,
+    season: 'all',
+    note: 'Crisp wing-tip collar, pleated bib & dress studs; black-tie essential',
   },
   {
     id: 'henley',
@@ -245,7 +312,39 @@ export const BOTTOMS_GARMENT_TYPES: GarmentTypeOption<BottomsGarmentType>[] = [
     shortLabel: 'Wool Trs',
     formality: 4.4,
     season: 'cool',
-    note: 'Pleated drape with crisp center crease',
+    note: 'Flannel/worsted pleated drape with crisp center crease',
+  },
+  {
+    id: 'flat-front-dress',
+    label: 'Flat-Front Dress Pants',
+    shortLabel: 'Flat-Front',
+    formality: 4.3,
+    season: 'all',
+    note: 'Clean unpleated tailored drape; sharp business & smart-casual standard',
+  },
+  {
+    id: 'pleated-dress',
+    label: 'Pleated Dress Trousers',
+    shortLabel: 'Pleated Trs',
+    formality: 4.5,
+    season: 'all',
+    note: 'Classic front pleats & fuller tailored drape; elevated sartorial polish',
+  },
+  {
+    id: 'suit-trousers',
+    label: 'Suit Trousers',
+    shortLabel: 'Suit Trs',
+    formality: 4.8,
+    season: 'all',
+    note: 'Matched worsted wool suiting trousers with pressed crease',
+  },
+  {
+    id: 'tuxedo-trousers',
+    label: 'Tuxedo Trousers',
+    shortLabel: 'Tux Trs',
+    formality: 5.0,
+    season: 'all',
+    note: 'Formal evening trousers with satin galon side stripe; worn beltless',
   },
   {
     id: 'chino-shorts',
@@ -376,7 +475,7 @@ export const SHOES_GARMENT_TYPES: GarmentTypeOption<ShoesGarmentType>[] = [
     shortLabel: 'Dress Shoes',
     formality: 4.8,
     season: 'all',
-    note: 'Cap-toe lace-up oxford/derby, formal tailoring',
+    note: 'Cap-toe / wholecut lace-up oxford, formal & black-tie tailoring',
   },
 ];
 
@@ -388,6 +487,39 @@ export const SHORTS_TYPES: BottomsGarmentType[] = [
   'athletic-shorts',
   'swim-trunks',
 ];
+
+export const TAILORED_TROUSER_TYPES: BottomsGarmentType[] = [
+  'wool-trousers',
+  'flat-front-dress',
+  'pleated-dress',
+  'suit-trousers',
+  'tuxedo-trousers',
+];
+
+export function isTailoredJacket(id: OuterGarmentType): boolean {
+  return (
+    id === 'blazer' ||
+    id === 'suit-jacket' ||
+    id === 'tuxedo-jacket' ||
+    id === 'double-breasted'
+  );
+}
+
+export function isSuitingJacket(id: OuterGarmentType): boolean {
+  return id === 'suit-jacket' || id === 'tuxedo-jacket' || id === 'double-breasted';
+}
+
+export function isFormalMidLayer(id: MidGarmentType): boolean {
+  return id === 'waistcoat' || id === 'cummerbund';
+}
+
+export function isDressBaseShirt(id: BaseGarmentType): boolean {
+  return id === 'oxford' || id === 'dress-shirt' || id === 'tuxedo-shirt';
+}
+
+export function isTailoredTrouser(id: BottomsGarmentType): boolean {
+  return TAILORED_TROUSER_TYPES.includes(id);
+}
 
 export function isShortsType(id: BottomsGarmentType): boolean {
   return SHORTS_TYPES.includes(id);

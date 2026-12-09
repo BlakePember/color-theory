@@ -121,6 +121,11 @@ export function App() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenFormalwearGuide={() => {
+              setGuideSection('formalwear');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 

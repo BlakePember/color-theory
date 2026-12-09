@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import {
   ArrowUpRight,
+  Bookmark,
   Check,
+  Palette,
   Sparkles,
   Watch,
+  X,
 } from 'lucide-react';
 import {
   OutfitState,
@@ -15,6 +19,9 @@ import {
   BELT_STYLES,
   BELT_TONE_PRESETS,
   BeltStyleType,
+  HAT_COLOR_PRESETS,
+  HAT_TYPES,
+  HatType,
   METAL_FINISHES,
   MetalFinish,
   NECKWEAR_COLOR_PRESETS,
@@ -30,14 +37,19 @@ import {
   WATCH_TYPES,
   WatchType,
   getBeltStyleMeta,
+  getDefaultHatColor,
   getDefaultNeckwearPatternColor,
   getDefaultPocketSquarePatternColor,
+  getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
   getWatchMeta,
   resolveAccessories,
 } from '../data/accessories';
+import { isTailoredJacket } from '../data/garments';
 import { PATTERN_COLOR_PRESETS } from '../data/patterns';
+import { deleteSavedColor, useSavedColors } from '../data/savedColors';
+import { CustomColorWheel } from './CustomColorWheel';
 
 interface AccessoriesPanelProps {
   outfit: OutfitState;
@@ -56,13 +68,16 @@ export function AccessoriesPanel({
 }: AccessoriesPanelProps) {
   const acc = resolveAccessories(outfit);
   const types = resolveGarmentTypes(outfit);
-  const hasBlazer = types.outerType === 'blazer';
+  const hasTailoredOuter = isTailoredJacket(types.outerType);
+  const savedColors = useSavedColors();
+  const [hatCustomOpen, setHatCustomOpen] = useState(false);
 
   const beltColorId = outfit.belt ?? getDefaultBeltColor(outfit);
   const beltColor = getColor(beltColorId);
   const neckColor = getColor(acc.neckwear.color);
   const watchStrapColor = getColor(acc.watch.strapColor);
   const psColor = getColor(acc.pocketSquare.color);
+  const hatColor = getColor(acc.headwear.color);
 
   const patchAccessories = (
     updater: (current: ReturnType<typeof resolveAccessories>) => Partial<OutfitState>
@@ -254,6 +269,35 @@ export function AccessoriesPanel({
     }));
   };
 
+  const handleHatType = (type: HatType) => {
+    patchAccessories((cur) => {
+      const switchingFromNone = cur.headwear.type === 'none' && type !== 'none';
+      const switchingToStraw = type === 'panama-hat' && cur.headwear.type !== 'panama-hat';
+      const nextColor =
+        switchingFromNone || switchingToStraw
+          ? getDefaultHatColor(type)
+          : cur.headwear.color;
+      return {
+        accessories: {
+          ...cur,
+          headwear: { type, color: nextColor },
+        },
+      };
+    });
+  };
+
+  const handleHatColor = (color: string) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        headwear: {
+          type: cur.headwear.type === 'none' ? 'baseball-cap' : cur.headwear.type,
+          color,
+        },
+      },
+    }));
+  };
+
   const metalsMismatch =
     acc.beltStyle !== 'none' &&
     acc.watch.type !== 'none' &&
@@ -329,16 +373,36 @@ export function AccessoriesPanel({
       label: 'Pocket Square',
       activeTitle: acc.pocketSquare.enabled ? psColor.shortName : 'None',
       subtitle: acc.pocketSquare.enabled
-        ? hasBlazer
+        ? hasTailoredOuter
           ? POCKET_SQUARE_PATTERNS.find((p) => p.id === acc.pocketSquare.pattern)
               ?.label ?? 'Folded'
-          : 'Needs a Blazer'
-        : hasBlazer
-        ? 'Blazer ready — click to add'
-        : 'Best paired with a Blazer',
+          : 'Needs Tailored Jacket'
+        : hasTailoredOuter
+        ? 'Jacket ready — click to add'
+        : 'Best with Blazer or Suit',
       swatchHex: acc.pocketSquare.enabled ? psColor.hex : null,
       isOff: !acc.pocketSquare.enabled,
-      badge: hasBlazer && !acc.pocketSquare.enabled ? 'Blazer Ready' : undefined,
+      badge: hasTailoredOuter && !acc.pocketSquare.enabled ? 'Jacket Ready' : undefined,
+    },
+    {
+      id: 'headwear',
+      label: 'Headwear',
+      activeTitle:
+        acc.headwear.type === 'none'
+          ? 'None'
+          : getHatMeta(acc.headwear.type).shortLabel,
+      subtitle:
+        acc.headwear.type === 'none'
+          ? 'Cap, beanie, flat cap, fedora'
+          : `${hatColor.shortName} · ${
+              getHatMeta(acc.headwear.type).season === 'warm'
+                ? 'Warm-Weather'
+                : getHatMeta(acc.headwear.type).season === 'cool'
+                ? 'Cold-Weather'
+                : 'All-Season'
+            }`,
+      swatchHex: acc.headwear.type === 'none' ? null : hatColor.hex,
+      isOff: acc.headwear.type === 'none',
     },
   ];
 
@@ -346,7 +410,7 @@ export function AccessoriesPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-          Finishing Accessories (4)
+          Finishing Accessories (5)
         </span>
         {onOpenAccessoryGuide && (
           <button
@@ -360,8 +424,8 @@ export function AccessoriesPanel({
         )}
       </div>
 
-      {/* 4 Accessory Selector Cards */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* 5 Accessory Selector Cards */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {cards.map((card) => {
           const selected = activeFocus === card.id;
           return (
@@ -823,10 +887,11 @@ export function AccessoriesPanel({
               </div>
             </div>
 
-            {!hasBlazer && (
+            {!hasTailoredOuter && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAD8BF] bg-[#FDF9F3] px-3.5 py-2.5 text-xs text-[#7A4D1D]">
                 <span>
-                  Pocket squares display inside a Blazer&apos;s chest welt pocket.
+                  Pocket squares display inside a Blazer, Suit, Double-Breasted, or Tuxedo
+                  Jacket&apos;s chest welt pocket.
                 </span>
                 <button
                   type="button"
@@ -961,6 +1026,166 @@ export function AccessoriesPanel({
                   </div>
                 )}
               </>
+            )}
+          </>
+        )}
+
+        {/* ================= HEADWEAR / HATS ================= */}
+        {activeFocus === 'headwear' && (
+          <>
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#1A1A19]">
+                  Headwear / Hat Style
+                </h2>
+                <span className="text-[11px] text-[#66645E]">
+                  {getHatMeta(acc.headwear.type).note}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {HAT_TYPES.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => handleHatType(h.id)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                      acc.headwear.type === h.id
+                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                        : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                    }`}
+                  >
+                    {h.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {acc.headwear.type !== 'none' ? (
+              <div className="space-y-3.5 border-t border-[#ECEAE4] pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                      Hat Color
+                    </h3>
+                    <span className="text-xs font-medium text-[#1A1A19]">
+                      {hatColor.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHatCustomOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      hatCustomOpen || hatColor.isCustom
+                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                        : 'border-[#DCDAD1] bg-[#FAF9F6] text-[#464540] hover:border-[#1A1A19] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    <Palette className="h-3 w-3" />
+                    <span>{hatCustomOpen ? 'Hide Wheel' : 'Custom Color'}</span>
+                  </button>
+                </div>
+
+                {/* Curated Hat Color Presets */}
+                <div className="flex flex-wrap gap-1.5">
+                  {HAT_COLOR_PRESETS.map((cid) => {
+                    const c = getColor(cid);
+                    const active = acc.headwear.color === cid;
+                    const isLight = c.value >= 72;
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        onClick={() => handleHatColor(cid)}
+                        title={c.name}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                          active
+                            ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                            : 'border-black/15 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {active && (
+                          <Check
+                            className={`h-3.5 w-3.5 ${
+                              isLight ? 'text-[#1A1A19]' : 'text-white'
+                            }`}
+                            strokeWidth={2.7}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Saved Swatches Row (reusable on hats too!) */}
+                {savedColors.length > 0 && (
+                  <div className="rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                        <Bookmark className="h-2.5 w-2.5" />
+                        Saved Swatches ({savedColors.length})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {savedColors.map((saved) => {
+                        const c = getColor(saved.hex);
+                        const active =
+                          acc.headwear.color.toUpperCase() === saved.hex.toUpperCase();
+                        const isLight = c.value >= 72;
+                        return (
+                          <div key={saved.id} className="group relative">
+                            <button
+                              type="button"
+                              onClick={() => handleHatColor(saved.hex)}
+                              title={`${saved.name} (${saved.hex})`}
+                              className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                                active
+                                  ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                  : 'border-black/15 hover:scale-105'
+                              }`}
+                              style={{ backgroundColor: saved.hex }}
+                            >
+                              {active && (
+                                <Check
+                                  className={`h-3 w-3 ${
+                                    isLight ? 'text-[#1A1A19]' : 'text-white'
+                                  }`}
+                                  strokeWidth={2.7}
+                                />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteSavedColor(saved.id);
+                              }}
+                              title={`Delete ${saved.name}`}
+                              aria-label={`Delete saved color ${saved.name}`}
+                              className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#DCDAD1] bg-white text-[#5E5C56] opacity-0 shadow-xs transition hover:border-[#8B3A3A] hover:bg-[#8B3A3A] hover:text-white group-hover:opacity-100"
+                            >
+                              <X className="h-2.5 w-2.5" strokeWidth={2.5} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Expandable Custom HSL Wheel for Hats */}
+                {hatCustomOpen && (
+                  <CustomColorWheel
+                    selectedColorId={acc.headwear.color}
+                    onSelect={handleHatColor}
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
+                Choose a Baseball Cap, Beanie, Flat Cap, Fedora, Panama Hat, or Bucket Hat
+                above to preview headwear and test formality &amp; seasonal cohesion.
+              </div>
             )}
           </>
         )}

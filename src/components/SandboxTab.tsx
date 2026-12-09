@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Grid2x2,
   Info,
+  Link2,
   Lock,
   RotateCcw,
   Shirt,
@@ -52,6 +53,9 @@ import {
   getMidMeta,
   getOuterMeta,
   getShoesMeta,
+  isShortsType,
+  isSuitingJacket,
+  isTailoredTrouser,
 } from '../data/garments';
 import {
   GARMENT_PATTERNS,
@@ -81,6 +85,7 @@ interface SandboxTabProps {
   onClearLoadedLabel: () => void;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
+  onOpenFormalwearGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -274,6 +279,7 @@ export function SandboxTab({
   onClearLoadedLabel,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
+  onOpenFormalwearGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const [editorMode, setEditorMode] = useState<'garments' | 'accessories'>('garments');
@@ -282,6 +288,7 @@ export function SandboxTab({
   );
   const [activeAccessory, setActiveAccessory] = useState<AccessoryFocus>('neckwear');
   const [lockedSlots, setLockedSlots] = useState<Set<GarmentSlot>>(() => new Set());
+  const [matchSuit, setMatchSuit] = useState<boolean>(true);
   const [showAllPatternColors, setShowAllPatternColors] = useState(false);
   const [suggestionBanner, setSuggestionBanner] = useState<{
     anchorSummary: string;
@@ -327,10 +334,81 @@ export function SandboxTab({
     clearSuggestions();
     if (nextType === 'none') {
       onChangeOutfit({ ...outfit, hasJacket: false, outerType: 'none' });
-    } else {
-      onChangeOutfit({ ...outfit, hasJacket: true, outerType: nextType });
-      setActiveSlot('jacket');
+      return;
     }
+
+    if (isSuitingJacket(nextType) && matchSuit) {
+      const targetTrouser: BottomsGarmentType =
+        nextType === 'tuxedo-jacket'
+          ? 'tuxedo-trousers'
+          : isTailoredTrouser(types.bottomsType) &&
+            types.bottomsType !== 'tuxedo-trousers'
+          ? types.bottomsType
+          : 'suit-trousers';
+      const acc = resolveAccessories(outfit);
+      const nextJacketColor =
+        nextType === 'tuxedo-jacket' &&
+        outfit.jacket !== 'black' &&
+        outfit.jacket !== 'navy' &&
+        outfit.jacket !== 'cream' &&
+        outfit.jacket !== 'white'
+          ? 'black'
+          : outfit.jacket;
+      const nextBottomsColor =
+        nextType === 'tuxedo-jacket' &&
+        (nextJacketColor === 'white' || nextJacketColor === 'cream')
+          ? 'black'
+          : nextJacketColor;
+
+      onChangeOutfit({
+        ...outfit,
+        hasJacket: true,
+        outerType: nextType,
+        jacket: nextJacketColor,
+        bottoms: nextBottomsColor,
+        bottomsType: targetTrouser,
+        ...(nextType === 'tuxedo-jacket'
+          ? {
+              hasBelt: false,
+              accessories: {
+                ...acc,
+                beltStyle: 'none',
+              },
+            }
+          : {}),
+      });
+      setActiveSlot('jacket');
+      return;
+    }
+
+    onChangeOutfit({ ...outfit, hasJacket: true, outerType: nextType });
+    setActiveSlot('jacket');
+  };
+
+  const handleSyncSuitNow = () => {
+    clearSuggestions();
+    const isTux = types.outerType === 'tuxedo-jacket';
+    const targetTrouser: BottomsGarmentType = isTux
+      ? 'tuxedo-trousers'
+      : isTailoredTrouser(types.bottomsType) && types.bottomsType !== 'tuxedo-trousers'
+      ? types.bottomsType
+      : 'suit-trousers';
+    const syncedColor = activeSlot === 'bottoms' ? outfit.bottoms : outfit.jacket;
+    const acc = resolveAccessories(outfit);
+    onChangeOutfit({
+      ...outfit,
+      jacket: syncedColor,
+      bottoms: syncedColor,
+      bottomsType: targetTrouser,
+      ...(types.midType === 'waistcoat' ? { midLayer: syncedColor } : {}),
+      ...(isTux
+        ? {
+            hasBelt: false,
+            accessories: { ...acc, beltStyle: 'none' },
+          }
+        : {}),
+    });
+    setMatchSuit(true);
   };
 
   const handleSetMidType = (nextType: MidGarmentType) => {
@@ -418,6 +496,26 @@ export function SandboxTab({
         };
       }
     }
+
+    const isSuitOrTux = isSuitingJacket(types.outerType);
+    if (
+      matchSuit &&
+      isSuitOrTux &&
+      (activeSlot === 'jacket' || activeSlot === 'bottoms')
+    ) {
+      const syncWaistcoat =
+        types.midType === 'waistcoat' &&
+        outfit.midLayer === outfit.jacket;
+      onChangeOutfit({
+        ...outfit,
+        jacket: colorId,
+        bottoms: colorId,
+        ...(syncWaistcoat ? { midLayer: colorId } : {}),
+        patterns: nextPatterns,
+      });
+      return;
+    }
+
     onChangeOutfit({ ...outfit, [activeSlot]: colorId, patterns: nextPatterns });
   };
 
@@ -926,7 +1024,7 @@ export function SandboxTab({
                   ? lockedCount > 0
                     ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
                     : 'Pick silhouette, pattern & color'
-                  : 'Ties, belts, watch, hardware & pocket square'}
+                  : 'Ties, hats, belts, watch & pocket square'}
               </span>
             </div>
 
@@ -1135,13 +1233,31 @@ export function SandboxTab({
                     <div className="w-full space-y-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
-                          Trousers
+                          Casual
                         </span>
                         {BOTTOMS_GARMENT_TYPES.filter(
-                          (g) =>
-                            g.id === 'jeans' ||
-                            g.id === 'chinos' ||
-                            g.id === 'wool-trousers'
+                          (g) => g.id === 'jeans' || g.id === 'chinos'
+                        ).map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleSetBottomsType(g.id)}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                              types.bottomsType === g.id
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
+                          Dress &amp; Suit
+                        </span>
+                        {BOTTOMS_GARMENT_TYPES.filter((g) =>
+                          isTailoredTrouser(g.id)
                         ).map((g) => (
                           <button
                             key={g.id}
@@ -1161,11 +1277,8 @@ export function SandboxTab({
                         <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
                           Shorts
                         </span>
-                        {BOTTOMS_GARMENT_TYPES.filter(
-                          (g) =>
-                            g.id !== 'jeans' &&
-                            g.id !== 'chinos' &&
-                            g.id !== 'wool-trousers'
+                        {BOTTOMS_GARMENT_TYPES.filter((g) =>
+                          isShortsType(g.id)
                         ).map((g) => (
                           <button
                             key={g.id}
@@ -1200,6 +1313,69 @@ export function SandboxTab({
                       </button>
                     ))}
                 </div>
+
+                {/* Match Suit / Tuxedo Quick Sync Bar (visible whenever a Suit, Tuxedo, or DB Jacket is active) */}
+                {isSuitingJacket(types.outerType) &&
+                  (activeSlot === 'jacket' || activeSlot === 'bottoms') && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-[#FAF9F6] px-3 py-2.5">
+                      <div className="flex items-center gap-2 text-xs">
+                        <Link2 className="h-3.5 w-3.5 text-[#3B6241]" />
+                        <span className="font-medium text-[#1A1A19]">
+                          Match{' '}
+                          {types.outerType === 'tuxedo-jacket' ? 'Tuxedo' : 'Suit'}
+                        </span>
+                        <span className="hidden text-[11px] text-[#66645E] sm:inline">
+                          {matchSuit
+                            ? 'Jacket & trousers stay color-synced'
+                            : 'Edit jacket & trousers independently'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {outfit.jacket !== outfit.bottoms && (
+                          <button
+                            type="button"
+                            onClick={handleSyncSuitNow}
+                            className="rounded-full border border-[#1A1A19] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+                          >
+                            Sync Jacket &amp; Pants
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!matchSuit) {
+                              handleSyncSuitNow();
+                            } else {
+                              setMatchSuit(false);
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                            matchSuit
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#DCDAD1] bg-white text-[#5E5C56] hover:border-[#1A1A19]'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              matchSuit ? 'bg-[#73C986]' : 'bg-[#B5B1A6]'
+                            }`}
+                          />
+                          <span>{matchSuit ? 'Synced: On' : 'Synced: Off'}</span>
+                        </button>
+                        {onOpenFormalwearGuide && (
+                          <button
+                            type="button"
+                            onClick={onOpenFormalwearGuide}
+                            className="inline-flex items-center gap-0.5 pl-1 text-[11px] font-medium text-[#5E5C56] transition hover:text-[#1A1A19]"
+                          >
+                            <span>Suits Guide</span>
+                            <ArrowUpRight className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
               </div>
 
               {/* Pattern Selector (Outer, Mid, Base Top, Bottoms) */}

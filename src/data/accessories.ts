@@ -1,4 +1,5 @@
 import { OutfitState, getColor, getColorHsl, getDefaultBeltColor } from './colors';
+import { isTailoredTrouser } from './garments';
 
 export type NeckwearType = 'none' | 'necktie' | 'knit-tie' | 'bow-tie' | 'scarf';
 export type NeckwearPatternType = 'solid' | 'repp-stripes' | 'micro-dot' | 'plaid';
@@ -11,7 +12,21 @@ export type MetalFinish = 'silver' | 'gold';
 
 export type PocketSquarePatternType = 'solid' | 'bordered' | 'micro-dot' | 'plaid';
 
-export type AccessoryFocus = 'neckwear' | 'belt' | 'watch' | 'pocketSquare';
+export type HatType =
+  | 'none'
+  | 'baseball-cap'
+  | 'beanie'
+  | 'flat-cap'
+  | 'fedora'
+  | 'panama-hat'
+  | 'bucket-hat';
+
+export type AccessoryFocus =
+  | 'neckwear'
+  | 'belt'
+  | 'watch'
+  | 'pocketSquare'
+  | 'headwear';
 
 export interface OutfitAccessories {
   neckwear?: {
@@ -33,6 +48,10 @@ export interface OutfitAccessories {
     color: string;
     pattern: PocketSquarePatternType;
     patternColor: string;
+  };
+  headwear?: {
+    type: HatType;
+    color: string;
   };
 }
 
@@ -56,6 +75,10 @@ export interface ResolvedAccessories {
     color: string;
     pattern: PocketSquarePatternType;
     patternColor: string;
+  };
+  headwear: {
+    type: HatType;
+    color: string;
   };
 }
 
@@ -185,6 +208,109 @@ export const POCKET_SQUARE_PATTERNS: {
   { id: 'micro-dot', label: 'Micro-Dot', shortLabel: 'Micro-Dot' },
   { id: 'plaid', label: 'Plaid', shortLabel: 'Plaid' },
 ];
+
+export const HAT_TYPES: {
+  id: HatType;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  season: 'all' | 'warm' | 'cool';
+  note: string;
+}[] = [
+  { id: 'none', label: 'None', shortLabel: 'None', formality: 0, season: 'all', note: 'No headwear' },
+  {
+    id: 'baseball-cap',
+    label: 'Baseball Cap / Dad Hat',
+    shortLabel: 'Baseball Cap',
+    formality: 1.3,
+    season: 'all',
+    note: 'Curved-brim cotton twill cap; off-duty casual & athleisure',
+  },
+  {
+    id: 'beanie',
+    label: 'Beanie / Knit Watch Cap',
+    shortLabel: 'Beanie',
+    formality: 1.5,
+    season: 'cool',
+    note: 'Ribbed folded wool watch cap; cold-weather sweaters & overcoats',
+  },
+  {
+    id: 'flat-cap',
+    label: 'Flat Cap / Newsboy',
+    shortLabel: 'Flat Cap',
+    formality: 2.9,
+    season: 'cool',
+    note: 'Structured tweed/wool ivy cap; smart-casual & heritage coats',
+  },
+  {
+    id: 'fedora',
+    label: 'Fedora / Wide-Brim Felt',
+    shortLabel: 'Fedora',
+    formality: 3.9,
+    season: 'cool',
+    note: 'Pinched felt crown & grosgrain ribbon; elevated tailoring & coats',
+  },
+  {
+    id: 'panama-hat',
+    label: 'Panama / Straw Hat',
+    shortLabel: 'Panama Hat',
+    formality: 2.7,
+    season: 'warm',
+    note: 'Woven straw brim & contrast hatband; summer linen & resort looks',
+  },
+  {
+    id: 'bucket-hat',
+    label: 'Bucket Hat',
+    shortLabel: 'Bucket Hat',
+    formality: 1.4,
+    season: 'warm',
+    note: 'Sloped downward brim canvas; relaxed streetwear & summer casual',
+  },
+];
+
+export const HAT_COLOR_PRESETS: string[] = [
+  'navy',
+  'black',
+  'charcoal',
+  'heather-gray',
+  'cream',
+  'oatmeal',
+  'stone',
+  'warm-taupe',
+  'khaki',
+  'camel',
+  'walnut',
+  'chocolate',
+  'olive',
+  'forest-green',
+  'sage',
+  'burgundy',
+  'rust',
+  'slate-blue',
+];
+
+export function getHatMeta(type: HatType) {
+  return HAT_TYPES.find((h) => h.id === type) ?? HAT_TYPES[0];
+}
+
+export function getDefaultHatColor(type: HatType): string {
+  switch (type) {
+    case 'panama-hat':
+      return 'cream';
+    case 'fedora':
+      return 'charcoal';
+    case 'flat-cap':
+      return 'warm-taupe';
+    case 'beanie':
+      return 'charcoal';
+    case 'bucket-hat':
+      return 'olive';
+    case 'baseball-cap':
+      return 'navy';
+    default:
+      return 'navy';
+  }
+}
 
 export const METAL_FINISHES: {
   id: MetalFinish;
@@ -350,7 +476,8 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
   const beltStyle: BeltStyleType = outfit.hasBelt
     ? raw?.beltStyle && raw.beltStyle !== 'none'
       ? raw.beltStyle
-      : outfit.bottomsType === 'wool-trousers' || outfit.shoesType === 'dress-shoes'
+      : (outfit.bottomsType && isTailoredTrouser(outfit.bottomsType)) ||
+        outfit.shoesType === 'dress-shoes'
       ? 'dress-leather'
       : 'casual-leather'
     : 'none';
@@ -380,6 +507,10 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
       ? psRaw.patternColor
       : getDefaultPocketSquarePatternColor(psColor);
 
+  const hatRaw = raw?.headwear;
+  const hatType: HatType = hatRaw?.type ?? 'none';
+  const hatColor = hatRaw?.color ?? getDefaultHatColor(hatType);
+
   return {
     neckwear: {
       type: neckRaw?.type ?? 'none',
@@ -401,6 +532,10 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
       pattern: psPattern,
       patternColor: psPatternColor,
     },
+    headwear: {
+      type: hatType,
+      color: hatColor,
+    },
   };
 }
 
@@ -411,5 +546,6 @@ export function countActiveAccessories(outfit: OutfitState): number {
   if (acc.beltStyle !== 'none') count++;
   if (acc.watch.type !== 'none') count++;
   if (acc.pocketSquare.enabled) count++;
+  if (acc.headwear.type !== 'none') count++;
   return count;
 }

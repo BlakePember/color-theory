@@ -29,13 +29,19 @@ import {
   getShoesMeta,
   isBootType,
   isDrawstringShorts,
+  isDressBaseShirt,
+  isFormalMidLayer,
   isLeatherShoeType,
   isShortsType,
+  isSuitingJacket,
+  isTailoredJacket,
+  isTailoredTrouser,
   isWarmWeatherShoe,
 } from '../data/garments';
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 import {
   getBeltStyleMeta,
+  getHatMeta,
   getLeatherFamily,
   getMetalMeta,
   getNeckwearMeta,
@@ -531,8 +537,18 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // Rule B: Navy + Jet Black direct low-contrast major garment collision
+  // Exempt classic Midnight Navy Tuxedo + Black satin cummerbund/waistcoat!
+  const isMidnightTuxedoCummerbund =
+    garmentTypes.outerType === 'tuxedo-jacket' &&
+    jacketColor?.id === 'navy' &&
+    bottomsColor.id === 'navy' &&
+    (garmentTypes.midType === 'cummerbund' || garmentTypes.midType === 'waistcoat') &&
+    midColor?.id === 'black';
   const majorIds = majorPieces.map((p) => p.color.id);
-  const hasMajorNavyBlack = majorIds.includes('navy') && majorIds.includes('black');
+  const hasMajorNavyBlack =
+    !isMidnightTuxedoCummerbund &&
+    majorIds.includes('navy') &&
+    majorIds.includes('black');
   if (hasMajorNavyBlack) {
     score -= 18;
     hasSpecificClash = true;
@@ -619,6 +635,13 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // Rule E: Identical non-black/non-navy Top + Bottoms (accidental jumpsuit)
+  // Exempt matched 3-piece suits & tuxedos (Waistcoat/Cummerbund intentionally matches Suit/Tuxedo Trousers!)
+  const isMatchedThreePieceSuit =
+    isSuitingJacket(garmentTypes.outerType) &&
+    isFormalMidLayer(garmentTypes.midType) &&
+    midColor !== null &&
+    jacketColor !== null &&
+    (midColor.id === bottomsColor.id || midColor.id === jacketColor.id);
   const visibleUpperColor = midColor ?? topColor;
   const visibleUpperSlot: GarmentSlot = midColor ? 'midLayer' : 'top';
   const upperBottomsNearIdentical =
@@ -626,6 +649,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     ((visibleUpperColor.isCustom || bottomsColor.isCustom) &&
       colorPerceptualDistance(visibleUpperColor.hex, bottomsColor.hex) <= 22);
   if (
+    !isMatchedThreePieceSuit &&
     upperBottomsNearIdentical &&
     visibleUpperColor.id !== 'black' &&
     visibleUpperColor.id !== 'navy' &&
@@ -656,7 +680,13 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       status: 'warn',
       detail: `Your Base Top and Mid Layer are both ${topColor.shortName}—shift the base lighter (like White or Cream) so the neckline adds crisp depth.`,
     });
-  } else if (midColor && jacketColor && midColor.id === jacketColor.id && midColor.id !== 'black') {
+  } else if (
+    !isMatchedThreePieceSuit &&
+    midColor &&
+    jacketColor &&
+    midColor.id === jacketColor.id &&
+    midColor.id !== 'black'
+  ) {
     score -= 10;
     flaggedSlots.add('midLayer');
     insights.push({
@@ -1097,9 +1127,237 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
 
   if (hasExplicitGarments) {
     let hasFormalityIssue = false;
+    const isTuxedoContext =
+      outerType === 'tuxedo-jacket' || bottomsType === 'tuxedo-trousers';
+    const isSuitContext =
+      outerType === 'suit-jacket' || outerType === 'double-breasted';
+    const hasTailoredOuter = isTailoredJacket(outerType);
+    const hasDressTrousers = isTailoredTrouser(bottomsType);
+
+    // 6A-0. Tuxedo & Black-Tie Protocol Enforcement
+    if (isTuxedoContext) {
+      let tuxPenaltyCount = 0;
+
+      // 1) Matched tuxedo jacket & tuxedo trousers (allowing Ivory/Cream/White dinner jacket over Black tuxedo trousers)
+      const isDinnerJacketCombo =
+        outerType === 'tuxedo-jacket' &&
+        (jacketColor?.id === 'white' || jacketColor?.id === 'cream') &&
+        bottomsType === 'tuxedo-trousers' &&
+        bottomsColor.id === 'black';
+      const hasMatchedTuxTrousers =
+        outerType === 'tuxedo-jacket' &&
+        (bottomsType === 'tuxedo-trousers' || bottomsType === 'suit-trousers') &&
+        jacketColor !== null &&
+        jacketColor.id === bottomsColor.id;
+
+      if (!isDinnerJacketCombo && !hasMatchedTuxTrousers) {
+        score -= 22;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        insights.push({
+          id: 'tuxedo-matching',
+          label: 'Tuxedo Matching Required',
+          status: 'fail',
+          detail:
+            outerType !== 'tuxedo-jacket'
+              ? 'Tuxedo Trousers (with satin side stripes) should only be worn with a matching Tuxedo Jacket—swap to Suit Trousers or Flat-Front Dress Pants for blazers and jackets.'
+              : `A Tuxedo Jacket requires matching ${jacketColor?.shortName ?? 'Black'} Tuxedo Trousers (or Black Tuxedo Trousers beneath an Ivory dinner jacket)—use "Match Suit / Tuxedo" to sync them.`,
+        });
+      }
+
+      // 2) Crisp White Tuxedo / Dress Shirt
+      const validTuxShirt =
+        (baseType === 'tuxedo-shirt' || baseType === 'dress-shirt') &&
+        (topColor.id === 'white' || topColor.id === 'cream');
+      if (!validTuxShirt) {
+        score -= 18;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        insights.push({
+          id: 'tuxedo-shirt',
+          label: 'Tuxedo Shirt Protocol',
+          status: 'fail',
+          detail:
+            'Black tie calls for a crisp Pure White Tuxedo Shirt (wing/pleated) or Spread-Collar Dress Shirt—casual tops or colored shirts break formal evening code.',
+        });
+      }
+
+      // 3) Black Bow Tie standard
+      const validTuxBow =
+        neckType === 'bow-tie' &&
+        (accessories.neckwear.color === 'black' ||
+          accessories.neckwear.color === 'navy' ||
+          accessories.neckwear.color === 'burgundy');
+      if (!validTuxBow) {
+        score -= 14;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        insights.push({
+          id: 'tuxedo-neckwear',
+          label: 'Black Bow Tie Recommended',
+          status: 'warn',
+          detail:
+            neckType === 'necktie' || neckType === 'knit-tie'
+              ? 'Standard neckties clash with satin tuxedo lapels—pair a Tuxedo Jacket with a Black silk Bow Tie.'
+              : 'Finish your Tuxedo with a crisp Black Bow Tie under the wing or spread collar to complete Black Tie.',
+        });
+      }
+
+      // 4) Polished Black Dress Shoes (flag brown leather or casual shoes)
+      if (shoesType !== 'dress-shoes' || shoesColor.id !== 'black') {
+        score -= 20;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        flaggedSlots.add('shoes');
+        insights.push({
+          id: 'tuxedo-shoes',
+          label: 'Tuxedo Footwear Clash',
+          status: 'fail',
+          detail:
+            shoesType !== 'dress-shoes'
+              ? `Casual ${getShoesMeta(shoesType).label} clash sharply with a Tuxedo—wear polished Black patent or wholecut Dress Shoes.`
+              : `Brown or colored ${shoesColor.shortName} dress shoes break Black Tie—switch to polished Jet Black Dress Shoes.`,
+        });
+      }
+
+      // 5) No Belt on a Tuxedo
+      if (accessories.beltStyle !== 'none') {
+        score -= 12;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        insights.push({
+          id: 'tuxedo-belt',
+          label: 'No Belt with a Tuxedo',
+          status: 'warn',
+          detail:
+            'Never wear a belt with Tuxedo Trousers—black tie relies on clean side tabs, hidden suspenders, and an optional Cummerbund or Waistcoat.',
+        });
+      }
+
+      if (tuxPenaltyCount === 0) {
+        score += 3;
+        insights.push({
+          id: 'tuxedo-protocol',
+          label: 'Classic Black-Tie Execution',
+          status: 'pass',
+          detail:
+            'Textbook Black Tie: satin lapels, matching tuxedo trousers, crisp white formal shirt, dark bow tie, and polished black dress shoes.',
+        });
+      }
+    } else if (isSuitContext) {
+      // Matched Suit Jacket / Double-Breasted Jacket coherence
+      if (
+        hasShorts ||
+        bottomsType === 'jeans' ||
+        baseType === 'hawaiian' ||
+        baseType === 'henley' ||
+        shoesType === 'sandals' ||
+        shoesType === 'work-boots' ||
+        shoesType === 'chunky-sneakers'
+      ) {
+        score -= 20;
+        hasFormalityIssue = true;
+        insights.push({
+          id: 'formality',
+          label: 'Suit Formality Clash',
+          status: 'fail',
+          detail: `A structured ${getOuterMeta(outerType).label} belongs with matched Suit Trousers (or tailored dress pants), a Dress Shirt or knit, and Dress Shoes or Loafers—not casual ${
+            hasShorts
+              ? getBottomsMeta(bottomsType).label
+              : bottomsType === 'jeans'
+              ? 'Jeans'
+              : baseType === 'hawaiian' || baseType === 'henley'
+              ? getBaseMeta(baseType).label
+              : getShoesMeta(shoesType).label
+          }.`,
+        });
+      } else if (
+        outerType === 'suit-jacket' &&
+        hasDressTrousers &&
+        jacketColor &&
+        jacketColor.id !== bottomsColor.id
+      ) {
+        score -= 12;
+        hasFormalityIssue = true;
+        insights.push({
+          id: 'suit-matching',
+          label: 'Unmatched Suit Jacket & Trousers',
+          status: 'warn',
+          detail: `Your ${jacketColor.shortName} Suit Jacket and ${bottomsColor.shortName} trousers don’t match—toggle "Match Suit / Tuxedo" to sync them, or switch to a Blazer for intentional separates.`,
+        });
+      } else if (
+        hasDressTrousers &&
+        jacketColor &&
+        jacketColor.id === bottomsColor.id
+      ) {
+        score += 2;
+        insights.push({
+          id: 'suit-matching',
+          label:
+            midType === 'waistcoat' && midColor?.id === jacketColor.id
+              ? '3-Piece Tailored Suit'
+              : 'Matched Tailored Suit',
+          status: 'pass',
+          detail:
+            midType === 'waistcoat' && midColor?.id === jacketColor.id
+              ? `Matched ${jacketColor.shortName} jacket, waistcoat, and trousers create a commanding 3-piece formal silhouette.`
+              : `Matched ${jacketColor.shortName} suiting across jacket and trousers creates a sharp, elongated tailored column.`,
+        });
+      }
+    }
+
+    // Formal mid-layers & tuxedo shirt used out of context
+    if (midType === 'cummerbund' && outerType !== 'tuxedo-jacket') {
+      score -= 18;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'cummerbund-rule',
+        label: 'Cummerbund Is Strictly Black Tie',
+        status: 'fail',
+        detail:
+          'A pleated satin Cummerbund is worn exclusively with a Tuxedo Jacket and Bow Tie—swap to a Waistcoat or remove it for suits and casual looks.',
+      });
+    } else if (
+      midType === 'waistcoat' &&
+      (hasShorts ||
+        baseType === 'hawaiian' ||
+        shoesType === 'sandals' ||
+        shoesType === 'chunky-sneakers' ||
+        outerType === 'bomber' ||
+        outerType === 'denim-jacket')
+    ) {
+      score -= 16;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'waistcoat-rule',
+        label: 'Waistcoat Formality Mismatch',
+        status: 'warn',
+        detail:
+          'A formal tailored Waistcoat belongs with a Suit Jacket, Tuxedo, or tailored Dress Trousers and Dress Shirt—not shorts, streetwear, or sandals.',
+      });
+    } else if (
+      baseType === 'tuxedo-shirt' &&
+      !isTuxedoContext &&
+      (hasShorts ||
+        bottomsType === 'jeans' ||
+        bottomsType === 'chinos' ||
+        !hasTailoredOuter)
+    ) {
+      score -= 16;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'tux-shirt-rule',
+        label: 'Tuxedo Shirt Outside Black Tie',
+        status: 'warn',
+        detail:
+          'A pleated wing-collar Tuxedo Shirt is built specifically for a Tuxedo Jacket and Bow Tie—use a Spread-Collar Dress Shirt or Oxford for suits and smart casual.',
+      });
+    }
 
     // 6A. Seasonality & Shorts Formality Checks
     if (
+      !isTuxedoContext &&
+      !hasFormalityIssue &&
       hasShorts &&
       (outerType === 'overcoat' ||
         hasBoots ||
@@ -1290,7 +1548,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     } else if (
       shoesType === 'chunky-sneakers' &&
-      ((outerType === 'blazer' && bottomsType === 'wool-trousers') || isTieOrBow)
+      ((hasTailoredOuter && hasDressTrousers) || isTieOrBow)
     ) {
       score -= 14;
       hasFormalityIssue = true;
@@ -1303,8 +1561,8 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     } else if (
       midType === 'hoodie' &&
-      outerType === 'blazer' &&
-      bottomsType === 'wool-trousers'
+      hasTailoredOuter &&
+      hasDressTrousers
     ) {
       score -= 12;
       hasFormalityIssue = true;
@@ -1313,10 +1571,10 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         label: 'Hoodie & Suiting Tension',
         status: 'warn',
         detail:
-          'A fleece Hoodie under a structured Blazer and pleated Wool Trousers pulls in opposite directions—swap to Jeans/Chinos and Sneakers, or pick a Turtleneck or Mock Neck for tailored warmth.',
+          'A fleece Hoodie under tailored suiting and dress trousers pulls in opposite directions—swap to Jeans/Chinos and Sneakers, or pick a Turtleneck or Mock Neck for tailored warmth.',
       });
     } else if (
-      bottomsType === 'wool-trousers' &&
+      hasDressTrousers &&
       (outerType === 'denim-jacket' || baseType === 'henley')
     ) {
       score -= 10;
@@ -1325,15 +1583,16 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'formality',
         label: 'Formality Stretch',
         status: 'warn',
-        detail:
-          'Pleated Wool Trousers lean dressy next to rugged workwear like a Denim Jacket or Henley—Chinos or Jeans keep the vibe more cohesive.',
+        detail: `${getBottomsMeta(bottomsType).label} lean dressy next to rugged workwear like a Denim Jacket or Henley—Chinos or Jeans keep the vibe more cohesive.`,
       });
     }
 
     // 6B. Collar & Neckline Layering Checks (Turtleneck, Mock Neck, Collared Knit, Vest, Hoodie, 1/4-Zip)
+    const hasCollaredBase =
+      isDressBaseShirt(baseType) || baseType === 'polo' || baseType === 'hawaiian';
     if (
       (midType === 'turtleneck' || midType === 'mock-neck') &&
-      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
+      hasCollaredBase
     ) {
       score -= 22;
       hasFormalityIssue = true;
@@ -1343,10 +1602,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'fail',
         detail: `Layering a collared ${getBaseMeta(baseType).label} underneath a fitted ${getMidMeta(midType).label} creates awkward bulk inside the neck—wear a smooth T-Shirt underneath so the collar sits cleanly.`,
       });
-    } else if (
-      midType === 'collared-knit' &&
-      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
-    ) {
+    } else if (midType === 'collared-knit' && hasCollaredBase) {
       score -= 12;
       hasFormalityIssue = true;
       insights.push({
@@ -1355,10 +1611,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'warn',
         detail: `Stacking a ${getBaseMeta(baseType).shortLabel} collar inside a Collared Knit creates competing collars—pair a Collared Knit over a clean crewneck T-Shirt instead.`,
       });
-    } else if (
-      midType === 'hoodie' &&
-      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
-    ) {
+    } else if (midType === 'hoodie' && hasCollaredBase) {
       score -= 10;
       hasFormalityIssue = true;
       insights.push({
@@ -1756,7 +2009,8 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
 
     const isFormalContext =
       shoesType === 'dress-shoes' ||
-      (outerType === 'blazer' && bottomsType === 'wool-trousers') ||
+      isSuitingJacket(outerType) ||
+      (outerType === 'blazer' && isTailoredTrouser(bottomsType)) ||
       isTieOrBow;
 
     if (casualPattern && isFormalContext) {
@@ -1834,7 +2088,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   } else if (
     accessories.beltStyle === 'braided' &&
     shoesType === 'dress-shoes' &&
-    outerType === 'blazer'
+    isTailoredJacket(outerType)
   ) {
     score -= 8;
     insights.push({
@@ -1842,12 +2096,12 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       label: 'Casual Belt with Formal Suiting',
       status: 'warn',
       detail:
-        'A braided belt reads relaxed against Dress Shoes and a Blazer—upgrade to a Leather Dress Belt.',
+        'A braided belt reads relaxed against Dress Shoes and tailored suiting—upgrade to a Leather Dress Belt.',
     });
   } else if (
     accessories.watch.type === 'field-canvas' &&
     shoesType === 'dress-shoes' &&
-    outerType === 'blazer'
+    isTailoredJacket(outerType)
   ) {
     score -= 6;
     insights.push({
@@ -1871,21 +2125,15 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       midType === 'collared-knit' ||
       midType === 'hoodie';
 
-    // Formality Check: Tie requires collared dress/oxford shirt & real trousers/chinos/jeans
-    if (
-      baseType === 'tshirt' ||
-      baseType === 'polo' ||
-      baseType === 'henley' ||
-      baseType === 'hawaiian' ||
-      hasShorts
-    ) {
+    // Formality Check: Tie requires collared dress/oxford/tuxedo shirt & real trousers/chinos/jeans
+    if (!isDressBaseShirt(baseType) || hasShorts) {
       score -= 22;
       hasAccessoryIssue = true;
       insights.push({
         id: 'tie-formality',
         label: 'Tie Formality Clash',
         status: 'fail',
-        detail: `A ${neckMeta.label} needs a collared button-down (Oxford) and trousers—pairing one with ${
+        detail: `A ${neckMeta.label} needs a collared button-down (Oxford, Dress Shirt, or Tuxedo Shirt) and trousers—pairing one with ${
           hasShorts ? getBottomsMeta(bottomsType).label : `a ${getBaseMeta(baseType).label}`
         } breaks menswear structure.`,
       });
@@ -1896,7 +2144,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'tie-formality',
         label: 'Tie & Mid-Layer Clash',
         status: 'fail',
-        detail: `A ${neckMeta.label} cannot sit cleanly under a ${getMidMeta(midType).label}—switch to an open Cardigan, Sweater Vest, Crewneck, or remove the tie.`,
+        detail: `A ${neckMeta.label} cannot sit cleanly under a ${getMidMeta(midType).label}—switch to a Waistcoat, Cardigan, Sweater Vest, Crewneck, or remove the tie.`,
       });
     } else if (
       (neckType === 'necktie' || neckType === 'bow-tie') &&
@@ -1909,7 +2157,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'tie-formality',
         label: 'Silk Tie with Streetwear',
         status: 'warn',
-        detail: `A formal ${neckMeta.label} sits uneasily with a ${getOuterMeta(outerType).shortLabel} and Sneakers—try a textured Knit Tie or switch to a Blazer and Loafers.`,
+        detail: `A formal ${neckMeta.label} sits uneasily with a ${getOuterMeta(outerType).shortLabel} and Sneakers—try a textured Knit Tie or switch to a Blazer/Suit and Loafers.`,
       });
     }
 
@@ -1925,7 +2173,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     } else if (
       neckColor.value <= topColor.value - 14 &&
-      baseType === 'oxford' &&
+      isDressBaseShirt(baseType) &&
       !hasShorts &&
       !incompatibleMidForTie
     ) {
@@ -1933,7 +2181,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'tie-contrast',
         label: 'Tie Value & Collar Framing',
         status: 'pass',
-        detail: `Your darker ${neckColor.shortName} ${neckMeta.shortLabel.toLowerCase()} grounds cleanly against your lighter ${topColor.shortName} Oxford shirt.`,
+        detail: `Your darker ${neckColor.shortName} ${neckMeta.shortLabel.toLowerCase()} grounds cleanly against your lighter ${topColor.shortName} ${getBaseMeta(baseType).shortLabel}.`,
       });
     }
 
@@ -1973,14 +2221,14 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     const psPat = accessories.pocketSquare.pattern;
     const psPatColor = getColor(accessories.pocketSquare.patternColor);
 
-    if (outerType !== 'blazer') {
+    if (!isTailoredJacket(outerType)) {
       score -= 6;
       insights.push({
         id: 'pocket-square',
-        label: 'Pocket Square Needs a Blazer',
+        label: 'Pocket Square Needs a Tailored Jacket',
         status: 'info',
         detail:
-          'Pocket squares sit inside a tailored breast welt pocket—select Blazer in Outer Layer to display it properly.',
+          'Pocket squares sit inside a tailored breast welt pocket—select a Blazer, Suit Jacket, Tuxedo Jacket, or Double-Breasted Jacket to display it.',
       });
     } else if (
       isTieOrBow &&
@@ -2044,7 +2292,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     neckType !== 'none' && neckColor.neutralTier === 'accent';
   const accentPocketSquare =
     accessories.pocketSquare.enabled &&
-    outerType === 'blazer' &&
+    isTailoredJacket(outerType) &&
     getColor(accessories.pocketSquare.color).neutralTier === 'accent';
 
   if (garmentsAllNeutral && (accentNeckwear || accentPocketSquare) && !hasAccessoryIssue) {
@@ -2058,6 +2306,251 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       status: 'pass',
       detail: `Textbook 60–30–10 styling: your neutral garment canvas lets your ${popLabel} deliver a focused 10% pop of color.`,
     });
+  }
+
+  // 8F. Headwear / Hats Formality, Seasonality & Color Balance
+  const hatType = accessories.headwear.type;
+  if (hatType !== 'none') {
+    const hatMeta = getHatMeta(hatType);
+    const hatColor = getColor(accessories.headwear.color);
+    const hatSat = classifySaturation(getColorHsl(hatColor));
+    const isTux = outerType === 'tuxedo-jacket' || bottomsType === 'tuxedo-trousers';
+    const isSuit = outerType === 'suit-jacket' || outerType === 'double-breasted';
+    const isLightSummerSuit =
+      isSuit &&
+      (jacketColor?.id === 'khaki' ||
+        jacketColor?.id === 'stone' ||
+        jacketColor?.id === 'cream' ||
+        jacketColor?.id === 'oatmeal' ||
+        jacketColor?.id === 'warm-taupe');
+
+    let hatIssue = false;
+
+    if (isTux) {
+      score -= hatType === 'fedora' ? 12 : 24;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Hat & Black-Tie Clash',
+        status: hatType === 'fedora' ? 'warn' : 'fail',
+        detail:
+          hatType === 'fedora'
+            ? 'Modern Black Tie is worn bare-headed indoors—remove the Fedora to keep a Tuxedo razor-clean.'
+            : `A casual ${hatMeta.label} sharply breaks Black Tie with a Tuxedo—remove headwear for formal evening wear.`,
+      });
+    } else if (
+      isSuit &&
+      (hatType === 'baseball-cap' || hatType === 'beanie' || hatType === 'bucket-hat')
+    ) {
+      score -= 20;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Casual Hat on Formal Suit',
+        status: 'fail',
+        detail: `A ${hatMeta.label} clashes sharply with a structured ${getOuterMeta(outerType).label}—remove headwear, or choose a Fedora (cool weather) or Panama Hat (summer linen suit).`,
+      });
+    } else if (
+      (hatType === 'baseball-cap' || hatType === 'bucket-hat') &&
+      (shoesType === 'dress-shoes' || isTieOrBow)
+    ) {
+      score -= 18;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Hat Formality Clash',
+        status: 'fail',
+        detail: `A ${hatMeta.label} feels discordant with formal ${
+          isTieOrBow ? 'neckwear' : 'Dress Shoes'
+        }—reserve caps and bucket hats for relaxed casual or streetwear silhouettes.`,
+      });
+    } else if (hatType === 'beanie' && (hasShorts || baseType === 'hawaiian' || hasWarmShoe)) {
+      score -= 18;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Beanie Seasonality Clash',
+        status: 'fail',
+        detail:
+          'A knit winter Beanie conflicts with warm-weather shorts, camp-collar shirts, or summer shoes—swap to a Panama Hat, Baseball Cap, or Bucket Hat.',
+      });
+    } else if (
+      hatType === 'panama-hat' &&
+      (outerType === 'overcoat' ||
+        midType === 'turtleneck' ||
+        midType === 'mock-neck' ||
+        neckType === 'scarf' ||
+        hasBoots)
+    ) {
+      score -= 16;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Panama Hat Seasonality Clash',
+        status: 'warn',
+        detail:
+          'A woven straw Panama Hat is strictly warm-weather/resort headwear and clashes with winter coats, heavy knits, or boots—switch to a felt Fedora, Flat Cap, or Beanie.',
+      });
+    } else if (
+      hatType === 'fedora' &&
+      (bottomsType === 'athletic-shorts' ||
+        bottomsType === 'swim-trunks' ||
+        midType === 'hoodie' ||
+        shoesType === 'sandals' ||
+        shoesType === 'chunky-sneakers')
+    ) {
+      score -= 18;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Fedora Formality Clash',
+        status: 'fail',
+        detail:
+          'A tailored felt Fedora looks out of place with athleisure, hoodies, swim trunks, or slides—pair it with an Overcoat, Blazer, or tailored Suit.',
+      });
+    } else if (
+      hatType === 'flat-cap' &&
+      (bottomsType === 'athletic-shorts' ||
+        bottomsType === 'swim-trunks' ||
+        shoesType === 'sandals' ||
+        baseType === 'hawaiian')
+    ) {
+      score -= 16;
+      hasAccessoryIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear',
+        label: 'Flat Cap Season & Formality Clash',
+        status: 'warn',
+        detail:
+          'A heritage wool Flat Cap clashes with beachwear or athleisure—pair it with Overshirts, Overcoats, Sweaters, Chinos, or Jeans.',
+      });
+    }
+
+    // Hat Color Harmony Check (neon or unrelated competing accent)
+    if (hatSat === 'neon') {
+      score -= 12;
+      hasNeonIssue = true;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear-color',
+        label: 'Overly Neon Headwear',
+        status: 'warn',
+        detail: `A fluorescent ${hatColor.shortName} ${hatMeta.shortLabel} pulls harsh attention to the top of the frame—choose a quiet neutral or muted earth/navy shade.`,
+      });
+    } else if (
+      !hatIssue &&
+      hatColor.neutralTier === 'accent' &&
+      uniqueAccentColors.length >= 2 &&
+      !pieces.some((p) => isSameHueGroup(p.color, hatColor))
+    ) {
+      score -= 8;
+      hatIssue = true;
+      insights.push({
+        id: 'headwear-color',
+        label: 'Competing Hat Accent Color',
+        status: 'warn',
+        detail: `Your ${hatColor.shortName} ${hatMeta.shortLabel} adds an extra competing accent—echo your outerwear/shoe color or anchor it in a neutral tone.`,
+      });
+    }
+
+    // Cohesive Hat Praises
+    if (!hatIssue) {
+      if (
+        hatType === 'panama-hat' &&
+        (bottomsType === 'linen-shorts' ||
+          bottomsType === 'chino-shorts' ||
+          bottomsType === 'tailored-shorts' ||
+          baseType === 'hawaiian' ||
+          isLightSummerSuit)
+      ) {
+        score += 2;
+        insights.push({
+          id: 'headwear',
+          label: 'Warm-Weather Panama Hat Pairing',
+          status: 'pass',
+          detail: `Your ${hatColor.shortName} Panama Hat elevates this warm-weather look with effortless Riviera resort balance.`,
+        });
+      } else if (
+        hatType === 'beanie' &&
+        (outerType === 'overcoat' ||
+          outerType === 'bomber' ||
+          outerType === 'denim-jacket' ||
+          outerType === 'overshirt' ||
+          midType === 'crewneck' ||
+          midType === 'hoodie' ||
+          midType === 'turtleneck' ||
+          midType === 'cardigan')
+      ) {
+        score += 1;
+        insights.push({
+          id: 'headwear',
+          label: 'Cold-Weather Watch Cap',
+          status: 'pass',
+          detail: `A ${hatColor.shortName} knit Beanie pairs naturally with your cool-weather layers and adds cozy vertical texture.`,
+        });
+      } else if (
+        hatType === 'baseball-cap' &&
+        (baseType === 'tshirt' || baseType === 'henley' || midType === 'hoodie' || midType === 'crewneck') &&
+        (shoesType === 'sneakers' || shoesType === 'chunky-sneakers' || shoesType === 'work-boots')
+      ) {
+        score += 1;
+        insights.push({
+          id: 'headwear',
+          label: 'Cohesive Casual Cap Finish',
+          status: 'pass',
+          detail: `Your ${hatColor.shortName} Baseball Cap completes this off-duty casual look cleanly without competing for attention.`,
+        });
+      } else if (
+        hatType === 'flat-cap' &&
+        (outerType === 'overcoat' ||
+          outerType === 'overshirt' ||
+          outerType === 'blazer' ||
+          midType === 'cardigan' ||
+          midType === 'crewneck' ||
+          midType === 'sweater-vest' ||
+          midType === 'turtleneck')
+      ) {
+        score += 1;
+        insights.push({
+          id: 'headwear',
+          label: 'Heritage Flat Cap Pairing',
+          status: 'pass',
+          detail: `A ${hatColor.shortName} Flat Cap bridges smart-casual tailoring and heritage knitwear effortlessly.`,
+        });
+      } else if (
+        hatType === 'fedora' &&
+        (outerType === 'overcoat' || isTailoredJacket(outerType) || midType === 'turtleneck')
+      ) {
+        score += 1;
+        insights.push({
+          id: 'headwear',
+          label: 'Elevated Felt Fedora Finish',
+          status: 'pass',
+          detail: `Your ${hatColor.shortName} Fedora complements your structured outerwear with classic sartorial authority.`,
+        });
+      } else if (hatType === 'bucket-hat') {
+        insights.push({
+          id: 'headwear',
+          label: 'Relaxed Bucket Hat Styling',
+          status: 'pass',
+          detail: `A ${hatColor.shortName} Bucket Hat fits smoothly into this laid-back warm-weather / streetwear silhouette.`,
+        });
+      } else {
+        insights.push({
+          id: 'headwear',
+          label: `${hatMeta.shortLabel} Accent`,
+          status: 'pass',
+          detail: `Your ${hatColor.shortName} ${hatMeta.shortLabel} aligns cleanly with the outfit’s formality and color palette.`,
+        });
+      }
+    }
   }
 
   // Clamp score

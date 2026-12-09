@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   ColorCategory,
   GARMENT_COLORS,
@@ -7,6 +7,10 @@ import {
   GarmentSlot,
   getColor,
 } from '../data/colors';
+import {
+  deleteSavedColor,
+  useSavedColors,
+} from '../data/savedColors';
 import { CustomColorWheel } from './CustomColorWheel';
 
 interface ColorSwatchPickerProps {
@@ -49,7 +53,9 @@ export function ColorSwatchPicker({
 }: ColorSwatchPickerProps) {
   const [filter, setFilter] = useState<FilterOption>('all');
   const [showCustomWheel, setShowCustomWheel] = useState<boolean>(false);
+  const savedColors = useSavedColors();
   const selected = getColor(selectedColorId);
+  const matchedSaved = savedColors.find((s) => s.hex === selected.hex);
   const visibleColors = GARMENT_COLORS.filter((c) => matchesFilter(c, filter));
 
   const isWheelOpen = showCustomWheel;
@@ -124,6 +130,74 @@ export function ColorSwatchPicker({
         />
       )}
 
+      {/* Saved Custom Swatches Row (persisted across sessions & shared by all slots) */}
+      {savedColors.length > 0 && (
+        <div className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.09em] text-[#66645E]">
+              <Bookmark className="h-3 w-3 text-[#7A7770]" />
+              <span>Saved Swatches ({savedColors.length})</span>
+            </span>
+            <span className="text-[10.5px] text-[#8A8780]">
+              Hover to remove
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {savedColors.map((saved) => {
+              const info = getColor(saved.hex);
+              const isSelected = selectedColorId.toUpperCase() === saved.hex;
+              const isLight = info.value >= 72;
+              return (
+                <div
+                  key={saved.id}
+                  className={`group relative flex items-center rounded-xl border pr-1 transition ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white ring-1 ring-[#1A1A19]'
+                      : 'border-[#E2E0D8] bg-white hover:border-[#BDB9AE]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelect(saved.hex)}
+                    title={`${saved.name} (${saved.hex})`}
+                    className="flex items-center gap-1.5 py-1 pl-1.5 pr-1 text-left"
+                  >
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-black/15"
+                      style={{ backgroundColor: saved.hex }}
+                    >
+                      {isSelected && (
+                        <Check
+                          className={`h-3 w-3 ${
+                            isLight ? 'text-[#1A1A19]' : 'text-white'
+                          }`}
+                          strokeWidth={2.7}
+                        />
+                      )}
+                    </span>
+                    <span className="max-w-[110px] truncate text-[11px] font-medium text-[#1A1A19]">
+                      {saved.name}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteSavedColor(saved.id);
+                    }}
+                    title={`Remove ${saved.name}`}
+                    aria-label={`Delete saved color ${saved.name}`}
+                    className="flex h-4 w-4 items-center justify-center rounded-full text-[#9A978E] opacity-0 transition group-hover:opacity-100 hover:bg-[#F6E8E8] hover:text-[#7D2B32] focus:opacity-100"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Curated Swatch Grid */}
       <div
         className={`grid gap-2 ${
@@ -177,10 +251,12 @@ export function ColorSwatchPicker({
             className="h-3.5 w-3.5 rounded-full border border-black/15"
             style={{ backgroundColor: selected.hex }}
           />
-          <span className="font-medium text-[#1A1A19]">{selected.name}</span>
+          <span className="font-medium text-[#1A1A19]">
+            {matchedSaved ? matchedSaved.name : selected.name}
+          </span>
           {selected.isCustom && (
             <span className="rounded-full bg-[#ECEAE4] px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-[#5E5C56]">
-              Custom HSL
+              {matchedSaved ? 'Saved Custom' : 'Custom HSL'}
             </span>
           )}
         </div>

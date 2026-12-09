@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Award,
   BookOpen,
   Check,
   Grid2x2,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { OutfitState, SLOT_LABELS, getColor } from '../data/colors';
 import { ACCESSORY_GUIDE_CARDS } from '../data/accessoryGuide';
+import { FORMALWEAR_GUIDE_CARDS } from '../data/formalwearGuide';
 import { GUIDE_RULES } from '../data/guideRules';
 import {
   PATTERN_FORMALITY_SPECTRUM,
@@ -20,7 +22,7 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { OutfitSilhouette } from './OutfitSilhouette';
 
-export type GuideSection = 'color' | 'patterns' | 'accessories';
+export type GuideSection = 'color' | 'patterns' | 'accessories' | 'formalwear';
 
 interface GuideTabProps {
   section: GuideSection;
@@ -55,6 +57,14 @@ export function GuideTab({
     Record<string, number>
   >({});
 
+  // Formalwear & Dress Codes (Suits & Tuxedos) state
+  const [selectedFormalCardId, setSelectedFormalCardId] = useState<string>(
+    FORMALWEAR_GUIDE_CARDS[0].id
+  );
+  const [exampleIdxByFormalCard, setExampleIdxByFormalCard] = useState<
+    Record<string, number>
+  >({});
+
   const activeRule =
     GUIDE_RULES.find((r) => r.id === selectedRuleId) ?? GUIDE_RULES[0];
   const activeExampleIdx = exampleIdxByRule[activeRule.id] ?? 0;
@@ -76,6 +86,13 @@ export function GuideTab({
   const activeAccExample =
     activeAccCard.examples[activeAccExIdx] ?? activeAccCard.examples[0];
 
+  const activeFormalCard =
+    FORMALWEAR_GUIDE_CARDS.find((c) => c.id === selectedFormalCardId) ??
+    FORMALWEAR_GUIDE_CARDS[0];
+  const activeFormalExIdx = exampleIdxByFormalCard[activeFormalCard.id] ?? 0;
+  const activeFormalExample =
+    activeFormalCard.examples[activeFormalExIdx] ?? activeFormalCard.examples[0];
+
   const liveColorAnalysis = useMemo(
     () => analyzeOutfit(activeExample.outfit),
     [activeExample]
@@ -91,9 +108,14 @@ export function GuideTab({
     [activeAccExample]
   );
 
+  const liveFormalAnalysis = useMemo(
+    () => analyzeOutfit(activeFormalExample.outfit),
+    [activeFormalExample]
+  );
+
   return (
     <div className="space-y-6">
-      {/* Header + Sub-Section Switcher (Color Rules vs Patterns vs Accessories) */}
+      {/* Header + Sub-Section Switcher (Color Rules, Patterns, Accessories, Suits & Tuxedos) */}
       <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
@@ -102,25 +124,31 @@ export function GuideTab({
               ? 'Color Theory'
               : section === 'patterns'
               ? 'Pattern Mixing 101'
-              : 'Accessories 101'}
+              : section === 'accessories'
+              ? 'Accessories 101'
+              : 'Formalwear & Dress Codes'}
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             {section === 'color'
               ? 'Five practical rules behind every effortless outfit.'
               : section === 'patterns'
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
-              : 'Accessories 101: leathers, metals, ties & pocket squares.'}
+              : section === 'accessories'
+              ? 'Accessories 101: leathers, metals, ties & pocket squares.'
+              : 'Suits & Tuxedos: formalwear, dress codes & tailoring fit.'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
             {section === 'color'
               ? 'Click any color principle below to inspect its live garment palette, compare harmonious versus clashing combinations, and open any example in the Sandbox.'
               : section === 'patterns'
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
-              : 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'}
+              : section === 'accessories'
+              ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
+              : 'Know the exact difference between a suit and a tuxedo, choose the right core suit color, decode Black Tie to Business Formal, and load any tailored look into the Sandbox.'}
           </p>
         </div>
 
-        {/* Crisp 3-Section Editorial Switcher */}
+        {/* Crisp 4-Section Editorial Switcher */}
         <div className="inline-flex shrink-0 flex-wrap rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
           <button
             type="button"
@@ -159,6 +187,19 @@ export function GuideTab({
           >
             <Watch className="h-3.5 w-3.5" />
             <span>Accessories (5)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('formalwear')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              section === 'formalwear'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Award className="h-3.5 w-3.5" />
+            <span>Suits &amp; Tuxedos (4)</span>
           </button>
         </div>
       </div>
@@ -808,6 +849,388 @@ export function GuideTab({
                   onLoadInSandbox(
                     activeAccExample.outfit,
                     `${activeAccCard.title}: ${activeAccExample.label}`
+                  )
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Load in Sandbox</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          SECTION D: SUITS & TUXEDOS — FORMALWEAR & DRESS CODES (4)
+         ================================================================ */}
+      {section === 'formalwear' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* 4 Visual Formalwear & Dress Code Cards */}
+          <div className="space-y-3 lg:col-span-7">
+            {FORMALWEAR_GUIDE_CARDS.map((card) => {
+              const isSelected = card.id === activeFormalCard.id;
+              return (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedFormalCardId(card.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedFormalCardId(card.id);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
+                      : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`font-mono text-[11px] tracking-[0.12em] ${
+                            isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
+                          }`}
+                        >
+                          FORMALWEAR {card.number}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
+                            Previewing
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-serif text-2xl text-[#1A1A19]">{card.title}</h2>
+                      <p className="text-xs font-medium text-[#5E5C56]">
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <span className="rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] text-[#66645E]">
+                      {card.examples.length} Looks
+                    </span>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-4 space-y-4 border-t border-[#ECEAE4] pt-4">
+                      <p className="text-sm leading-relaxed text-[#3F3E3A]">
+                        {card.summary}
+                      </p>
+
+                      {/* Card 01: Suit vs. Tuxedo Comparison Table */}
+                      {card.comparisonRows && (
+                        <div className="overflow-hidden rounded-xl border border-[#E6E4DD] bg-[#FAF9F6]">
+                          <div className="grid grid-cols-12 border-b border-[#E6E4DD] bg-[#F2F0EA] px-3 py-2 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#66645E]">
+                            <span className="col-span-3">Detail</span>
+                            <span className="col-span-4">Suit</span>
+                            <span className="col-span-5">Tuxedo</span>
+                          </div>
+                          <div className="divide-y divide-[#ECEAE4]">
+                            {card.comparisonRows.map((row) => (
+                              <div
+                                key={row.feature}
+                                className="grid grid-cols-12 gap-2 px-3 py-2.5 text-xs"
+                              >
+                                <span className="col-span-3 font-semibold text-[#1A1A19]">
+                                  {row.feature}
+                                </span>
+                                <span className="col-span-4 leading-snug text-[#55534D]">
+                                  {row.suit}
+                                </span>
+                                <span className="col-span-5 leading-snug text-[#1A1A19]">
+                                  {row.tuxedo}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Card 02: Core Suit Colors Visual Cards */}
+                      {card.suitColors && (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {card.suitColors.map((spec) => {
+                            const swatch = getColor(spec.colorId);
+                            return (
+                              <div
+                                key={spec.colorId}
+                                className="flex items-start gap-2.5 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3"
+                              >
+                                <span
+                                  className="mt-0.5 h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-xs"
+                                  style={{ backgroundColor: swatch.hex }}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span className="text-xs font-semibold text-[#1A1A19]">
+                                      {spec.name}
+                                    </span>
+                                    <span className="rounded-full border border-[#E2E0D8] bg-white px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#5E5C56]">
+                                      {spec.formality}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-[11px] leading-snug text-[#464540]">
+                                    {spec.bestFor}
+                                  </p>
+                                  <p className="mt-0.5 font-mono text-[10px] text-[#7A7770]">
+                                    Shoes: {spec.shoesNote}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Card 03: Dress Code Decoder Cards with Direct Sandbox Buttons */}
+                      {card.dressCodes && (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          {card.dressCodes.map((dc) => {
+                            const exIdx = card.examples.findIndex(
+                              (e) => e.id === dc.exampleId
+                            );
+                            const matchedExample =
+                              exIdx >= 0 ? card.examples[exIdx] : card.examples[0];
+                            const isPreviewed =
+                              activeFormalExample.id === matchedExample.id;
+                            return (
+                              <div
+                                key={dc.id}
+                                className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
+                                  isPreviewed
+                                    ? 'border-[#1A1A19] bg-[#FAF9F6]'
+                                    : 'border-[#E6E4DD] bg-[#FAF9F6]/70'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-xs font-semibold text-[#1A1A19]">
+                                      {dc.title}
+                                    </h3>
+                                    <span className="rounded-full border border-[#DCDAD1] bg-white px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#5E5C56]">
+                                      {dc.tier}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#464540]">
+                                    {dc.summary}
+                                  </p>
+                                  <p className="mt-1.5 font-mono text-[9.5px] text-[#7A7770]">
+                                    {dc.essentials}
+                                  </p>
+                                </div>
+
+                                <div className="mt-3 flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (exIdx >= 0) {
+                                        setExampleIdxByFormalCard((prev) => ({
+                                          ...prev,
+                                          [card.id]: exIdx,
+                                        }));
+                                      }
+                                    }}
+                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                                      isPreviewed
+                                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                        : 'border-[#DCDAD1] bg-white text-[#464540] hover:border-[#1A1A19]'
+                                    }`}
+                                  >
+                                    {isPreviewed ? 'Previewing' : 'Preview'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onLoadInSandbox(
+                                        matchedExample.outfit,
+                                        `${dc.title} Dress Code`
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#1A1A19] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+                                  >
+                                    <span>Load in Sandbox</span>
+                                    <ArrowUpRight className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Card 04: Buttoning & Fit Rules Visual Spec Grid */}
+                      {card.fitRules && (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                          {card.fitRules.map((block) => (
+                            <div
+                              key={block.id}
+                              className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3"
+                            >
+                              <div className="text-xs font-semibold text-[#1A1A19]">
+                                {block.title}
+                              </div>
+                              <div className="font-mono text-[9.5px] text-[#7A7770]">
+                                {block.subtitle}
+                              </div>
+                              <div className="mt-2.5 space-y-2">
+                                {block.points.map((pt) => (
+                                  <div key={pt.label} className="text-[11px] leading-snug">
+                                    <div className="flex items-center gap-1.5">
+                                      {pt.state && (
+                                        <span
+                                          className={`inline-block h-2 w-2 rounded-full ${
+                                            pt.state === 'always'
+                                              ? 'bg-[#3B6241]'
+                                              : pt.state === 'sometimes'
+                                              ? 'bg-[#C48E3F]'
+                                              : 'bg-[#A13B43]'
+                                          }`}
+                                        />
+                                      )}
+                                      <span className="font-semibold text-[#1A1A19]">
+                                        {pt.label}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-[#57554F]">{pt.detail}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <ul className="space-y-1.5">
+                        {card.keyTakeaways.map((tip, i) => {
+                          const isDont =
+                            tip.startsWith('Never') || tip.startsWith('Avoid');
+                          return (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
+                            >
+                              {isDont ? (
+                                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A13B43]" />
+                              ) : (
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
+                              )}
+                              <span>{tip}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sticky Live Formalwear Studio */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  <Award className="h-3.5 w-3.5" />
+                  <span>Live Formalwear Studio</span>
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    activeFormalExample.verdict === 'dont'
+                      ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
+                      : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  }`}
+                >
+                  {activeFormalExample.badge} • {liveFormalAnalysis.score}
+                </span>
+              </div>
+
+              <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
+                {activeFormalCard.title}
+              </h3>
+
+              {/* Example Switcher Pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {activeFormalCard.examples.map((ex, idx) => {
+                  const active = idx === activeFormalExIdx;
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      onClick={() =>
+                        setExampleIdxByFormalCard((prev) => ({
+                          ...prev,
+                          [activeFormalCard.id]: idx,
+                        }))
+                      }
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      {ex.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Live SVG Preview */}
+              <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+                <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+                <OutfitSilhouette outfit={activeFormalExample.outfit} size="md" />
+              </div>
+
+              <p className="mt-3.5 text-xs leading-relaxed text-[#464540]">
+                {activeFormalExample.caption}
+              </p>
+
+              {/* Tailoring Spec Breakdown */}
+              <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
+                {activeFormalExample.specs.map((row, idx) => {
+                  const col = getColor(row.colorId);
+                  return (
+                    <div
+                      key={`${row.slot}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                          {row.slot}
+                        </span>
+                        <span className="truncate font-medium text-[#1A1A19]">
+                          {row.detail}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-right text-[11px] text-[#5E5C56]">
+                        {row.note}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Load in Sandbox CTA */}
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadInSandbox(
+                    activeFormalExample.outfit,
+                    `${activeFormalCard.title}: ${activeFormalExample.label}`
                   )
                 }
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"

@@ -15,6 +15,7 @@ import {
   AccessoryFocus,
   NeckwearPatternType,
   PocketSquarePatternType,
+  getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
   resolveAccessories,
@@ -25,7 +26,9 @@ import {
   getMidMeta,
   getOuterMeta,
   getShoesMeta,
+  isFormalMidLayer,
   isShortsType,
+  isTailoredJacket,
 } from '../data/garments';
 import {
   GarmentPatternType,
@@ -262,8 +265,10 @@ export function OutfitSilhouette({
   const hasMid = types.midType !== 'none';
   const hasBelt = acc.beltStyle !== 'none';
   const hasNeckwear = acc.neckwear.type !== 'none';
-  const hasPocketSquare = acc.pocketSquare.enabled && types.outerType === 'blazer';
+  const hasPocketSquare =
+    acc.pocketSquare.enabled && isTailoredJacket(types.outerType);
   const hasWatch = acc.watch.type !== 'none';
+  const hasHat = acc.headwear.type !== 'none';
 
   const jacketColor = getColor(outfit.jacket);
   const midColor = getColor(outfit.midLayer ?? getDefaultMidColor(outfit));
@@ -277,6 +282,7 @@ export function OutfitSilhouette({
   const psColor = getColor(acc.pocketSquare.color);
   const psPatColor = getColor(acc.pocketSquare.patternColor);
   const watchStrapColor = getColor(acc.watch.strapColor);
+  const hatColor = getColor(acc.headwear.color);
 
   const jacketShade = getGarmentShading(jacketColor.hex, jacketColor.value);
   const midShade = getGarmentShading(midColor.hex, midColor.value);
@@ -286,6 +292,7 @@ export function OutfitSilhouette({
   const shoesShade = getGarmentShading(shoesColor.hex, shoesColor.value);
   const neckShade = getGarmentShading(neckColor.hex, neckColor.value);
   const psShade = getGarmentShading(psColor.hex, psColor.value);
+  const hatShade = getGarmentShading(hatColor.hex, hatColor.value);
 
   const jacketPattern = getSlotPattern(outfit, 'jacket');
   const midPattern = getSlotPattern(outfit, 'midLayer');
@@ -320,6 +327,7 @@ export function OutfitSilhouette({
   const braidPatId = `msb-braid-${uid}`;
   const shadowId = `garmentShadow-${uid}`;
   const sheenId = `fabricSheen-${uid}`;
+  const satinSheenId = `satinSheen-${uid}`;
 
   const fillFor = (slot: GarmentSlot, hex: string) => {
     if (isMissing(slot)) return missingFill;
@@ -355,10 +363,16 @@ export function OutfitSilhouette({
 
   const dashFor = (slot: GarmentSlot) => (isMissing(slot) ? '5 4' : undefined);
 
-  const hasMidArms = hasMid && !hasOuter && types.midType !== 'sweater-vest';
+  const hasMidArms =
+    hasMid &&
+    !hasOuter &&
+    types.midType !== 'sweater-vest' &&
+    !isFormalMidLayer(types.midType);
   const isBaseStandalone = !hasOuter && !hasMid;
   const showBaseSleeves =
-    isBaseStandalone || (types.midType === 'sweater-vest' && !hasOuter);
+    isBaseStandalone ||
+    ((types.midType === 'sweater-vest' || isFormalMidLayer(types.midType)) &&
+      !hasOuter);
   const hasShorts = isShortsType(types.bottomsType);
 
   const labelWithPattern = (colorName: string, patType: GarmentPatternType) =>
@@ -377,10 +391,12 @@ export function OutfitSilhouette({
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <svg
-        viewBox="0 0 280 432"
+        viewBox={hasHat ? '0 -58 280 490' : '0 0 280 432'}
         className={`${widthClass} h-auto overflow-visible`}
         role="img"
         aria-label={`Outfit preview: ${
+          hasHat ? `${hatColor.name} ${getHatMeta(acc.headwear.type).label}, ` : ''
+        }${
           hasOuter
             ? `${labelWithPattern(jacketColor.name, jacketPattern.type)} ${
                 getOuterMeta(types.outerType).label
@@ -419,6 +435,12 @@ export function OutfitSilhouette({
             <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.08" />
             <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0" />
             <stop offset="100%" stopColor="#000000" stopOpacity="0.07" />
+          </linearGradient>
+          <linearGradient id={satinSheenId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+            <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.06" />
+            <stop offset="70%" stopColor="#FFFFFF" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
           </linearGradient>
 
           {/* Garment Pattern Definitions */}
@@ -482,14 +504,200 @@ export function OutfitSilhouette({
         <ellipse cx="106" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
         <ellipse cx="174" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
 
-        {/* Subtle minimalist hanger hook */}
-        <path
-          d="M126 16 C126 10, 134 7, 140 7 C146 7, 152 10, 152 15 C152 19, 146 21, 140 23"
-          fill="none"
-          stroke="#C2BEB4"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
+        {/* Subtle minimalist hanger hook (hidden when Headwear floats cleanly above collar) */}
+        {!hasHat && (
+          <path
+            d="M126 16 C126 10, 134 7, 140 7 C146 7, 152 10, 152 15 C152 19, 146 21, 140 23"
+            fill="none"
+            stroke="#C2BEB4"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        )}
+
+        {/* ============================================================
+            0. HEADWEAR / HATS (6 Menswear Silhouettes Floating Above Collar)
+           ============================================================ */}
+        {hasHat && (
+          <g
+            onClick={() => handleClickAccessory('headwear')}
+            className={`${accCursor} transition-opacity`}
+            filter={`url(#${shadowId})`}
+          >
+            {acc.headwear.type === 'baseball-cap' && (
+              <>
+                {/* 6-Panel Crown Dome */}
+                <path
+                  d="M111 -17 Q112 -43 140 -44 Q168 -43 169 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Crown Squatchee Button & Panel Seams */}
+                <circle cx="140" cy="-44.5" r="2.2" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.9" />
+                <path d="M140 -43 L140 -17 M125 -40 Q123 -28 122 -17 M155 -40 Q157 -28 158 -17" fill="none" stroke={hatShade.detail} strokeWidth="0.95" />
+                {/* Curved Visor Bill */}
+                <path
+                  d="M104 -18 Q140 -11 176 -18 Q166 -4.5 140 -4 Q114 -4.5 104 -18 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                <path d="M111 -13 Q140 -7 169 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" strokeDasharray="2.5 1.5" />
+              </>
+            )}
+
+            {acc.headwear.type === 'beanie' && (
+              <>
+                {/* Ribbed Watch-Cap Dome */}
+                <path
+                  d="M114 -16 Q114 -45 140 -47 Q166 -45 166 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {[122, 128, 134, 140, 146, 152, 158].map((rx) => (
+                  <path
+                    key={`bn-${rx}`}
+                    d={`M${rx} -43 Q${rx + (rx < 140 ? -1.5 : rx > 140 ? 1.5 : 0)} -31 ${rx} -20`}
+                    fill="none"
+                    stroke={hatShade.detail}
+                    strokeWidth="0.85"
+                    strokeOpacity="0.65"
+                  />
+                ))}
+                {/* Folded Ribbed Cuff Band */}
+                <rect
+                  x="110.5"
+                  y="-22.5"
+                  width="59"
+                  height="13"
+                  rx="5"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                />
+                {[118, 124, 130, 136, 142, 148, 154, 160].map((rx) => (
+                  <line key={`bnc-${rx}`} x1={rx} y1="-21.5" x2={rx} y2="-10.5" stroke={hatShade.detail} strokeWidth="0.85" strokeOpacity="0.7" />
+                ))}
+                {/* Minimal woven cuff tag */}
+                <rect x="148" y="-18.5" width="9" height="5" rx="1" fill={hatShade.highlight} fillOpacity="0.35" stroke={hatShade.detail} strokeWidth="0.7" />
+              </>
+            )}
+
+            {acc.headwear.type === 'flat-cap' && (
+              <>
+                {/* Structured Sloped Ivy / Newsboy Crown */}
+                <path
+                  d="M107 -16 Q110 -35 140 -37 Q170 -35 173 -16 Q168 -10 140 -9 Q112 -10 107 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Tucked Curved Visor Peak */}
+                <path
+                  d="M111 -13 Q140 -4.5 169 -13 Q158 -7.5 140 -6.5 Q122 -7.5 111 -13 Z"
+                  fill={hatShade.shadow}
+                  stroke={hatShade.stroke}
+                  strokeWidth="1.1"
+                />
+                {/* Paneled Crown Seams & Top Button */}
+                <path d="M140 -36 L140 -12 M122 -33 Q120 -23 119 -13 M158 -33 Q160 -23 161 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" />
+                <circle cx="140" cy="-36.5" r="1.9" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.8" />
+              </>
+            )}
+
+            {acc.headwear.type === 'fedora' && (
+              <>
+                {/* Wide Swept Felt Brim */}
+                <path
+                  d="M92 -16 Q116 -21 140 -19 Q164 -21 188 -16 Q166 -7.5 140 -7.5 Q114 -7.5 92 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Pinched Teardrop Felt Crown */}
+                <path
+                  d="M116 -17 L121 -43 Q131 -47.5 140 -43 Q149 -47.5 159 -43 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Crown Pinch Crease Shadows */}
+                <path d="M126 -38 Q130 -31 128 -24 M154 -38 Q150 -31 152 -24" fill="none" stroke={hatShade.detail} strokeWidth="1.15" strokeLinecap="round" />
+                {/* Contrasting Grosgrain Ribbon Hatband */}
+                <path
+                  d="M116.5 -22.5 Q140 -19 163.5 -22.5 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.value <= 24 ? '#35373C' : '#1E1E20'}
+                  fillOpacity="0.88"
+                />
+                <path d="M116.5 -22.5 Q140 -19 163.5 -22.5" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.7" />
+              </>
+            )}
+
+            {acc.headwear.type === 'panama-hat' && (
+              <>
+                {/* Wide Sun-Shading Woven Straw Brim */}
+                <path
+                  d="M90 -16 Q115 -20 140 -18.5 Q165 -20 190 -16 Q168 -7.5 140 -7.5 Q112 -7.5 90 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Pinched Straw Crown */}
+                <path
+                  d="M116 -17 L121 -42.5 Q131 -46.5 140 -42.5 Q149 -46.5 159 -42.5 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Subtle woven straw horizontal texture bands */}
+                {[-36, -31, -26].map((sy) => (
+                  <path key={`st-${sy}`} d={`M120 ${sy} Q140 ${sy + 2.5} 160 ${sy}`} fill="none" stroke={hatShade.detail} strokeWidth="0.7" strokeDasharray="2 2" />
+                ))}
+                <path d="M98 -13.5 Q140 -8.5 182 -13.5" fill="none" stroke={hatShade.detail} strokeWidth="0.75" strokeDasharray="2.5 2" />
+                {/* Classic Dark Grosgrain Ribbon Band */}
+                <path
+                  d="M116.5 -23 Q140 -19.5 163.5 -23 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill="#1E2D45"
+                  fillOpacity="0.92"
+                />
+              </>
+            )}
+
+            {acc.headwear.type === 'bucket-hat' && (
+              <>
+                {/* Flat-Topped Cylindrical Crown */}
+                <path
+                  d="M115 -22 L118 -40 Q140 -42.5 162 -40 L165 -22 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Sloped Floppy Downward Brim */}
+                <path
+                  d="M115 -22 L95 -9 Q140 -3 185 -9 L165 -22 Q140 -18.5 115 -22 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Concentric Top-Stitched Brim Rings */}
+                <path d="M108 -17 Q140 -12 172 -17 M101 -13 Q140 -7.5 179 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.85" />
+                <path d="M118 -38 Q140 -35.5 162 -38" fill="none" stroke={hatShade.detail} strokeWidth="0.8" />
+              </>
+            )}
+          </g>
+        )}
 
         {/* ============================================================
             1. BOTTOMS (Jeans | Chinos | Wool Trousers | 6 Shorts Styles)
@@ -672,6 +880,49 @@ export function OutfitSilhouette({
                       <path d="M114 209 L114 226 M121 209 L120 222 M166 209 L166 226 M159 209 L160 222" stroke={bottomsShade.detail} strokeWidth="1.15" />
                       <path d="M114 228 L108 358 M166 228 L172 358" stroke={bottomsShade.detail} strokeWidth="1.1" opacity="0.9" />
                       <path d="M87 356 L129 356 M151 356 L193 356" stroke={bottomsShade.detail} strokeWidth="1" />
+                    </>
+                  )}
+
+                  {types.bottomsType === 'flat-front-dress' && (
+                    <>
+                      {/* Clean flat-front slanted side pockets & crisp center crease */}
+                      <path d="M95 210 L101 240 M185 210 L179 240" stroke={bottomsShade.detail} strokeWidth="1" />
+                      <path d="M114 218 L108 358 M166 218 L172 358" stroke={bottomsShade.detail} strokeWidth="1.05" opacity="0.88" />
+                      <path d="M87 357 L129 357 M151 357 L193 357" stroke={bottomsShade.detail} strokeWidth="0.9" />
+                    </>
+                  )}
+
+                  {types.bottomsType === 'pleated-dress' && (
+                    <>
+                      {/* Double front pleats, fuller drape crease & turned-up tailored cuff */}
+                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                      <path d="M113 209 L113 229 M120 209 L119 224 M167 209 L167 229 M160 209 L161 224" stroke={bottomsShade.detail} strokeWidth="1.25" />
+                      <path d="M113 231 L108 351 M167 231 L172 351" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
+                      {/* Tailored cuff */}
+                      <path d="M86 353 L130 353 M150 353 L194 353" stroke={bottomsShade.stroke} strokeWidth="1.25" />
+                      <path d="M86 358 L130 358 M150 358 L194 358" stroke={bottomsShade.detail} strokeWidth="0.9" />
+                    </>
+                  )}
+
+                  {types.bottomsType === 'suit-trousers' && (
+                    <>
+                      {/* Matched worsted suit trouser with crisp knife-edge crease & tailored waist tab */}
+                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                      <path d="M135 201 L148 201 L148 206 L135 206 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.85" />
+                      <path d="M114 215 L108 358 M166 215 L172 358" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.92" />
+                      <path d="M87 357 L129 357 M151 357 L193 357" stroke={bottomsShade.detail} strokeWidth="0.9" />
+                    </>
+                  )}
+
+                  {types.bottomsType === 'tuxedo-trousers' && (
+                    <>
+                      {/* Subtle Satin Galon Side Stripes running down outer legs */}
+                      <path d="M91.5 200 L86 360" stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
+                      <path d="M188.5 200 L194 360" stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
+                      <path d="M93.5 200 L88 360 M186.5 200 L192 360" stroke={bottomsShade.stroke} strokeWidth="0.85" strokeOpacity="0.8" />
+                      {/* Crisp razor center crease & beltless formal waist tab */}
+                      <path d="M114 216 L108 358 M166 216 L172 358" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
+                      <path d="M134 200.5 L149 200.5 L149 206.5 L134 206.5 Z" fill={`url(#${satinSheenId})`} stroke={bottomsShade.detail} strokeWidth="0.8" />
                     </>
                   )}
                 </>
@@ -897,6 +1148,41 @@ export function OutfitSilhouette({
                       <path d="M46 158 L74 162 M206 162 L234 158" stroke={topShade.detail} strokeWidth="1.2" />
                     </>
                   )}
+                  {types.baseType === 'dress-shirt' && (
+                    <>
+                      {/* Wide Spread Cutaway Dress Collar */}
+                      <path d="M110 26 L120 45 L140 37 L160 45 L170 26 Q140 31 110 26 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.25" strokeLinejoin="round" />
+                      {/* Clean French front (no chest pocket) */}
+                      <line x1="140" y1="38" x2="140" y2="186" stroke={topShade.detail} strokeWidth="0.9" />
+                      {[54, 78, 102, 126, 150, 174].map((by) => (
+                        <circle key={by} cx="140" cy={by} r="1.35" fill={topShade.detail} />
+                      ))}
+                      {/* Folded French Cuffs with Metallic Cufflinks */}
+                      <path d="M45 154 L74 158 M44 162 L73 166 M206 158 L235 154 M207 166 L236 162" stroke={topShade.detail} strokeWidth="1.15" />
+                      <circle cx="51" cy="161" r="1.7" fill={beltMetalMeta.hex} stroke={beltMetalMeta.strokeHex} strokeWidth="0.55" />
+                      <circle cx="229" cy="161" r="1.7" fill={beltMetalMeta.hex} stroke={beltMetalMeta.strokeHex} strokeWidth="0.55" />
+                    </>
+                  )}
+                  {types.baseType === 'tuxedo-shirt' && (
+                    <>
+                      {/* Formal Wing-Tip Collar */}
+                      <path d="M122 25 L125 38 L140 37 L155 38 L158 25 Q140 28 122 25 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.2" strokeLinejoin="round" />
+                      <path d="M124 31 L117 40 L132 37 Z M156 31 L163 40 L148 37 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.2" strokeLinejoin="round" />
+                      {/* Pleated Marcella Tuxedo Bib */}
+                      <rect x="121" y="42" width="38" height="106" rx="2" fill={topColor.hex} stroke={topShade.detail} strokeWidth="0.9" />
+                      {[125, 129.5, 134, 146, 150.5, 155].map((px) => (
+                        <line key={`tp-${px}`} x1={px} y1="43" x2={px} y2="147" stroke={topShade.detail} strokeWidth="0.75" strokeOpacity="0.85" />
+                      ))}
+                      {/* Formal Black Onyx Dress Studs */}
+                      {[58, 80, 102, 124].map((sy) => (
+                        <circle key={`st-${sy}`} cx="140" cy={sy} r="1.95" fill="#1E1E20" stroke={beltMetalMeta.hex} strokeWidth="0.55" />
+                      ))}
+                      {/* Folded French Cuffs & Cufflinks */}
+                      <path d="M45 154 L74 158 M44 162 L73 166 M206 158 L235 154 M207 166 L236 162" stroke={topShade.detail} strokeWidth="1.15" />
+                      <circle cx="51" cy="161" r="1.8" fill="#1E1E20" stroke={beltMetalMeta.hex} strokeWidth="0.6" />
+                      <circle cx="229" cy="161" r="1.8" fill="#1E1E20" stroke={beltMetalMeta.hex} strokeWidth="0.6" />
+                    </>
+                  )}
                   {types.baseType === 'henley' && (
                     <>
                       <path d="M113 30 Q140 43 167 30" fill="none" stroke={topShade.detail} strokeWidth="3.2" strokeLinecap="round" />
@@ -952,12 +1238,25 @@ export function OutfitSilhouette({
                       ))}
                     </>
                   )}
-                  {(types.baseType === 'oxford' || types.baseType === 'polo') && (
+                  {(types.baseType === 'oxford' ||
+                    types.baseType === 'polo' ||
+                    types.baseType === 'dress-shirt') && (
                     <>
-                      <line x1="137" y1="40" x2="137" y2={types.baseType === 'oxford' ? 185 : 74} stroke={topShade.detail} strokeWidth="0.9" />
-                      <line x1="143" y1="40" x2="143" y2={types.baseType === 'oxford' ? 185 : 74} stroke={topShade.detail} strokeWidth="0.9" />
-                      {(types.baseType === 'oxford' ? [56, 82, 108, 134, 160] : [52, 65]).map((by) => (
+                      <line x1="137" y1="40" x2="137" y2={types.baseType === 'polo' ? 74 : 185} stroke={topShade.detail} strokeWidth="0.9" />
+                      <line x1="143" y1="40" x2="143" y2={types.baseType === 'polo' ? 74 : 185} stroke={topShade.detail} strokeWidth="0.9" />
+                      {(types.baseType === 'polo' ? [52, 65] : [56, 82, 108, 134, 160]).map((by) => (
                         <circle key={by} cx="140" cy={by} r="1.4" fill={topShade.detail} />
+                      ))}
+                    </>
+                  )}
+                  {types.baseType === 'tuxedo-shirt' && (
+                    <>
+                      {/* Pleated Tuxedo Bib & Onyx Dress Studs peeking inside Jacket */}
+                      {[125, 129.5, 134, 146, 150.5, 155].map((px) => (
+                        <line key={`tpl-${px}`} x1={px} y1="42" x2={px} y2="148" stroke={topShade.detail} strokeWidth="0.75" strokeOpacity="0.85" />
+                      ))}
+                      {[58, 80, 102, 124].map((sy) => (
+                        <circle key={`stl-${sy}`} cx="140" cy={sy} r="1.95" fill="#1E1E20" stroke={beltMetalMeta.hex} strokeWidth="0.55" />
                       ))}
                     </>
                   )}
@@ -1318,29 +1617,119 @@ export function OutfitSilhouette({
                 <path d={hasMidArms ? 'M90 176 L190 176' : 'M102 177 L178 177'} stroke={midShade.detail} strokeWidth="1.25" />
               </>
             )}
+            {types.midType === 'waistcoat' && (
+              <>
+                {/* Tailored 5-Button Formal Waistcoat (Sleeveless with crisp bottom points) */}
+                <path
+                  d="M113 31 L140 84 L167 31 L187 38 Q181 66 189 94 L189 184 L152 184 L140 194 L128 184 L91 184 L91 94 Q99 66 93 38 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                  strokeLinejoin="round"
+                />
+                {/* Center closure seam & 5 formal waistcoat buttons */}
+                <line x1="140" y1="84" x2="140" y2="188" stroke={midShade.detail} strokeWidth="1.15" />
+                {[96, 114, 132, 150, 168].map((by) => (
+                  <circle key={`wc-${by}`} cx="140" cy={by} r="1.8" fill={midShade.detail} />
+                ))}
+                {/* Twin jetted welt waist pockets */}
+                <line x1="102" y1="150" x2="125" y2="152" stroke={midShade.detail} strokeWidth="1.35" strokeLinecap="round" />
+                <line x1="178" y1="150" x2="155" y2="152" stroke={midShade.detail} strokeWidth="1.35" strokeLinecap="round" />
+                <path d="M113 32 L140 85 L167 32" fill="none" stroke={midShade.detail} strokeWidth="1.4" />
+              </>
+            )}
+
+            {types.midType === 'cummerbund' && (
+              <>
+                {/* Pleated Formal Satin Waist Sash (Covers trouser waistband cleanly) */}
+                <rect
+                  x="90"
+                  y="174"
+                  width="100"
+                  height="26"
+                  rx="2.5"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                />
+                <rect
+                  x="90"
+                  y="174"
+                  width="100"
+                  height="26"
+                  rx="2.5"
+                  fill={`url(#${satinSheenId})`}
+                  pointerEvents="none"
+                />
+                {/* Classic upward-facing horizontal cummerbund pleats */}
+                {[180.5, 187, 193.5].map((py) => (
+                  <line
+                    key={`cb-${py}`}
+                    x1="91.5"
+                    y1={py}
+                    x2="188.5"
+                    y2={py}
+                    stroke={midShade.stroke}
+                    strokeWidth="1.05"
+                  />
+                ))}
+              </>
+            )}
           </g>
         )}
 
-        {/* Base Top Collar Overlay (keeps Oxford / Polo collar points crisp above Crewneck, Cardigan, Quarter-Zip, or Sweater Vest!) */}
+        {/* Base Top Collar Overlay (keeps Oxford / Polo / Dress Shirt / Tuxedo Shirt collars crisp above open Mid Layers!) */}
         {!isBaseStandalone &&
           !isMissing('top') &&
-          (types.baseType === 'oxford' || types.baseType === 'polo') &&
+          (types.baseType === 'oxford' ||
+            types.baseType === 'polo' ||
+            types.baseType === 'dress-shirt' ||
+            types.baseType === 'tuxedo-shirt') &&
           types.midType !== 'turtleneck' &&
           types.midType !== 'mock-neck' &&
           types.midType !== 'collared-knit' &&
           types.midType !== 'hoodie' && (
             <g onClick={() => onSelectSlot?.('top')} className={slotCursor}>
-              <path
-                d="M114 25 L125 46 L140 37 L155 46 L166 25 Q140 30 114 25 Z"
-                fill={fillFor('top', topColor.hex)}
-                stroke={topShade.stroke}
-                strokeWidth="1.2"
-                strokeLinejoin="round"
-              />
-              {types.baseType === 'oxford' && (
+              {types.baseType === 'tuxedo-shirt' ? (
                 <>
-                  <circle cx="125" cy="42.5" r="1" fill={topShade.detail} />
-                  <circle cx="155" cy="42.5" r="1" fill={topShade.detail} />
+                  <path
+                    d="M122 25 L125 38 L140 37 L155 38 L158 25 Q140 28 122 25 Z"
+                    fill={fillFor('top', topColor.hex)}
+                    stroke={topShade.stroke}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M124 31 L117 40 L132 37 Z M156 31 L163 40 L148 37 Z"
+                    fill={fillFor('top', topColor.hex)}
+                    stroke={topShade.stroke}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                </>
+              ) : types.baseType === 'dress-shirt' ? (
+                <path
+                  d="M111 25 L121 43 L140 36.5 L159 43 L169 25 Q140 30 111 25 Z"
+                  fill={fillFor('top', topColor.hex)}
+                  stroke={topShade.stroke}
+                  strokeWidth="1.2"
+                  strokeLinejoin="round"
+                />
+              ) : (
+                <>
+                  <path
+                    d="M114 25 L125 46 L140 37 L155 46 L166 25 Q140 30 114 25 Z"
+                    fill={fillFor('top', topColor.hex)}
+                    stroke={topShade.stroke}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  {types.baseType === 'oxford' && (
+                    <>
+                      <circle cx="125" cy="42.5" r="1" fill={topShade.detail} />
+                      <circle cx="155" cy="42.5" r="1" fill={topShade.detail} />
+                    </>
+                  )}
                 </>
               )}
             </g>
@@ -1432,6 +1821,106 @@ export function OutfitSilhouette({
                 <path d="M165 148 L189 148 L188 155 L166 155 Z" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
                 <circle cx="119" cy="126" r="2.2" fill={jacketShade.detail} />
                 <circle cx="119" cy="152" r="2.2" fill={jacketShade.detail} />
+              </>
+            )}
+
+            {types.outerType === 'suit-jacket' && (
+              <>
+                {/* Structured 2-Button Worsted Suit Jacket with crisp architectural shoulders */}
+                <path d="M115 26 L69 36 Q57 40 53 56 L36 170 Q35 176 41 178 L61 180 Q67 180 69 173 L85 96 L84 188 Q85 196 95 196 L121 196 Q129 195 131 184 L127 118 L115 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M165 26 L211 36 Q223 40 227 56 L244 170 Q245 176 239 178 L219 180 Q213 180 211 173 L195 96 L196 188 Q195 196 185 196 L159 196 Q151 195 149 184 L153 118 L165 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                {/* Sharp tailored notch lapels */}
+                <path d="M115 26 L101 51 L111 55 L102 65 L127 118" fill={jacketShade.highlight} fillOpacity="0.26" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
+                <path d="M165 26 L179 51 L169 55 L178 65 L153 118" fill={jacketShade.highlight} fillOpacity="0.26" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
+                {/* Barchetta breast welt pocket + structured flap waist pockets */}
+                <path d="M166 86 L186 83" stroke={jacketShade.detail} strokeWidth="1.6" strokeLinecap="round" />
+                <path d="M90 150 L116 150 L115 157 L91 157 Z M164 150 L190 150 L189 157 L165 157 Z" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
+                {/* 2-button front (top fastened) + 3 sleeve cuff buttons */}
+                <circle cx="122" cy="126" r="2.2" fill={jacketShade.detail} />
+                <circle cx="122" cy="152" r="2.2" fill="none" stroke={jacketShade.detail} strokeWidth="1.2" />
+                {[165, 169.5, 174].map((cy) => (
+                  <g key={`sc-${cy}`}>
+                    <circle cx="42" cy={cy} r="1" fill={jacketShade.detail} />
+                    <circle cx="238" cy={cy} r="1" fill={jacketShade.detail} />
+                  </g>
+                ))}
+              </>
+            )}
+
+            {types.outerType === 'tuxedo-jacket' && (
+              <>
+                {/* Formal Black-Tie Tuxedo Jacket with Satin Peak Lapels & Jetted Besom Pockets */}
+                <path d="M115 26 L69 36 Q57 40 53 56 L36 170 Q35 176 41 178 L61 180 Q67 180 69 173 L85 96 L84 188 Q85 196 95 196 L121 196 Q129 195 131 184 L128 122 L115 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                <path d="M165 26 L211 36 Q223 40 227 56 L244 170 Q245 176 239 178 L219 180 Q213 180 211 173 L195 96 L196 188 Q195 196 185 196 L159 196 Q151 195 149 184 L152 122 L165 26 Z" fill={fillFor('jacket', jacketColor.hex)} stroke={strokeFor('jacket', jacketShade.stroke)} strokeWidth={strokeWidthFor('jacket')} strokeLinejoin="round" />
+                {/* Glossy Satin Peak Lapels (distinct upward-pointing formal peaks with satin sheen!) */}
+                <path
+                  d="M115 26 L104 49 L95 45 L103 65 L128 122 L120 42 Z"
+                  fill={jacketColor.hex}
+                  stroke={jacketShade.stroke}
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M115 26 L104 49 L95 45 L103 65 L128 122 L120 42 Z"
+                  fill={`url(#${satinSheenId})`}
+                  pointerEvents="none"
+                />
+                <path
+                  d="M165 26 L176 49 L185 45 L177 65 L152 122 L160 42 Z"
+                  fill={jacketColor.hex}
+                  stroke={jacketShade.stroke}
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M165 26 L176 49 L185 45 L177 65 L152 122 L160 42 Z"
+                  fill={`url(#${satinSheenId})`}
+                  pointerEvents="none"
+                />
+                {/* Barchetta breast welt pocket + flapless satin-trimmed jetted pockets */}
+                <path d="M166 86 L186 83" stroke={jacketShade.stroke} strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="91" y1="152" x2="115" y2="152" stroke={jacketShade.stroke} strokeWidth="2.1" strokeLinecap="round" />
+                <line x1="165" y1="152" x2="189" y2="152" stroke={jacketShade.stroke} strokeWidth="2.1" strokeLinecap="round" />
+                {/* Single Satin-Covered Button */}
+                <circle cx="123" cy="126" r="2.6" fill={jacketColor.hex} stroke={jacketShade.stroke} strokeWidth="1.15" />
+                <circle cx="123" cy="126" r="2.2" fill={`url(#${satinSheenId})`} />
+              </>
+            )}
+
+            {types.outerType === 'double-breasted' && (
+              <>
+                {/* Commanding Double-Breasted Jacket with Overlapping Front & 6x2 Buttons */}
+                <path
+                  d="M115 26 L69 36 Q57 40 53 56 L36 170 Q35 176 41 178 L61 180 Q67 180 69 173 L85 96 L84 188 Q85 196 95 196 L154 196 Q158 195 158 189 L158 106 L140 100 L115 26 Z"
+                  fill={fillFor('jacket', jacketColor.hex)}
+                  stroke={strokeFor('jacket', jacketShade.stroke)}
+                  strokeWidth={strokeWidthFor('jacket')}
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M165 26 L211 36 Q223 40 227 56 L244 170 Q245 176 239 178 L219 180 Q213 180 211 173 L195 96 L196 188 Q195 196 185 196 L158 196 L158 106 L140 100 L165 26 Z"
+                  fill={fillFor('jacket', jacketColor.hex)}
+                  stroke={strokeFor('jacket', jacketShade.stroke)}
+                  strokeWidth={strokeWidthFor('jacket')}
+                  strokeLinejoin="round"
+                />
+                {/* Wide Peak Lapels */}
+                <path d="M115 26 L101 51 L93 47 L102 69 L155 112" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
+                <path d="M165 26 L179 51 L187 47 L178 69 L140 102" fill={jacketShade.highlight} fillOpacity="0.28" stroke={jacketShade.detail} strokeWidth="1.25" strokeLinejoin="round" />
+                {/* Breast welt + waist flaps */}
+                <path d="M166 86 L186 83" stroke={jacketShade.detail} strokeWidth="1.6" strokeLinecap="round" />
+                <path d="M90 152 L114 152 L113 159 L91 159 Z M166 152 L190 152 L189 159 L167 159 Z" fill="none" stroke={jacketShade.detail} strokeWidth="1.1" />
+                {/* Classic 6x2 Double-Breasted Button Matrix */}
+                {[
+                  [123, 114],
+                  [157, 114],
+                  [125, 138],
+                  [155, 138],
+                  [125, 162],
+                  [155, 162],
+                ].map(([bx, by], idx) => (
+                  <circle key={`db-${idx}`} cx={bx} cy={by} r="2.25" fill={jacketShade.detail} />
+                ))}
               </>
             )}
 
@@ -2002,6 +2491,16 @@ export function OutfitSilhouette({
         {/* Clean Non-Overlapping Editorial Slot Callouts */}
         {showLabels && (
           <g className="pointer-events-none">
+            {hasHat && (
+              <SlotTag
+                x={254}
+                y={-22}
+                label={getHatMeta(acc.headwear.type).shortLabel}
+                colorName={hatColor.shortName}
+                active={isAccActive('headwear')}
+                align="left"
+              />
+            )}
             {hasOuter && (
               <SlotTag
                 x={254}
