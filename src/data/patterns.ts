@@ -9,7 +9,8 @@ export type GarmentPatternType =
   | 'plaid'
   | 'gingham'
   | 'herringbone'
-  | 'micro-dot';
+  | 'micro-dot'
+  | 'tropical-floral';
 
 export type PatternScale = 'none' | 'micro' | 'medium' | 'bold';
 
@@ -100,6 +101,15 @@ export const GARMENT_PATTERNS: PatternMeta[] = [
     formalityLabel: 'Smart Casual',
     note: 'Fine pin-dot print; pairs cleanly alongside larger checks, stripes, or herringbone',
   },
+  {
+    id: 'tropical-floral',
+    label: 'Tropical / Floral',
+    shortLabel: 'Tropical',
+    scale: 'bold',
+    formality: 1.5,
+    formalityLabel: 'Resort / Warm-Weather',
+    note: 'Botanical palm fronds & hibiscus print; bold warm-weather statement best anchored by solids',
+  },
 ];
 
 export function getPatternMeta(id: GarmentPatternType): PatternMeta {
@@ -125,19 +135,53 @@ export function getDefaultPatternColor(
 ): string {
   const primary = getColor(primaryColorId);
 
+  if (patternType === 'tropical-floral') {
+    // Classic resort & camp-collar botanical print pairings
+    const map: Record<string, string> = {
+      navy: 'cream',
+      teal: 'cream',
+      'forest-green': 'cream',
+      black: 'cream',
+      charcoal: 'sage',
+      burgundy: 'cream',
+      terracotta: 'cream',
+      rust: 'cream',
+      'faded-coral': 'cream',
+      'french-blue': 'white',
+      'slate-blue': 'cream',
+      olive: 'cream',
+      moss: 'cream',
+      sage: 'cream',
+      white: 'teal',
+      cream: 'forest-green',
+      oatmeal: 'teal',
+      stone: 'forest-green',
+      khaki: 'navy',
+      seafoam: 'white',
+      'sky-blue': 'white',
+      'dusty-rose': 'cream',
+      mauve: 'cream',
+    };
+    const picked = map[primaryColorId];
+    if (picked && picked !== primaryColorId) return picked;
+    return primary.value <= 55 ? 'cream' : 'teal';
+  }
+
   if (patternType === 'herringbone') {
-    // Low-contrast tonal weave looks authentic on blazers, overcoats, and wool trousers
     const map: Record<string, string> = {
       charcoal: 'heather-gray',
       black: 'charcoal',
       navy: 'slate-blue',
       'heather-gray': 'charcoal',
       stone: 'chocolate',
+      'warm-taupe': 'chocolate',
       camel: 'chocolate',
       khaki: 'chocolate',
       oatmeal: 'stone',
       chocolate: 'stone',
+      walnut: 'stone',
       olive: 'stone',
+      moss: 'stone',
       'forest-green': 'heather-gray',
       cream: 'stone',
       white: 'heather-gray',
@@ -148,11 +192,11 @@ export function getDefaultPatternColor(
   }
 
   if (patternType === 'plaid') {
-    // Classic heritage flannel & tartan pairings
     const map: Record<string, string> = {
       navy: 'burgundy',
       burgundy: 'navy',
       olive: 'navy',
+      moss: 'navy',
       'forest-green': 'navy',
       charcoal: 'burgundy',
       'heather-gray': 'navy',
@@ -162,9 +206,12 @@ export function getDefaultPatternColor(
       camel: 'chocolate',
       khaki: 'navy',
       stone: 'navy',
+      'warm-taupe': 'chocolate',
       terracotta: 'navy',
+      rust: 'navy',
       black: 'heather-gray',
       chocolate: 'cream',
+      walnut: 'cream',
     };
     const picked = map[primaryColorId];
     if (picked && picked !== primaryColorId) return picked;
@@ -178,7 +225,8 @@ export function getDefaultPatternColor(
   if (
     primaryColorId === 'sky-blue' ||
     primaryColorId === 'slate-blue' ||
-    primaryColorId === 'light-denim'
+    primaryColorId === 'light-denim' ||
+    primaryColorId === 'french-blue'
   ) {
     return 'white';
   }
@@ -199,10 +247,13 @@ export const PATTERN_COLOR_PRESETS: string[] = [
   'chocolate',
   'burgundy',
   'olive',
+  'sage',
+  'teal',
   'sky-blue',
   'slate-blue',
   'camel',
   'stone',
   'forest-green',
   'terracotta',
+  'faded-coral',
 ];

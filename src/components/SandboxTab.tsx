@@ -247,6 +247,20 @@ function MiniPatternSwatch({
             <circle cx="4.6" cy="4.6" r="0.85" fill={secondaryHex} />
           </pattern>
         )}
+        {type === 'tropical-floral' && (
+          <pattern id={pid} width="12" height="12" patternUnits="userSpaceOnUse">
+            <rect width="12" height="12" fill={primaryHex} />
+            <path
+              d="M1.5 6 Q4 2.5 7 2 M3 5 L5.5 5.5 M2.5 3.5 L4.5 1.8"
+              fill="none"
+              stroke={secondaryHex}
+              strokeWidth="1.1"
+              strokeLinecap="round"
+            />
+            <circle cx="9" cy="8.5" r="2" fill={secondaryHex} fillOpacity="0.82" />
+            <circle cx="9" cy="8.5" r="0.7" fill={primaryHex} />
+          </pattern>
+        )}
       </defs>
       <rect width="18" height="18" fill={`url(#${pid})`} />
     </svg>
@@ -336,6 +350,23 @@ export function SandboxTab({
 
   const handleSetBaseType = (nextType: BaseGarmentType) => {
     clearSuggestions();
+    if (nextType === 'hawaiian') {
+      const currentTopPat = outfit.patterns?.top;
+      if (!currentTopPat || currentTopPat.type === 'solid') {
+        onChangeOutfit({
+          ...outfit,
+          baseType: nextType,
+          patterns: {
+            ...(outfit.patterns ?? {}),
+            top: {
+              type: 'tropical-floral',
+              color: getDefaultPatternColor(outfit.top, 'tropical-floral'),
+            },
+          },
+        });
+        return;
+      }
+    }
     onChangeOutfit({ ...outfit, baseType: nextType });
   };
 
@@ -404,7 +435,8 @@ export function SandboxTab({
           existing.type !== 'solid' &&
           existing.color !== primaryId &&
           nextPatternType !== 'herringbone' &&
-          nextPatternType !== 'plaid'
+          nextPatternType !== 'plaid' &&
+          nextPatternType !== 'tropical-floral'
         ? existing.color
         : getDefaultPatternColor(primaryId, nextPatternType);
 
@@ -1099,21 +1131,58 @@ export function SandboxTab({
                     </>
                   )}
 
-                  {activeSlot === 'bottoms' &&
-                    BOTTOMS_GARMENT_TYPES.map((g) => (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => handleSetBottomsType(g.id)}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                          types.bottomsType === g.id
-                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
-                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
-                        }`}
-                      >
-                        {g.label}
-                      </button>
-                    ))}
+                  {activeSlot === 'bottoms' && (
+                    <div className="w-full space-y-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
+                          Trousers
+                        </span>
+                        {BOTTOMS_GARMENT_TYPES.filter(
+                          (g) =>
+                            g.id === 'jeans' ||
+                            g.id === 'chinos' ||
+                            g.id === 'wool-trousers'
+                        ).map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleSetBottomsType(g.id)}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                              types.bottomsType === g.id
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
+                          Shorts
+                        </span>
+                        {BOTTOMS_GARMENT_TYPES.filter(
+                          (g) =>
+                            g.id !== 'jeans' &&
+                            g.id !== 'chinos' &&
+                            g.id !== 'wool-trousers'
+                        ).map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleSetBottomsType(g.id)}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                              types.bottomsType === g.id
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {activeSlot === 'shoes' &&
                     SHOES_GARMENT_TYPES.map((g) => (
@@ -1186,6 +1255,19 @@ export function SandboxTab({
                             secondaryHex={previewSecondaryHex}
                           />
                           <span>{pat.label}</span>
+                          {pat.id === 'tropical-floral' &&
+                            activeSlot === 'top' &&
+                            types.baseType === 'hawaiian' && (
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.05em] ${
+                                  isSelected
+                                    ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                                    : 'bg-[#E9EFE7] text-[#28472D]'
+                                }`}
+                              >
+                                Suggested
+                              </span>
+                            )}
                         </button>
                       );
                     })}
@@ -1208,7 +1290,9 @@ export function SandboxTab({
                           onClick={() => setShowAllPatternColors((v) => !v)}
                           className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#66645E] hover:text-[#1A1A19]"
                         >
-                          {showAllPatternColors ? 'Curated (14)' : 'Show All (23)'}
+                          {showAllPatternColors
+                            ? `Curated (${PATTERN_COLOR_PRESETS.length})`
+                            : `Show All (${GARMENT_COLORS.length})`}
                         </button>
                       </div>
 
@@ -1257,6 +1341,7 @@ export function SandboxTab({
                   </h3>
                   <ColorSwatchPicker
                     selectedColorId={activePrimaryColorId}
+                    slot={activeSlot}
                     onSelect={handleSelectColor}
                   />
                 </div>

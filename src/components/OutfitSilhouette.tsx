@@ -25,6 +25,7 @@ import {
   getMidMeta,
   getOuterMeta,
   getShoesMeta,
+  isShortsType,
 } from '../data/garments';
 import {
   GarmentPatternType,
@@ -122,6 +123,61 @@ function SvgGarmentPatternDef({
           stroke={secondaryHex}
           strokeWidth="0.7"
           strokeOpacity="0.22"
+        />
+      </pattern>
+    );
+  }
+
+  if (type === 'tropical-floral') {
+    return (
+      <pattern id={id} width="26" height="26" patternUnits="userSpaceOnUse">
+        <rect width="26" height="26" fill={primaryHex} />
+        {/* Stylized tropical palm frond cluster */}
+        <path
+          d="M2 12 Q6 6 12 4 M4 10 L3 5 M6 8 L9 3 M8 7 L12 8 M5 11 L9 12"
+          fill="none"
+          stroke={secondaryHex}
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeOpacity="0.82"
+        />
+        <ellipse
+          cx="10.5"
+          cy="6"
+          rx="2.6"
+          ry="1.15"
+          transform="rotate(-32 10.5 6)"
+          fill={secondaryHex}
+          fillOpacity="0.52"
+        />
+        <ellipse
+          cx="7"
+          cy="10"
+          rx="2.4"
+          ry="1.05"
+          transform="rotate(24 7 10)"
+          fill={secondaryHex}
+          fillOpacity="0.46"
+        />
+        {/* Staggered 5-petal tropical hibiscus blossom */}
+        <g transform="translate(19, 17.5)" fill={secondaryHex} fillOpacity="0.72">
+          <circle cx="0" cy="-2.6" r="1.8" />
+          <circle cx="2.5" cy="-0.8" r="1.8" />
+          <circle cx="1.5" cy="2.1" r="1.8" />
+          <circle cx="-1.5" cy="2.1" r="1.8" />
+          <circle cx="-2.5" cy="-0.8" r="1.8" />
+          <circle cx="0" cy="0" r="1.15" fill={primaryHex} />
+        </g>
+        {/* Companion foliage accent */}
+        <path
+          d="M15 6 Q19 4 23 8 Q19 9.5 15 6 Z"
+          fill={secondaryHex}
+          fillOpacity="0.48"
+        />
+        <path
+          d="M3 22 Q7 19 10 23 Q6 24.5 3 22 Z"
+          fill={secondaryHex}
+          fillOpacity="0.45"
         />
       </pattern>
     );
@@ -299,8 +355,11 @@ export function OutfitSilhouette({
 
   const dashFor = (slot: GarmentSlot) => (isMissing(slot) ? '5 4' : undefined);
 
-  const hasMidArms = hasMid && !hasOuter;
+  const hasMidArms = hasMid && !hasOuter && types.midType !== 'sweater-vest';
   const isBaseStandalone = !hasOuter && !hasMid;
+  const showBaseSleeves =
+    isBaseStandalone || (types.midType === 'sweater-vest' && !hasOuter);
+  const hasShorts = isShortsType(types.bottomsType);
 
   const labelWithPattern = (colorName: string, patType: GarmentPatternType) =>
     patType === 'solid'
@@ -433,32 +492,141 @@ export function OutfitSilhouette({
         />
 
         {/* ============================================================
-            1. BOTTOMS (Jeans | Chinos | Wool Trousers | Shorts)
+            1. BOTTOMS (Jeans | Chinos | Wool Trousers | 6 Shorts Styles)
            ============================================================ */}
         <g
           onClick={() => onSelectSlot?.('bottoms')}
           className={`${slotCursor} transition-opacity`}
           filter={`url(#${shadowId})`}
         >
-          {types.bottomsType === 'shorts' ? (
+          {hasShorts ? (
             <>
-              <path
-                d="M92 197 L188 197 L194 282 Q194 286 189 286 L149 286 Q145 286 144 281 L142 246 Q140 241 138 246 L136 281 Q135 286 131 286 L91 286 Q86 286 86 282 Z"
-                fill={fillFor('bottoms', bottomsColor.hex)}
-                stroke={strokeFor('bottoms', bottomsShade.stroke)}
-                strokeWidth={strokeWidthFor('bottoms')}
-                strokeDasharray={dashFor('bottoms')}
-                strokeLinejoin="round"
-                style={{ transition: 'stroke 220ms ease' }}
-              />
-              {!isMissing('bottoms') && (
-                <>
-                  <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
-                  <path d="M140 198 L140 235 Q140 241 135 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
-                  <path d="M95 210 Q105 224 103 240 M185 210 Q175 224 177 240" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
-                  <path d="M87 279 L135 279 M145 279 L193 279" stroke={bottomsShade.detail} strokeWidth="1" />
-                </>
-              )}
+              {(() => {
+                const bt = types.bottomsType;
+                // Distinct tailored lengths & silhouettes per shorts style
+                const shortsPath =
+                  bt === 'swim-trunks'
+                    ? 'M92 197 L188 197 L193 261 Q193 265 188 265 L149 265 Q145 265 144 260 L142 238 Q140 233 138 238 L136 260 Q135 265 131 265 L92 265 Q87 265 87 261 Z'
+                    : bt === 'athletic-shorts'
+                    ? 'M92 197 L188 197 L195 270 Q195 275 189 275 L150 275 Q145 275 144 270 L142 241 Q140 236 138 241 L136 270 Q135 275 130 275 L91 275 Q85 275 85 270 Z'
+                    : bt === 'linen-shorts'
+                    ? 'M91 197 L189 197 L196 278 Q196 283 190 283 L149 283 Q145 283 144 278 L142 245 Q140 240 138 245 L136 278 Q135 283 131 283 L90 283 Q84 283 84 278 Z'
+                    : bt === 'tailored-shorts' || bt === 'denim-shorts'
+                    ? 'M92 197 L188 197 L194 285 Q194 290 189 290 L149 290 Q145 290 144 285 L142 247 Q140 242 138 247 L136 285 Q135 290 131 290 L91 290 Q86 290 86 285 Z'
+                    : 'M92 197 L188 197 L194 281 Q194 285 189 285 L149 285 Q145 285 144 280 L142 246 Q140 241 138 246 L136 280 Q135 285 131 285 L91 285 Q86 285 86 281 Z';
+
+                return (
+                  <>
+                    <path
+                      d={shortsPath}
+                      fill={fillFor('bottoms', bottomsColor.hex)}
+                      stroke={strokeFor('bottoms', bottomsShade.stroke)}
+                      strokeWidth={strokeWidthFor('bottoms')}
+                      strokeDasharray={dashFor('bottoms')}
+                      strokeLinejoin="round"
+                      style={{ transition: 'stroke 220ms ease' }}
+                    />
+                    {!isMissing('bottoms') && (
+                      <>
+                        {bt === 'chino-shorts' && (
+                          <>
+                            <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                            <path d="M140 198 L140 235 Q140 241 135 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                            <path d="M95 210 Q105 224 103 240 M185 210 Q175 224 177 240" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                            <path d="M87 278 L135 278 M145 278 L193 278" stroke={bottomsShade.detail} strokeWidth="1" />
+                          </>
+                        )}
+
+                        {bt === 'linen-shorts' && (
+                          <>
+                            {/* Elastic gathered waistband */}
+                            <path d="M91 206 L189 206 M91 210 L189 210" stroke={bottomsShade.detail} strokeWidth="0.95" />
+                            {[102, 114, 126, 154, 166, 178].map((gx) => (
+                              <line key={gx} x1={gx} y1="199" x2={gx} y2="209" stroke={bottomsShade.detail} strokeWidth="0.7" strokeOpacity="0.65" />
+                            ))}
+                            {/* Relaxed side pockets & airy linen drape */}
+                            <path d="M94 212 Q103 226 101 242 M186 212 Q177 226 179 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1" />
+                            <path d="M113 220 L111 274 M167 220 L169 274" stroke={bottomsShade.detail} strokeWidth="0.75" strokeOpacity="0.45" />
+                            {/* Drawstring cords when belt is off */}
+                            {!hasBelt && (
+                              <>
+                                <circle cx="136.5" cy="204" r="1.2" fill={bottomsShade.stroke} />
+                                <circle cx="143.5" cy="204" r="1.2" fill={bottomsShade.stroke} />
+                                <path d="M136.5 204 Q133 215 131 226 M143.5 204 Q147 215 149 226" fill="none" stroke={bottomsColor.value > 70 ? '#6E6A60' : '#EAE6DC'} strokeWidth="1.5" strokeLinecap="round" />
+                              </>
+                            )}
+                            <path d="M85 276 L135 276 M145 276 L195 276" stroke={bottomsShade.detail} strokeWidth="0.95" />
+                          </>
+                        )}
+
+                        {bt === 'tailored-shorts' && (
+                          <>
+                            {/* Crisp waistband, double front pleats & cuffed hem */}
+                            <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.15" />
+                            <path d="M140 198 L140 236 Q140 242 135 243" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                            <path d="M95 210 L100 236 M185 210 L180 236" stroke={bottomsShade.detail} strokeWidth="1" />
+                            <path d="M114 209 L114 227 M121 209 L120 222 M166 209 L166 227 M159 209 L160 222" stroke={bottomsShade.detail} strokeWidth="1.2" />
+                            <path d="M114 229 L111 281 M166 229 L169 281" stroke={bottomsShade.detail} strokeWidth="1" opacity="0.75" />
+                            {/* Turned-up tailored cuff */}
+                            <path d="M87 281 L135 281 M145 281 L193 281" stroke={bottomsShade.stroke} strokeWidth="1.25" />
+                            <path d="M87 285.5 L135 285.5 M145 285.5 L193 285.5" stroke={bottomsShade.detail} strokeWidth="0.85" />
+                          </>
+                        )}
+
+                        {bt === 'denim-shorts' && (
+                          <>
+                            <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.15" />
+                            <path d="M140 198 L140 236 Q140 242 135 243" fill="none" stroke={bottomsShade.detail} strokeWidth="1.15" />
+                            {/* Classic 5-pocket curved denim pockets, coin pocket & rivets */}
+                            <path d="M93 224 Q109 224 113 209 M187 224 Q171 224 167 209" fill="none" stroke={bottomsShade.detail} strokeWidth="1.25" />
+                            <path d="M172 213 L182 213 L181 220 L173 220 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.9" />
+                            <circle cx="112" cy="212" r="1.25" fill={bottomsShade.detail} />
+                            <circle cx="168" cy="212" r="1.25" fill={bottomsShade.detail} />
+                            {/* Rolled/frayed denim cuff */}
+                            <path d="M87 280 L135 280 M145 280 L193 280" stroke={bottomsShade.stroke} strokeWidth="1.2" />
+                            <path d="M87 285 L135 285 M145 285 L193 285" stroke={bottomsShade.detail} strokeWidth="1.15" strokeDasharray="3 1.5" />
+                          </>
+                        )}
+
+                        {bt === 'athletic-shorts' && (
+                          <>
+                            {/* Wide elastic channel waistband */}
+                            <path d="M92 209 L188 209 M92 203.5 L188 203.5" stroke={bottomsShade.detail} strokeWidth="1" />
+                            {/* Sporty twin side seam piping & curved hem notches */}
+                            <path d="M93 210 L89 266 M97 210 L93 266 M187 210 L191 266 M183 210 L187 266" stroke={bottomsShade.detail} strokeWidth="0.95" strokeOpacity="0.7" />
+                            <path d="M86 266 Q91 268 93 274 M194 266 Q189 268 187 274" fill="none" stroke={bottomsShade.stroke} strokeWidth="1.1" />
+                            {!hasBelt && (
+                              <>
+                                <path d="M137 204 Q134 214 132 223 M143 204 Q146 214 148 223" fill="none" stroke={bottomsColor.value > 70 ? '#55534D' : '#F2EFE8'} strokeWidth="1.5" strokeLinecap="round" />
+                              </>
+                            )}
+                          </>
+                        )}
+
+                        {bt === 'swim-trunks' && (
+                          <>
+                            {/* Elastic resort waistband with metal eyelets & bow drawstring */}
+                            <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.05" />
+                            {[102, 114, 124, 156, 166, 178].map((gx) => (
+                              <line key={gx} x1={gx} y1="198.5" x2={gx} y2="207.5" stroke={bottomsShade.detail} strokeWidth="0.75" strokeOpacity="0.65" />
+                            ))}
+                            {/* Side vents at short hem */}
+                            <path d="M88 256 L92 263 M192 256 L188 263" stroke={bottomsShade.stroke} strokeWidth="1.2" />
+                            <path d="M94 211 Q101 222 100 235 M186 211 Q179 222 180 235" fill="none" stroke={bottomsShade.detail} strokeWidth="0.95" />
+                            {!hasBelt && (
+                              <>
+                                <circle cx="136" cy="203.5" r="1.5" fill="#C4C8CE" stroke={bottomsShade.stroke} strokeWidth="0.6" />
+                                <circle cx="144" cy="203.5" r="1.5" fill="#C4C8CE" stroke={bottomsShade.stroke} strokeWidth="0.6" />
+                                <path d="M136 203.5 Q140 207 144 203.5 M140 205 Q134 214 132 221 M140 205 Q146 214 148 221" fill="none" stroke={bottomsColor.value > 72 ? '#4A4842' : '#F5F3EC'} strokeWidth="1.5" strokeLinecap="round" />
+                              </>
+                            )}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </>
+                );
+              })()}
             </>
           ) : (
             <>
@@ -624,16 +792,26 @@ export function OutfitSilhouette({
         )}
 
         {/* ============================================================
-            3. BASE TOP (T-Shirt | Polo | Oxford Button-Down | Henley)
+            3. BASE TOP (T-Shirt | Polo | Oxford | Henley | Hawaiian Camp Collar)
            ============================================================ */}
         <g
           onClick={() => onSelectSlot?.('top')}
           className={`${slotCursor} transition-opacity`}
           filter={`url(#${shadowId})`}
         >
-          {isBaseStandalone ? (
+          {showBaseSleeves ? (
             <>
-              {types.baseType === 'tshirt' || types.baseType === 'polo' ? (
+              {types.baseType === 'hawaiian' ? (
+                /* Open V-notch camp collar short-sleeve boxy shirt silhouette */
+                <path
+                  d="M113 30 L124 30 L140 53 L156 30 L167 30 L204 42 Q215 47 221 62 L233 105 Q234 111 228 113 L205 117 Q199 117 197 111 L191 88 L192 180 Q192 187 185 187 L95 187 Q88 187 88 180 L89 88 L83 111 Q81 117 75 117 L52 113 Q46 111 47 105 L59 62 Q65 47 76 42 Z"
+                  fill={fillFor('top', topColor.hex)}
+                  stroke={strokeFor('top', topShade.stroke)}
+                  strokeWidth={strokeWidthFor('top')}
+                  strokeDasharray={dashFor('top')}
+                  strokeLinejoin="round"
+                />
+              ) : types.baseType === 'tshirt' || types.baseType === 'polo' ? (
                 <path
                   d="M113 30 Q140 42 167 30 L203 42 Q214 47 220 62 L232 104 Q233 110 227 112 L205 117 Q199 117 197 111 L191 88 L191 179 Q191 186 184 187 L96 187 Q89 186 89 179 L89 88 L83 111 Q81 117 75 117 L53 112 Q47 110 48 104 L60 62 Q66 47 77 42 Z"
                   fill={fillFor('top', topColor.hex)}
@@ -670,6 +848,41 @@ export function OutfitSilhouette({
                       <path d="M50 105 L81 111 M199 111 L230 105 M90 179 L190 179" stroke={topShade.detail} strokeWidth="1.3" />
                     </>
                   )}
+                  {types.baseType === 'hawaiian' && (
+                    <>
+                      {/* Flat open camp (revere) collar wings */}
+                      <path
+                        d="M113 30 L101 44 L117 48 L125 55 L140 53 L124 30 Z"
+                        fill={fillFor('top', topColor.hex)}
+                        stroke={topShade.stroke}
+                        strokeWidth="1.2"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M167 30 L179 44 L163 48 L155 55 L140 53 L156 30 Z"
+                        fill={fillFor('top', topColor.hex)}
+                        stroke={topShade.stroke}
+                        strokeWidth="1.2"
+                        strokeLinejoin="round"
+                      />
+                      {/* Subtle collar lapel fold shading */}
+                      <path
+                        d="M113 30 L101 44 L117 48 L125 55 L140 53 L124 30 Z M167 30 L179 44 L163 48 L155 55 L140 53 L156 30 Z"
+                        fill={topShade.highlight}
+                        fillOpacity="0.22"
+                        pointerEvents="none"
+                      />
+                      {/* Open-collar front placket & relaxed coconut-style buttons */}
+                      <line x1="140" y1="53" x2="140" y2="186" stroke={topShade.detail} strokeWidth="1" />
+                      {[66, 90, 114, 138, 162].map((by) => (
+                        <circle key={by} cx="140" cy={by} r="1.65" fill={topShade.detail} />
+                      ))}
+                      {/* Left chest patch pocket */}
+                      <path d="M156 80 L178 80 L178 101 L156 101 Z" fill="none" stroke={topShade.detail} strokeWidth="1.05" />
+                      {/* Boxy straight hem & relaxed short-sleeve cuffs */}
+                      <path d="M49 105 L81 111 M199 111 L231 105 M89 180 L191 180" stroke={topShade.detail} strokeWidth="1.15" />
+                    </>
+                  )}
                   {types.baseType === 'oxford' && (
                     <>
                       <path d="M112 26 L124 51 L140 40 L156 51 L168 26 Q140 32 112 26 Z" fill={fillFor('top', topColor.hex)} stroke={topShade.stroke} strokeWidth="1.25" strokeLinejoin="round" />
@@ -700,7 +913,11 @@ export function OutfitSilhouette({
           ) : (
             <>
               <path
-                d="M112 29 Q140 42 168 29 L178 36 L178 186 L102 186 L102 36 Z"
+                d={
+                  types.baseType === 'hawaiian'
+                    ? 'M112 29 L124 29 L140 53 L156 29 L168 29 L178 36 L178 186 L102 186 L102 36 Z'
+                    : 'M112 29 Q140 42 168 29 L178 36 L178 186 L102 186 L102 36 Z'
+                }
                 fill={fillFor('top', topColor.hex)}
                 stroke={strokeFor('top', topShade.stroke)}
                 strokeWidth={strokeWidthFor('top')}
@@ -710,6 +927,21 @@ export function OutfitSilhouette({
                 <>
                   {types.baseType === 'tshirt' && (
                     <path d="M113 31 Q140 44 167 31" fill="none" stroke={topShade.detail} strokeWidth="3.2" strokeLinecap="round" />
+                  )}
+                  {types.baseType === 'hawaiian' && (
+                    <>
+                      <path
+                        d="M113 29 L105 42 L119 46 L126 54 L140 53 L124 29 Z M167 29 L175 42 L161 46 L154 54 L140 53 L156 29 Z"
+                        fill={fillFor('top', topColor.hex)}
+                        stroke={topShade.stroke}
+                        strokeWidth="1.1"
+                        strokeLinejoin="round"
+                      />
+                      <line x1="140" y1="53" x2="140" y2="185" stroke={topShade.detail} strokeWidth="0.95" />
+                      {[66, 90, 114, 138, 162].map((by) => (
+                        <circle key={by} cx="140" cy={by} r="1.45" fill={topShade.detail} />
+                      ))}
+                    </>
                   )}
                   {types.baseType === 'henley' && (
                     <>
@@ -874,13 +1106,229 @@ export function OutfitSilhouette({
                 <path d={hasMidArms ? 'M90 178 L190 178' : 'M102 178 L178 178'} stroke={midShade.detail} strokeWidth="1.2" />
               </>
             )}
+
+            {types.midType === 'turtleneck' && (
+              <>
+                {hasMidArms ? (
+                  <path
+                    d="M118 33 L76 43 Q65 48 60 63 L44 164 Q43 170 49 172 L68 174 Q74 174 76 167 L88 92 L89 180 Q89 187 96 188 L184 188 Q191 187 191 180 L192 92 L204 167 Q206 174 212 174 L231 172 Q237 170 236 164 L220 63 Q215 48 204 43 L162 33 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M118 33 L101 40 L101 188 L179 188 L179 40 L162 33 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                )}
+                {/* High Folded Roll-Neck Turtleneck Collar */}
+                <path
+                  d="M119 36 L121 18 Q140 14 159 18 L161 36 Q140 42 119 36 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                  strokeLinejoin="round"
+                />
+                {/* Horizontal fold-over seam & vertical knit rib texture */}
+                <path d="M120 27 Q140 31.5 160 27" fill="none" stroke={midShade.stroke} strokeWidth="1.25" />
+                {[126, 133, 140, 147, 154].map((rx) => (
+                  <line key={rx} x1={rx} y1="18.5" x2={rx} y2="36.5" stroke={midShade.detail} strokeWidth="0.75" strokeOpacity="0.7" />
+                ))}
+                <path d={hasMidArms ? 'M90 177 L190 177' : 'M102 178 L178 178'} stroke={midShade.detail} strokeWidth="1.2" />
+                {hasMidArms && (
+                  <path d="M47 161 L73 164 M207 164 L233 161" stroke={midShade.detail} strokeWidth="1.3" />
+                )}
+              </>
+            )}
+
+            {types.midType === 'mock-neck' && (
+              <>
+                {hasMidArms ? (
+                  <path
+                    d="M118 34 L76 43 Q65 48 60 63 L44 164 Q43 170 49 172 L68 174 Q74 174 76 167 L88 92 L89 180 Q89 187 96 188 L184 188 Q191 187 191 180 L192 92 L204 167 Q206 174 212 174 L231 172 Q237 170 236 164 L220 63 Q215 48 204 43 L162 34 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M118 34 L101 40 L101 188 L179 188 L179 40 L162 34 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                )}
+                {/* Shorter Sleek Stand Collar (Mock Neck) */}
+                <path
+                  d="M119 36 L121 24 Q140 21.5 159 24 L161 36 Q140 40.5 119 36 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                  strokeLinejoin="round"
+                />
+                <path d="M121 26 Q140 29 159 26" fill="none" stroke={midShade.detail} strokeWidth="1" />
+                {[127, 134, 140, 146, 153].map((rx) => (
+                  <line key={rx} x1={rx} y1="25" x2={rx} y2="36" stroke={midShade.detail} strokeWidth="0.7" strokeOpacity="0.55" />
+                ))}
+                <path d={hasMidArms ? 'M90 177 L190 177' : 'M102 178 L178 178'} stroke={midShade.detail} strokeWidth="1.2" />
+                {hasMidArms && (
+                  <path d="M47 161 L73 164 M207 164 L233 161" stroke={midShade.detail} strokeWidth="1.3" />
+                )}
+              </>
+            )}
+
+            {types.midType === 'collared-knit' && (
+              <>
+                {hasMidArms ? (
+                  <path
+                    d="M113 30 Q140 42 167 30 L204 43 Q215 48 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 63 Q65 48 76 43 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M113 31 Q140 43 167 31 L179 40 L179 188 L101 188 L101 40 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                )}
+                {/* Structured Knit Sweater-Polo Collar + Open Knit Placket */}
+                <path
+                  d="M112 26 L123 49 L140 40 L157 49 L168 26 Q140 32 112 26 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={midShade.stroke}
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M135.5 40 L144.5 40 L143.5 73 Q140 76 136.5 73 Z"
+                  fill={midColor.hex}
+                  fillOpacity="0.7"
+                  stroke={midShade.detail}
+                  strokeWidth="1"
+                />
+                <circle cx="140" cy="52" r="1.5" fill={midShade.detail} />
+                <circle cx="140" cy="64" r="1.5" fill={midShade.detail} />
+                {/* Ribbed knit waist hem */}
+                <path d={hasMidArms ? 'M90 176 L190 176' : 'M102 177 L178 177'} stroke={midShade.detail} strokeWidth="1.3" />
+                {[104, 118, 132, 148, 162, 176].map((rx) => (
+                  <line key={rx} x1={rx} y1="177" x2={rx} y2="187" stroke={midShade.detail} strokeWidth="0.7" strokeOpacity="0.6" />
+                ))}
+                {hasMidArms && (
+                  <path d="M47 161 L73 164 M207 164 L233 161" stroke={midShade.detail} strokeWidth="1.3" />
+                )}
+              </>
+            )}
+
+            {types.midType === 'sweater-vest' && (
+              <>
+                {/* Always sleeveless V-neck knit vest revealing base shirt sleeves & collar */}
+                <path
+                  d="M112 31 L140 78 L168 31 L188 38 Q181 66 190 93 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L90 93 Q99 66 92 38 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                  strokeLinejoin="round"
+                />
+                {/* Crisp ribbed V-neck trim */}
+                <path d="M112 32 L140 79 L168 32" fill="none" stroke={midShade.detail} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Ribbed armhole curves */}
+                <path d="M93 39 Q100 66 91 92 M187 39 Q180 66 189 92" fill="none" stroke={midShade.detail} strokeWidth="2.4" strokeLinecap="round" />
+                {/* Ribbed hem */}
+                <path d="M90 176 L190 176" stroke={midShade.detail} strokeWidth="1.3" />
+                {[102, 114, 126, 138, 150, 162, 174].map((rx) => (
+                  <line key={rx} x1={rx} y1="177" x2={rx} y2="187" stroke={midShade.detail} strokeWidth="0.75" strokeOpacity="0.65" />
+                ))}
+              </>
+            )}
+
+            {types.midType === 'hoodie' && (
+              <>
+                {hasMidArms ? (
+                  <path
+                    d="M112 33 Q140 49 168 33 L204 43 Q215 48 220 63 L236 164 Q237 170 231 172 L212 174 Q206 174 204 167 L192 92 L191 180 Q191 187 184 188 L96 188 Q89 187 89 180 L88 92 L76 167 Q74 174 68 174 L49 172 Q43 170 44 164 L60 63 Q65 48 76 43 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M112 34 Q140 49 168 34 L179 40 L179 188 L101 188 L101 40 Z"
+                    fill={fillFor('midLayer', midColor.hex)}
+                    stroke={strokeFor('midLayer', midShade.stroke)}
+                    strokeWidth={strokeWidthFor('midLayer')}
+                    strokeLinejoin="round"
+                  />
+                )}
+                {/* Relaxed Hood Draping Around Neckline (peeks cleanly above jackets!) */}
+                <path
+                  d="M112 33 Q102 18 117 13 Q140 9 163 13 Q178 18 168 33 Q155 47 140 48 Q125 47 112 33 Z"
+                  fill={fillFor('midLayer', midColor.hex)}
+                  stroke={strokeFor('midLayer', midShade.stroke)}
+                  strokeWidth={strokeWidthFor('midLayer')}
+                  strokeLinejoin="round"
+                />
+                {/* Inner hood shadow crescent */}
+                <path
+                  d="M120 31 Q140 21 160 31 Q152 43 140 44 Q128 43 120 31 Z"
+                  fill={midShade.shadow}
+                  fillOpacity="0.45"
+                  stroke={midShade.detail}
+                  strokeWidth="0.9"
+                />
+                {/* Hoodie Drawstrings with aglets */}
+                <circle cx="133" cy="46" r="1.3" fill={midShade.stroke} />
+                <circle cx="147" cy="46" r="1.3" fill={midShade.stroke} />
+                <path
+                  d="M133 46 L132 76 M147 46 L148 76"
+                  stroke={midColor.value > 72 ? '#5A5852' : '#ECEAE2'}
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                />
+                <line x1="132" y1="73" x2="132" y2="77.5" stroke="#9A9CA0" strokeWidth="2.1" strokeLinecap="round" />
+                <line x1="148" y1="73" x2="148" y2="77.5" stroke="#9A9CA0" strokeWidth="2.1" strokeLinecap="round" />
+                {/* Front Kangaroo Pouch Pocket */}
+                {hasMidArms ? (
+                  <>
+                    <path
+                      d="M110 130 L170 130 L177 167 L103 167 Z"
+                      fill="none"
+                      stroke={midShade.detail}
+                      strokeWidth="1.2"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M110 130 L103 153 M170 130 L177 153" stroke={midShade.stroke} strokeWidth="1.2" />
+                    <path d="M47 161 L73 164 M207 164 L233 161" stroke={midShade.detail} strokeWidth="1.3" />
+                  </>
+                ) : (
+                  <path d="M112 132 L168 132 L171 167 L109 167 Z" fill="none" stroke={midShade.detail} strokeWidth="1" />
+                )}
+                <path d={hasMidArms ? 'M90 176 L190 176' : 'M102 177 L178 177'} stroke={midShade.detail} strokeWidth="1.25" />
+              </>
+            )}
           </g>
         )}
 
-        {/* Base Top Collar Overlay (keeps Oxford / Polo collar points crisp above Crewneck/Tie knot!) */}
+        {/* Base Top Collar Overlay (keeps Oxford / Polo collar points crisp above Crewneck, Cardigan, Quarter-Zip, or Sweater Vest!) */}
         {!isBaseStandalone &&
           !isMissing('top') &&
-          (types.baseType === 'oxford' || types.baseType === 'polo') && (
+          (types.baseType === 'oxford' || types.baseType === 'polo') &&
+          types.midType !== 'turtleneck' &&
+          types.midType !== 'mock-neck' &&
+          types.midType !== 'collared-knit' &&
+          types.midType !== 'hoodie' && (
             <g onClick={() => onSelectSlot?.('top')} className={slotCursor}>
               <path
                 d="M114 25 L125 46 L140 37 L155 46 L166 25 Q140 30 114 25 Z"
@@ -898,9 +1346,12 @@ export function OutfitSilhouette({
             </g>
           )}
 
-        {/* Re-draw Tie Knot cleanly on top of collar join when Mid Layer is worn (so knot peeks naturally inside Oxford collar!) */}
+        {/* Re-draw Tie Knot cleanly on top of collar join when Mid Layer leaves collar open */}
         {!isMissing('top') &&
-          (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') && (
+          (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') &&
+          types.midType !== 'turtleneck' &&
+          types.midType !== 'mock-neck' &&
+          types.midType !== 'hoodie' && (
             <g onClick={() => handleClickAccessory('neckwear')} className={accCursor}>
               <path
                 d="M135.2 37.2 L144.8 37.2 L143.2 46.6 L136.8 46.6 Z"
@@ -1118,7 +1569,7 @@ export function OutfitSilhouette({
         )}
 
         {/* ============================================================
-            6. SHOES (Sneakers | Loafers | Chelsea Boots | Dress Shoes)
+            6. SHOES (10 Menswear Silhouettes)
            ============================================================ */}
         <g
           onClick={() => onSelectSlot?.('shoes')}
@@ -1138,6 +1589,187 @@ export function OutfitSilhouette({
             </>
           )}
 
+          {types.shoesType === 'chunky-sneakers' && (
+            <>
+              {/* Upper retro paneled runner body */}
+              <path
+                d="M95 372 L126 372 L131 390 Q133 398 128 404 Q118 407 104 406 L80 406 Q70 405 70 397 Q70 388 83 385 L92 379 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              <path
+                d="M154 372 L185 372 L188 379 L197 385 Q210 388 210 397 Q210 405 200 406 L176 406 Q162 407 152 404 Q147 398 149 390 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* Thick sculpted retro midsole pod */}
+                  <path
+                    d="M71 397 Q85 394 102 396 Q116 394 130 396 L128 404 Q116 406 102 405 L78 405 Q71 404 71 397 Z"
+                    fill="#EFECE4"
+                    stroke={shoesShade.stroke}
+                    strokeWidth="1"
+                  />
+                  <path
+                    d="M209 397 Q195 394 178 396 Q164 394 150 396 L152 404 Q164 406 178 405 L202 405 Q209 404 209 397 Z"
+                    fill="#EFECE4"
+                    stroke={shoesShade.stroke}
+                    strokeWidth="1"
+                  />
+                  {/* Wavy retro quarter & toe overlays + laces */}
+                  <path d="M84 395 Q94 385 110 389 Q120 391 128 386 M196 395 Q186 385 170 389 Q160 391 152 386" fill="none" stroke={shoesShade.detail} strokeWidth="1.25" />
+                  <path d="M93 380 L102 383 M90 384 L99 387 M87 388 L96 391 M187 380 L178 383 M190 384 L181 387 M193 388 L184 391" stroke={shoesShade.detail} strokeWidth="1.2" strokeLinecap="round" />
+                  <path d="M76 404.5 L126 404.5 M154 404.5 L204 404.5" stroke="#2D2D30" strokeWidth="1.6" strokeLinecap="round" />
+                </>
+              )}
+            </>
+          )}
+
+          {types.shoesType === 'boat-shoes' && (
+            <>
+              <path
+                d="M99 380 Q113 386 127 379 L130 394 Q130 404 119 404 L83 404 Q72 404 72 397 Q73 389 85 386 L96 383 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              <path
+                d="M181 380 Q167 386 153 379 L150 394 Q150 404 161 404 L197 404 Q208 404 208 397 Q207 389 195 386 L184 383 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* White siped rubber deck outsole */}
+                  <path d="M74 399.5 L129 399.5 L127 404 L79 404 Z M206 399.5 L151 399.5 L153 404 L201 404 Z" fill="#F2EFE8" stroke={shoesShade.stroke} strokeWidth="0.9" />
+                  {/* Moc-toe apron seam */}
+                  <path d="M76 394 Q83 389 96 389 M204 394 Q197 389 184 389" fill="none" stroke={shoesShade.detail} strokeWidth="1.25" strokeDasharray="2 1" />
+                  {/* 2-eyelet rawhide bow laces + collar eyelets */}
+                  <path d="M93 384 L100 388 M90 388 L97 391 M187 384 L180 388 M190 388 L183 391" stroke={shoesShade.detail} strokeWidth="1.3" strokeLinecap="round" />
+                  {[107, 115, 123, 157, 165, 173].map((ex) => (
+                    <circle key={ex} cx={ex} cy="389.5" r="1" fill="#C4A362" />
+                  ))}
+                  <path d="M105 389.5 L125 389.5 M155 389.5 L175 389.5" stroke={shoesShade.detail} strokeWidth="1" strokeDasharray="3 2" />
+                </>
+              )}
+            </>
+          )}
+
+          {types.shoesType === 'sandals' && (
+            <>
+              {/* Contoured cork / leather footbed soles */}
+              <path
+                d="M74 397 Q78 394 94 395 L122 395 Q131 395 131 400 Q131 405 121 405 L82 405 Q72 405 72 400 Q72 398 74 397 Z"
+                fill="#C8A981"
+                stroke={strokeFor('shoes', '#7B6345')}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+              />
+              <path
+                d="M206 397 Q202 394 186 395 L158 395 Q149 395 149 400 Q149 405 159 405 L198 405 Q208 405 208 400 Q208 398 206 397 Z"
+                fill="#C8A981"
+                stroke={strokeFor('shoes', '#7B6345')}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* Dark rubber sole base */}
+                  <path d="M74 403.5 L129 403.5 M151 403.5 L206 403.5" stroke="#2D2D30" strokeWidth="1.9" strokeLinecap="round" />
+                  {/* Twin arched leather cross-straps (left sandal) */}
+                  <path
+                    d="M84 396 Q88 386 96 385 L103 385 Q98 391 96 396 Z"
+                    fill={fillFor('shoes', shoesColor.hex)}
+                    stroke={strokeFor('shoes', shoesShade.stroke)}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M101 396 Q105 384 114 383 L122 383 Q118 390 116 396 Z"
+                    fill={fillFor('shoes', shoesColor.hex)}
+                    stroke={strokeFor('shoes', shoesShade.stroke)}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  {/* Twin arched leather cross-straps (right sandal) */}
+                  <path
+                    d="M196 396 Q192 386 184 385 L177 385 Q182 391 184 396 Z"
+                    fill={fillFor('shoes', shoesColor.hex)}
+                    stroke={strokeFor('shoes', shoesShade.stroke)}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M179 396 Q175 384 166 383 L158 383 Q162 390 164 396 Z"
+                    fill={fillFor('shoes', shoesColor.hex)}
+                    stroke={strokeFor('shoes', shoesShade.stroke)}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  {/* Tiny metallic strap buckles */}
+                  <rect x="91" y="388.5" width="4.5" height="3.2" rx="0.7" fill="none" stroke={beltMetalMeta.hex} strokeWidth="1.15" />
+                  <rect x="108" y="387" width="4.8" height="3.4" rx="0.7" fill="none" stroke={beltMetalMeta.hex} strokeWidth="1.15" />
+                  <rect x="184.5" y="388.5" width="4.5" height="3.2" rx="0.7" fill="none" stroke={beltMetalMeta.hex} strokeWidth="1.15" />
+                  <rect x="167.2" y="387" width="4.8" height="3.4" rx="0.7" fill="none" stroke={beltMetalMeta.hex} strokeWidth="1.15" />
+                </>
+              )}
+            </>
+          )}
+
+          {types.shoesType === 'driving-mocs' && (
+            <>
+              <path
+                d="M100 382 Q114 388 128 381 L130 395 Q130 403 120 403 L80 403 Q71 403 71 397 Q72 390 85 387 L97 384 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              <path
+                d="M180 382 Q166 388 152 381 L150 395 Q150 403 160 403 L200 403 Q209 403 209 397 Q208 390 195 387 L183 384 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* Hand-stitched moccasin vamp & penny keeper */}
+                  <path d="M77 394 Q85 388 99 389 M203 394 Q195 388 181 389" fill="none" stroke={shoesShade.detail} strokeWidth="1.2" strokeDasharray="2 1.2" />
+                  <path d="M92 387 L101 394 M188 387 L179 394" stroke={shoesShade.detail} strokeWidth="1.4" strokeLinecap="round" />
+                  {/* Signature pebbled rubber driving nubs along sole & wrapping heel counter */}
+                  {[78, 86, 94, 102, 110, 118, 125].map((nx) => (
+                    <circle key={`dl-${nx}`} cx={nx} cy="404" r="1.5" fill="#2A2A2D" />
+                  ))}
+                  {[155, 162, 170, 178, 186, 194, 202].map((nx) => (
+                    <circle key={`dr-${nx}`} cx={nx} cy="404" r="1.5" fill="#2A2A2D" />
+                  ))}
+                  {/* Heel protector nubs */}
+                  {[398, 393, 388].map((ny) => (
+                    <g key={`hn-${ny}`}>
+                      <circle cx="129.8" cy={ny} r="1.3" fill="#2A2A2D" />
+                      <circle cx="150.2" cy={ny} r="1.3" fill="#2A2A2D" />
+                    </g>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+
           {types.shoesType === 'loafers' && (
             <>
               <path d="M99 381 Q113 387 127 380 L130 395 Q130 404 119 404 L111 404 L110 402 L82 402 Q72 402 72 396 Q73 389 85 387 L96 384 Z" fill={fillFor('shoes', shoesColor.hex)} stroke={strokeFor('shoes', shoesShade.stroke)} strokeWidth={strokeWidthFor('shoes')} strokeDasharray={dashFor('shoes')} strokeLinejoin="round" />
@@ -1146,6 +1778,38 @@ export function OutfitSilhouette({
                 <>
                   <path d="M91 387 L102 396 M86 389 L97 397 M189 387 L178 396 M194 389 L183 397" stroke={shoesShade.detail} strokeWidth="1.5" strokeLinecap="round" />
                   <path d="M74 399 L110 399 L112 403 L128 403 M206 399 L170 399 L168 403 L152 403" fill="none" stroke={shoesShade.detail} strokeWidth="1.4" />
+                </>
+              )}
+            </>
+          )}
+
+          {types.shoesType === 'chukka-boots' && (
+            <>
+              {/* Ankle-height 2-eyelet desert/chukka boot */}
+              <path
+                d="M97 366 L126 366 L129 395 Q130 404 119 404 L82 404 Q72 404 72 396 Q73 388 86 384 L95 378 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              <path
+                d="M154 366 L183 366 L185 378 L194 384 Q207 388 208 396 Q208 404 198 404 L161 404 Q150 404 151 395 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* Natural thick crepe sole */}
+                  <path d="M73 398.5 L129 398.5 L127 404.5 L77 404.5 Z M207 398.5 L151 398.5 L153 404.5 L203 404.5 Z" fill="#D9CEB6" stroke={shoesShade.stroke} strokeWidth="0.95" />
+                  {/* Signature chukka curved quarter seam */}
+                  <path d="M97 375 Q107 378 109 397 M183 375 Q173 378 171 397" fill="none" stroke={shoesShade.detail} strokeWidth="1.2" />
+                  {/* 2 ankle lace eyelets */}
+                  <path d="M95 372 L103 374 M94 377 L102 379 M185 372 L177 374 M186 377 L178 379" stroke={shoesShade.detail} strokeWidth="1.35" strokeLinecap="round" />
                 </>
               )}
             </>
@@ -1161,6 +1825,54 @@ export function OutfitSilhouette({
                   <path d="M161 360 L161 380 Q167 386 173 380 L173 360" fill={shoesShade.shadow} fillOpacity="0.45" stroke={shoesShade.detail} strokeWidth="1.2" />
                   <path d="M126 356 L128 361 M154 356 L152 361" stroke={shoesShade.stroke} strokeWidth="1.8" strokeLinecap="round" />
                   <path d="M73 399 L110 399 L111 404 L128 404 M207 399 L170 399 L169 404 L152 404" fill="none" stroke={shoesShade.detail} strokeWidth="1.7" />
+                </>
+              )}
+            </>
+          )}
+
+          {types.shoesType === 'work-boots' && (
+            <>
+              {/* Tall rugged lace-up service/work boot */}
+              <path
+                d="M97 354 L126 354 L130 394 Q130 405 118 405 L108 405 L107 402 L80 402 Q69 402 69 394 Q70 385 84 383 L95 376 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              <path
+                d="M154 354 L183 354 L185 376 L196 383 Q210 385 211 394 Q211 402 200 402 L173 402 L172 405 L162 405 Q150 405 150 394 Z"
+                fill={fillFor('shoes', shoesColor.hex)}
+                stroke={strokeFor('shoes', shoesShade.stroke)}
+                strokeWidth={strokeWidthFor('shoes')}
+                strokeDasharray={dashFor('shoes')}
+                strokeLinejoin="round"
+              />
+              {!isMissing('shoes') && (
+                <>
+                  {/* Heavy commando lugged sole with teeth */}
+                  <path
+                    d="M70 398 L129 398 L129 405 L124 405 L123 403 L118 403 L117 405 L110 405 L108 402 L101 402 L100 404 L94 404 L93 402 L87 402 L86 404 L79 404 L78 402 L71 402 Z"
+                    fill="#262628"
+                  />
+                  <path
+                    d="M210 398 L151 398 L151 405 L156 405 L157 403 L162 403 L163 405 L170 405 L172 402 L179 402 L180 404 L186 404 L187 402 L193 402 L194 404 L201 404 L202 402 L209 402 Z"
+                    fill="#262628"
+                  />
+                  {/* Goodyear welt contrast stitch line */}
+                  <path d="M71 397.5 L129 397.5 M151 397.5 L209 397.5" stroke="#C4A362" strokeWidth="1" strokeDasharray="2 1.5" />
+                  {/* Reinforced cap-toe seam */}
+                  <path d="M81 384 L85 397 M199 384 L195 397" stroke={shoesShade.detail} strokeWidth="1.25" />
+                  {/* 5-eyelet vertical brass speed-hooks & laces */}
+                  {[359, 365, 371, 377, 383].map((ly) => (
+                    <g key={`wb-${ly}`}>
+                      <circle cx="99" cy={ly} r="1.05" fill="#C4A362" />
+                      <line x1="95" y1={ly} x2="103" y2={ly + 1.5} stroke={shoesShade.detail} strokeWidth="1.15" strokeLinecap="round" />
+                      <circle cx="181" cy={ly} r="1.05" fill="#C4A362" />
+                      <line x1="185" y1={ly} x2="177" y2={ly + 1.5} stroke={shoesShade.detail} strokeWidth="1.15" strokeLinecap="round" />
+                    </g>
+                  ))}
                 </>
               )}
             </>
@@ -1358,7 +2070,7 @@ export function OutfitSilhouette({
             )}
             <SlotTag
               x={254}
-              y={types.bottomsType === 'shorts' ? 256 : 282}
+              y={hasShorts ? 252 : 282}
               label={getBottomsMeta(types.bottomsType).shortLabel}
               colorName={
                 isMissing('bottoms')

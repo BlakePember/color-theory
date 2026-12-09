@@ -6,7 +6,9 @@ import {
   OutfitState,
   PatternSlot,
   SLOT_LABELS,
+  findMutedMenswearAlternatives,
   getColor,
+  getColorHsl,
   getDefaultBeltColor,
   getDefaultMidColor,
   getSlotColorId,
@@ -14,11 +16,22 @@ import {
   resolveGarmentTypes,
 } from '../data/colors';
 import {
+  classifySaturation,
+  colorPerceptualDistance,
+  getWheelRelationship,
+  rybHueDistance,
+} from '../data/colorMath';
+import {
   getBaseMeta,
   getBottomsMeta,
   getMidMeta,
   getOuterMeta,
   getShoesMeta,
+  isBootType,
+  isDrawstringShorts,
+  isLeatherShoeType,
+  isShortsType,
+  isWarmWeatherShoe,
 } from '../data/garments';
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 import {
@@ -163,11 +176,26 @@ function isRybComplement(a: GarmentColor, b: GarmentColor): boolean {
   const pair = [f1, f2].sort().join('+');
   if (pair === 'green+red-burgundy') return true;
   if (pair === 'blue+orange-rust') return true;
+  if (pair === 'orange-rust+teal') return true;
+  if (pair === 'pink+teal') return true;
   if (pair === 'purple+yellow-ochre') return true;
-  // Classic menswear warm camel / mustard against cool blue/indigo
-  if ((f1 === 'blue' && (b.id === 'camel' || f2 === 'yellow-ochre')) ||
-      (f2 === 'blue' && (a.id === 'camel' || f1 === 'yellow-ochre'))) {
+  // Classic menswear warm camel / mustard against cool blue/indigo/teal
+  if (
+    ((f1 === 'blue' || f1 === 'teal') && (b.id === 'camel' || f2 === 'yellow-ochre')) ||
+    ((f2 === 'blue' || f2 === 'teal') && (a.id === 'camel' || f1 === 'yellow-ochre'))
+  ) {
     return true;
+  }
+  // Dynamic HSL->RYB wheel check for custom or newly added colors
+  if (a.isCustom || b.isCustom) {
+    const rel = getWheelRelationship(getColorHsl(a), getColorHsl(b));
+    if (rel.relationship === 'complementary') return true;
+    if (
+      rel.relationship === 'split-complementary' &&
+      (a.neutralTier !== 'accent' || b.neutralTier !== 'accent')
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -175,28 +203,56 @@ function isRybComplement(a: GarmentColor, b: GarmentColor): boolean {
 function isAnalogousPair(a: GarmentColor, b: GarmentColor): boolean {
   if (a.id === b.id) return false;
   if (a.hueFamily === 'achromatic' || b.hueFamily === 'achromatic') return false;
-  if (a.hueFamily === b.hueFamily) return false;
+  if (a.hueFamily === b.hueFamily && !a.isCustom && !b.isCustom) return false;
   const pair = [a.hueFamily, b.hueFamily].sort().join('+');
   const analogousPairs = new Set([
     'blue+green', // Navy + Forest Green / Olive
-    'brown-tan+orange-rust', // Camel/Espresso + Terracotta/Cognac
+    'blue+teal', // Navy / Slate + Deep Teal / Seafoam
+    'green+teal', // Forest / Sage / Olive + Deep Teal / Seafoam
+    'brown-tan+teal', // Camel / Stone / Espresso + Deep Teal
+    'brown-tan+orange-rust', // Camel/Espresso + Terracotta/Rust/Cognac
     'brown-tan+yellow-ochre', // Camel/Khaki + Mustard
-    'orange-rust+yellow-ochre', // Terracotta + Mustard
-    'brown-tan+green', // Olive/Forest + Khaki/Camel/Espresso
-    'purple+red-burgundy', // Plum + Burgundy
+    'orange-rust+yellow-ochre', // Terracotta/Rust + Mustard
+    'brown-tan+green', // Olive/Forest/Moss + Khaki/Camel/Espresso
+    'purple+red-burgundy', // Plum/Mauve + Burgundy
     'pink+red-burgundy', // Dusty Rose + Burgundy
-    'blue+purple', // Navy/Slate + Plum
+    'pink+purple', // Dusty Rose + Mauve / Plum
+    'blue+purple', // Navy/Slate + Plum/Mauve
   ]);
   if (analogousPairs.has(pair)) return true;
 
-  // Heritage earth classic: Forest Green / Olive paired with Cognac leather
+  // Heritage earth classic: Forest Green / Olive / Moss paired with Cognac leather
   if (
-    (a.id === 'cognac' && (b.id === 'forest-green' || b.id === 'olive')) ||
-    (b.id === 'cognac' && (a.id === 'forest-green' || a.id === 'olive'))
+    (a.id === 'cognac' && (b.id === 'forest-green' || b.id === 'olive' || b.id === 'moss')) ||
+    (b.id === 'cognac' && (a.id === 'forest-green' || a.id === 'olive' || a.id === 'moss'))
   ) {
     return true;
   }
 
+  // Dynamic HSL->RYB wheel check for custom colors (require compatible undertone or neutral bridge)
+  if (a.isCustom || b.isCustom) {
+    const rel = getWheelRelationship(getColorHsl(a), getColorHsl(b));
+    if (
+      rel.relationship === 'analogous' &&
+      (a.undertone === b.undertone || a.neutralTier !== 'accent' || b.neutralTier !== 'accent')
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isSameHueGroup(a: GarmentColor, b: GarmentColor): boolean {
+  if (a.hueFamily === 'achromatic' || b.hueFamily === 'achromatic') return false;
+  if (a.hueFamily === b.hueFamily) return true;
+  if (a.isCustom || b.isCustom) {
+    const hslA = getColorHsl(a);
+    const hslB = getColorHsl(b);
+    if (hslA.s > 12 && hslB.s > 12 && rybHueDistance(hslA.h, hslB.h) <= 20) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -228,17 +284,18 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     new Map(accentPieces.map((p) => [p.color.id, p.color])).values()
   );
 
-  // Check color families
+  // Check color families (including dynamic HSL proximity for custom colors)
   const chromaticColors = colors.filter((c) => c.hueFamily !== 'achromatic');
   const chromaticFamilies = new Set(chromaticColors.map((c) => c.hueFamily));
   const isAllAchromatic = chromaticColors.length === 0;
   const isAllBlack = colors.every((c) => c.id === 'black');
   const isTonalChromatic =
     chromaticColors.length >= 2 &&
-    chromaticFamilies.size === 1 &&
+    (chromaticFamilies.size === 1 ||
+      chromaticColors.every((c) => isSameHueGroup(c, chromaticColors[0]))) &&
     colors.every(
       (c) =>
-        c.hueFamily === chromaticColors[0].hueFamily ||
+        isSameHueGroup(c, chromaticColors[0]) ||
         c.hueFamily === 'achromatic'
     );
 
@@ -285,7 +342,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     });
   } else if (uniqueAccentColors.length === 2) {
     const [a, b] = uniqueAccentColors;
-    const sameFamily = a.hueFamily === b.hueFamily;
+    const sameFamily = isSameHueGroup(a, b);
     const comp = isRybComplement(a, b);
     const analog = isAnalogousPair(a, b);
 
@@ -297,13 +354,17 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         detail: `${a.shortName} and ${b.shortName} share one hue family, keeping two colored pieces cohesive.`,
       });
     } else if (comp) {
-      // Complementary accents work best when not fighting with too many other loud pieces
-      score -= 4;
+      const pairIsNeon =
+        classifySaturation(getColorHsl(a)) === 'neon' ||
+        classifySaturation(getColorHsl(b)) === 'neon';
+      score -= pairIsNeon ? 8 : 4;
       insights.push({
         id: 'neutral-anchor',
-        label: 'Muted Complementary Tension',
-        status: 'pass',
-        detail: `${a.shortName} and ${b.shortName} sit opposite on the style color wheel for intentional, confident contrast.`,
+        label: pairIsNeon ? 'High-Chroma Complementary' : 'Muted Complementary Tension',
+        status: pairIsNeon ? 'warn' : 'pass',
+        detail: pairIsNeon
+          ? `${a.shortName} and ${b.shortName} sit opposite on the color wheel, but their extreme saturation turns contrast harsh—mute both tones to make the pairing wearable.`
+          : `${a.shortName} and ${b.shortName} sit opposite on the style color wheel for intentional, confident contrast.`,
       });
     } else if (analog) {
       score -= 4;
@@ -334,6 +395,88 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       label: 'Too Many Focal Points',
       status: 'fail',
       detail: `${uniqueAccentColors.length} separate statement colors compete at once—anchor at least 2 slots with neutrals.`,
+    });
+  }
+
+  // -------------------------------------------------------
+  // 1B. DYNAMIC HSL SATURATION & NEON CHROMA CHECK
+  // -------------------------------------------------------
+  let hasNeonIssue = false;
+  const neonPieces = pieces.filter(
+    (p) => classifySaturation(getColorHsl(p.color)) === 'neon'
+  );
+  const highSatPieces = pieces.filter(
+    (p) => classifySaturation(getColorHsl(p.color)) === 'high-sat'
+  );
+  const customPieces = pieces.filter((p) => p.color.isCustom);
+
+  if (
+    neonPieces.length >= 2 ||
+    (neonPieces.length >= 1 && highSatPieces.length >= 1)
+  ) {
+    const loudAll = [...neonPieces, ...highSatPieces];
+    score -= neonPieces.length >= 2 ? 32 : 26;
+    hasNeonIssue = true;
+    loudAll.forEach((p) => flaggedSlots.add(p.slot));
+    const lead = neonPieces[0];
+    const alts = findMutedMenswearAlternatives(lead.color, lead.slot, 3);
+    const loudNames = Array.from(
+      new Set(loudAll.map((p) => `${p.color.shortName} (${getColorHsl(p.color).s}% sat)`))
+    ).join(' and ');
+    insights.push({
+      id: 'saturation-neon',
+      label: 'Neon / Saturation Overload',
+      status: 'fail',
+      detail: `Stacking overly neon or high-saturation pigments (${loudNames}) overwhelms menswear proportions—dial chroma down with muted shades like ${alts.map((a) => a.shortName).join(', ')}.`,
+    });
+  } else if (neonPieces.length === 1) {
+    const np = neonPieces[0];
+    const npHsl = getColorHsl(np.color);
+    const alts = findMutedMenswearAlternatives(np.color, np.slot, 3);
+    const hasOtherAccent = uniqueAccentColors.length >= 2;
+    score -= hasOtherAccent ? 24 : 16;
+    hasNeonIssue = true;
+    flaggedSlots.add(np.slot);
+    insights.push({
+      id: 'saturation-neon',
+      label: 'Overly Neon / Fluorescent Tone',
+      status: hasOtherAccent ? 'fail' : 'warn',
+      detail: `Your ${np.color.shortName} (${npHsl.s}% sat, ${npHsl.l}% light) reads overly bright/neon on fabric—try muted menswear alternatives like ${alts.map((a) => a.shortName).join(', ')} to keep the same hue effortless.`,
+    });
+  } else if (highSatPieces.length >= 2) {
+    score -= 18;
+    hasNeonIssue = true;
+    highSatPieces.forEach((p) => flaggedSlots.add(p.slot));
+    const lead = highSatPieces[0];
+    const alts = findMutedMenswearAlternatives(lead.color, lead.slot, 3);
+    insights.push({
+      id: 'saturation-neon',
+      label: 'High-Saturation Competition',
+      status: 'warn',
+      detail: `Two vivid high-saturation garments compete for dominance—soften one into a refined muted shade like ${alts.map((a) => a.shortName).join(', ')}.`,
+    });
+  } else if (highSatPieces.length === 1) {
+    const hp = highSatPieces[0];
+    const hpHsl = getColorHsl(hp.color);
+    const alts = findMutedMenswearAlternatives(hp.color, hp.slot, 2);
+    const hasOtherAccent = uniqueAccentColors.length >= 2;
+    score -= hasOtherAccent ? 12 : 6;
+    if (hasOtherAccent) flaggedSlots.add(hp.slot);
+    insights.push({
+      id: 'saturation-neon',
+      label: 'High-Saturation Accent',
+      status: hasOtherAccent ? 'warn' : 'info',
+      detail: `${hp.color.shortName} (${hpHsl.s}% sat) is noticeably vivid—keep every other layer strictly neutral, or refine it to ${alts.map((a) => a.shortName).join(' or ')}.`,
+    });
+  } else if (customPieces.length > 0) {
+    const cp = customPieces[0];
+    const cpHsl = getColorHsl(cp.color);
+    const satWord = cpHsl.s <= 14 ? 'neutral' : cpHsl.s <= 40 ? 'muted' : 'balanced';
+    insights.push({
+      id: 'custom-hsl',
+      label: 'Custom HSL Analysis',
+      status: 'pass',
+      detail: `${cp.color.shortName} (${cp.color.hex} · H ${cpHsl.h}° S ${cpHsl.s}% L ${cpHsl.l}%) reads as a ${cp.color.undertone}-undertone ${satWord} tone in the wearable menswear chroma zone.`,
     });
   }
 
@@ -412,7 +555,10 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     (bottomsColor.id === 'chocolate' && shoesColor.id === 'black');
   const hasBlackPantsCognacShoes =
     bottomsColor.id === 'black' &&
-    (shoesColor.id === 'cognac' || shoesColor.id === 'terracotta');
+    (shoesColor.id === 'cognac' ||
+      shoesColor.id === 'terracotta' ||
+      shoesColor.id === 'rust' ||
+      shoesColor.id === 'walnut');
 
   if (hasBlackChocolate) {
     score -= 20;
@@ -437,27 +583,27 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       label: 'Warm Tan Shoes on Black Bottoms',
       status: 'warn',
       detail:
-        'Bright Cognac or Terracotta shoes create a harsh warm-vs-stark break below Jet Black trousers; try Black, White, or Charcoal footwear.',
+        'Warm Cognac, Rust, or Walnut shoes create a harsh warm-vs-stark break below Jet Black trousers; try Black, White, or Charcoal footwear.',
     });
   }
 
   // Rule D: Identical Double Denim (Canadian Tuxedo)
+  const isDenimColor = (id: string) =>
+    id === 'indigo-denim' || id === 'mid-denim' || id === 'light-denim';
   const isDenimOuter =
     jacketColor &&
-    (garmentTypes.outerType === 'denim-jacket' ||
-      jacketColor.id === 'indigo-denim' ||
-      jacketColor.id === 'light-denim');
+    (garmentTypes.outerType === 'denim-jacket' || isDenimColor(jacketColor.id));
   const isDenimBottoms =
     garmentTypes.bottomsType === 'jeans' ||
-    bottomsColor.id === 'indigo-denim' ||
-    bottomsColor.id === 'light-denim';
+    garmentTypes.bottomsType === 'denim-shorts' ||
+    isDenimColor(bottomsColor.id);
 
   if (
     isDenimOuter &&
     isDenimBottoms &&
     jacketColor &&
     jacketColor.id === bottomsColor.id &&
-    (jacketColor.id === 'indigo-denim' || jacketColor.id === 'light-denim')
+    isDenimColor(jacketColor.id)
   ) {
     score -= 16;
     hasSpecificClash = true;
@@ -468,19 +614,24 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       label: 'Identical Denim Wash',
       status: 'warn',
       detail:
-        'Matching the exact same denim wash on jacket and pants looks uniform-like—create contrast by pairing Light Wash with Charcoal, Olive, or dark Indigo.',
+        'Matching the exact same denim wash on jacket and bottoms looks uniform-like—create contrast by pairing Light Wash with Charcoal, Olive, or dark Indigo.',
     });
   }
 
   // Rule E: Identical non-black/non-navy Top + Bottoms (accidental jumpsuit)
   const visibleUpperColor = midColor ?? topColor;
   const visibleUpperSlot: GarmentSlot = midColor ? 'midLayer' : 'top';
+  const upperBottomsNearIdentical =
+    visibleUpperColor.id === bottomsColor.id ||
+    ((visibleUpperColor.isCustom || bottomsColor.isCustom) &&
+      colorPerceptualDistance(visibleUpperColor.hex, bottomsColor.hex) <= 22);
   if (
-    visibleUpperColor.id === bottomsColor.id &&
+    upperBottomsNearIdentical &&
     visibleUpperColor.id !== 'black' &&
     visibleUpperColor.id !== 'navy' &&
     visibleUpperColor.id !== 'white' &&
-    visibleUpperColor.id !== 'cream'
+    visibleUpperColor.id !== 'cream' &&
+    !(visibleUpperColor.value <= 15 && visibleUpperColor.hueFamily === 'achromatic')
   ) {
     score -= 24;
     hasSpecificClash = true;
@@ -517,13 +668,24 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // Rule F: Unanchored bright/unusual shoes with a busy or warm/cool clashing base
+  const shoesSatLevel = classifySaturation(getColorHsl(shoesColor));
+  const isClassicEarthyCustomShoe =
+    Boolean(shoesColor.isCustom) &&
+    (shoesColor.hueFamily === 'brown-tan' ||
+      shoesColor.hueFamily === 'orange-rust' ||
+      shoesColor.hueFamily === 'red-burgundy' ||
+      shoesColor.hueFamily === 'green') &&
+    shoesColor.value <= 48 &&
+    shoesSatLevel !== 'neon' &&
+    shoesSatLevel !== 'high-sat';
   if (
     shoesColor.neutralTier === 'accent' &&
     shoesColor.id !== 'cognac' &&
     shoesColor.id !== 'burgundy' &&
-    shoesColor.id !== 'forest-green'
+    shoesColor.id !== 'forest-green' &&
+    shoesColor.id !== 'rust' &&
+    !isClassicEarthyCustomShoe
   ) {
-    // Mustard, Terracotta, Dusty Rose, Sky Blue, Plum, Slate, Sage shoes are harder to pull off
     if (uniqueAccentColors.length >= 2 || bottomsColor.undertone !== shoesColor.undertone) {
       score -= 10;
       flaggedSlots.add('shoes');
@@ -532,7 +694,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
 
   // Rule G: The Leather Rule (Shoes + Leather Belt + Leather Watch Strap)
   const isLeatherShoe =
-    garmentTypes.shoesType !== 'sneakers' &&
+    isLeatherShoeType(garmentTypes.shoesType) &&
     getLeatherFamily(shoesColor.id) !== 'non-leather';
   const isLeatherBelt =
     beltColor !== null &&
@@ -630,7 +792,9 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   } else if (
     beltColor &&
-    (accessories.beltStyle === 'braided' || garmentTypes.shoesType === 'sneakers')
+    (accessories.beltStyle === 'braided' ||
+      garmentTypes.shoesType === 'sneakers' ||
+      garmentTypes.shoesType === 'chunky-sneakers')
   ) {
     // Relaxed casual exception: sneakers or braided belt
     const beltShoePlainClash =
@@ -675,13 +839,19 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
-  // Specific muddy mixes: Cool pastel/jewel (Dusty Rose, Plum) directly against warm Mustard, Terracotta, or Khaki
+  // Specific muddy mixes: Cool pastel/jewel (Dusty Rose, Mauve, Plum) directly against warm Mustard, Terracotta, Rust, or Khaki
   const hasMuddyPastelEarth =
-    pieces.some((p) => p.color.id === 'dusty-rose' || p.color.id === 'plum') &&
+    pieces.some(
+      (p) =>
+        p.color.id === 'dusty-rose' ||
+        p.color.id === 'mauve' ||
+        p.color.id === 'plum'
+    ) &&
     pieces.some(
       (p) =>
         p.color.id === 'mustard' ||
         p.color.id === 'terracotta' ||
+        p.color.id === 'rust' ||
         p.color.id === 'khaki' ||
         p.color.id === 'cognac'
     );
@@ -696,6 +866,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         (p.color.id === 'khaki' ||
           p.color.id === 'camel' ||
           p.color.id === 'terracotta' ||
+          p.color.id === 'rust' ||
           p.color.id === 'mustard')
     );
 
@@ -906,9 +1077,15 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // -------------------------------------------------------
-  // 6. FORMALITY & LAYERING COHERENCE
+  // 6. FORMALITY, SEASONALITY & LAYERING COHERENCE
   // -------------------------------------------------------
   const { outerType, midType, baseType, bottomsType, shoesType } = garmentTypes;
+  const neckType = accessories.neckwear.type;
+  const isTieOrBow =
+    neckType === 'necktie' || neckType === 'knit-tie' || neckType === 'bow-tie';
+  const hasShorts = isShortsType(bottomsType);
+  const hasBoots = isBootType(shoesType);
+  const hasWarmShoe = isWarmWeatherShoe(shoesType);
   const hasExplicitGarments = Boolean(
     outfit.outerType ||
       outfit.midType ||
@@ -921,52 +1098,222 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   if (hasExplicitGarments) {
     let hasFormalityIssue = false;
 
-    // Seasonal / Shorts clashes
+    // 6A. Seasonality & Shorts Formality Checks
     if (
-      bottomsType === 'shorts' &&
+      hasShorts &&
       (outerType === 'overcoat' ||
-        outerType === 'blazer' ||
-        shoesType === 'chelsea-boots' ||
+        hasBoots ||
         shoesType === 'dress-shoes' ||
+        midType === 'turtleneck' ||
+        midType === 'mock-neck' ||
+        neckType === 'scarf' ||
         (outerType !== 'none' && midType !== 'none'))
+    ) {
+      score -= 22;
+      hasFormalityIssue = true;
+      const offending: string[] = [];
+      if (outerType === 'overcoat') offending.push('Overcoat');
+      if (hasBoots) offending.push(getShoesMeta(shoesType).label);
+      if (shoesType === 'dress-shoes') offending.push('Dress Shoes');
+      if (midType === 'turtleneck' || midType === 'mock-neck') {
+        offending.push(getMidMeta(midType).label);
+      }
+      if (neckType === 'scarf') offending.push('Scarf');
+      if (outerType !== 'none' && midType !== 'none' && offending.length === 0) {
+        offending.push('heavy 3-layer stack');
+      }
+      insights.push({
+        id: 'formality',
+        label: 'Season & Formality Clash',
+        status: 'fail',
+        detail: `${getBottomsMeta(bottomsType).label} clash sharply with ${offending.join(', ')}—swap to Chinos or Jeans for cool weather, or simplify to a light top and Boat Shoes, Sneakers, Loafers, or Sandals.`,
+      });
+    } else if (
+      bottomsType === 'swim-trunks' &&
+      (outerType === 'blazer' ||
+        baseType === 'oxford' ||
+        midType === 'cardigan' ||
+        midType === 'sweater-vest' ||
+        midType === 'collared-knit' ||
+        shoesType === 'loafers' ||
+        shoesType === 'driving-mocs' ||
+        shoesType === 'dress-shoes' ||
+        hasBoots)
+    ) {
+      score -= 20;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Swim Trunks Formality Clash',
+        status: 'fail',
+        detail:
+          'Swim Trunks are strictly beach/resort casual and clash with tailored shirts, knits, or leather dress shoes—pair them with a Camp Collar Shirt or T-Shirt and Leather Sandals, Boat Shoes/Espadrilles, or Minimalist Sneakers.',
+      });
+    } else if (
+      bottomsType === 'athletic-shorts' &&
+      (outerType === 'blazer' ||
+        baseType === 'oxford' ||
+        midType === 'cardigan' ||
+        midType === 'sweater-vest' ||
+        midType === 'collared-knit' ||
+        shoesType === 'loafers' ||
+        shoesType === 'driving-mocs' ||
+        shoesType === 'dress-shoes' ||
+        hasBoots)
+    ) {
+      score -= 18;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Athleisure Formality Clash',
+        status: 'fail',
+        detail:
+          'Athletic / Sweat Shorts clash with tailored pieces—keep the register consistent with a T-Shirt, Hoodie, or Crewneck and Retro/Minimalist Sneakers or Slides.',
+      });
+    } else if (
+      baseType === 'hawaiian' &&
+      (outerType === 'blazer' ||
+        outerType === 'overcoat' ||
+        bottomsType === 'wool-trousers' ||
+        shoesType === 'dress-shoes' ||
+        isTieOrBow)
     ) {
       score -= 22;
       hasFormalityIssue = true;
       insights.push({
         id: 'formality',
-        label: 'Season & Formality Clash',
+        label: 'Hawaiian Shirt vs. Formal Tailoring',
         status: 'fail',
         detail:
-          'Shorts clash sharply with formal tailoring, winter coats, boots, or heavy 3-layer stacks—swap to Chinos or Jeans, or simplify to a light top and Sneakers/Loafers.',
+          'A Hawaiian / Camp Collar shirt is a relaxed warm-weather statement piece—pairing it with structured suiting, wool trousers, dress shoes, or a tie creates a harsh formality clash. Pair it solo with solid neutral shorts or chinos and casual summer footwear.',
+      });
+    } else if (
+      baseType === 'hawaiian' &&
+      (hasBoots ||
+        midType === 'turtleneck' ||
+        midType === 'mock-neck' ||
+        midType === 'hoodie' ||
+        midType === 'sweater-vest' ||
+        neckType === 'scarf')
+    ) {
+      score -= 16;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Warm-Weather Shirt vs. Cold Gear',
+        status: 'warn',
+        detail:
+          'A breezy Hawaiian / Camp Collar shirt feels seasonally mismatched against heavy winter knits or boots—wear it solo (or under a light open overshirt) with Boat Shoes, Sandals, Loafers, or Sneakers.',
+      });
+    } else if (
+      shoesType === 'sandals' &&
+      (outerType === 'blazer' ||
+        outerType === 'overcoat' ||
+        bottomsType === 'wool-trousers' ||
+        midType === 'turtleneck' ||
+        midType === 'mock-neck' ||
+        midType === 'sweater-vest' ||
+        isTieOrBow ||
+        neckType === 'scarf')
+    ) {
+      score -= 20;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Sandals Season & Formality Clash',
+        status: 'fail',
+        detail:
+          'Leather Sandals / Slides are strictly warm-weather relaxed footwear and clash with wool tailoring, winter coats, or formal layers—pair them with Linen/Chino Shorts, Swim Trunks, or relaxed summer chinos.',
+      });
+    } else if (
+      hasWarmShoe &&
+      (outerType === 'overcoat' ||
+        midType === 'turtleneck' ||
+        midType === 'mock-neck' ||
+        neckType === 'scarf')
+    ) {
+      score -= 14;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Summer Footwear in Cold Layers',
+        status: 'warn',
+        detail: `${getShoesMeta(shoesType).label} are warm-weather shoes and feel out of season beneath heavy winter layers—swap to Chelsea Boots, Chukka Boots, or Work Boots.`,
       });
     } else if (
       outerType === 'blazer' &&
-      (baseType === 'henley' || bottomsType === 'shorts')
+      (baseType === 'henley' ||
+        bottomsType === 'chino-shorts' ||
+        bottomsType === 'linen-shorts' ||
+        bottomsType === 'denim-shorts')
     ) {
-      score -= 14;
+      score -= 15;
       hasFormalityIssue = true;
       insights.push({
         id: 'formality',
         label: 'Blazer Formality Mismatch',
         status: 'warn',
         detail:
-          'A structured Blazer feels discordant paired with a rugged Henley—use an Oxford, Polo, or clean T-Shirt for effortless smart casual.',
+          hasShorts
+            ? `A structured Blazer feels mismatched above casual ${getBottomsMeta(bottomsType).label}—swap to Chinos, Wool Trousers, or Tailored Shorts, or replace the blazer with a casual Overshirt.`
+            : 'A structured Blazer feels discordant paired with a rugged Henley—use an Oxford, Polo, Turtleneck, Collared Knit, or clean T-Shirt for effortless smart casual.',
       });
     } else if (
       shoesType === 'dress-shoes' &&
       (outerType === 'bomber' ||
         outerType === 'denim-jacket' ||
+        midType === 'hoodie' ||
         baseType === 'henley' ||
         (baseType === 'tshirt' && outerType === 'none' && midType === 'none'))
     ) {
-      score -= 16;
+      score -= 18;
       hasFormalityIssue = true;
       insights.push({
         id: 'formality',
         label: 'Dress Shoe Formality Clash',
         status: 'fail',
         detail:
-          'Formal Dress Shoes feel overly sharp next to casual pieces like a Bomber, Denim Jacket, or solo T-Shirt—swap to Sneakers, Loafers, or Chelsea Boots.',
+          'Formal Dress Shoes feel overly sharp next to casual pieces like a Hoodie, Bomber, Denim Jacket, or solo T-Shirt—swap to Sneakers, Loafers, Chukkas, or Chelsea Boots.',
+      });
+    } else if (
+      shoesType === 'work-boots' &&
+      (outerType === 'blazer' || bottomsType === 'wool-trousers' || isTieOrBow)
+    ) {
+      score -= 16;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Work Boots on Tailored Suiting',
+        status: 'fail',
+        detail:
+          'Rugged Lace-Up Work Boots are too heavy for tailored suiting—pair them with Jeans, Chinos, Overshirts, and Denim Jackets, or swap to Chelsea Boots / Loafers for tailoring.',
+      });
+    } else if (
+      shoesType === 'chunky-sneakers' &&
+      ((outerType === 'blazer' && bottomsType === 'wool-trousers') || isTieOrBow)
+    ) {
+      score -= 14;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Chunky Sneakers on Formal Tailoring',
+        status: 'warn',
+        detail:
+          'Bulky Retro / Chunky Sneakers fight sharp formal tailoring—swap to Minimalist Sneakers, Loafers, or Dress Shoes.',
+      });
+    } else if (
+      midType === 'hoodie' &&
+      outerType === 'blazer' &&
+      bottomsType === 'wool-trousers'
+    ) {
+      score -= 12;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'formality',
+        label: 'Hoodie & Suiting Tension',
+        status: 'warn',
+        detail:
+          'A fleece Hoodie under a structured Blazer and pleated Wool Trousers pulls in opposite directions—swap to Jeans/Chinos and Sneakers, or pick a Turtleneck or Mock Neck for tailored warmth.',
       });
     } else if (
       bottomsType === 'wool-trousers' &&
@@ -983,10 +1330,56 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     }
 
-    // Collar & Neckline Layering check
+    // 6B. Collar & Neckline Layering Checks (Turtleneck, Mock Neck, Collared Knit, Vest, Hoodie, 1/4-Zip)
     if (
+      (midType === 'turtleneck' || midType === 'mock-neck') &&
+      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
+    ) {
+      score -= 22;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'neckline',
+        label: `Collared Shirt Under ${getMidMeta(midType).shortLabel}`,
+        status: 'fail',
+        detail: `Layering a collared ${getBaseMeta(baseType).label} underneath a fitted ${getMidMeta(midType).label} creates awkward bulk inside the neck—wear a smooth T-Shirt underneath so the collar sits cleanly.`,
+      });
+    } else if (
+      midType === 'collared-knit' &&
+      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
+    ) {
+      score -= 12;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'neckline',
+        label: 'Double Collar Stack',
+        status: 'warn',
+        detail: `Stacking a ${getBaseMeta(baseType).shortLabel} collar inside a Collared Knit creates competing collars—pair a Collared Knit over a clean crewneck T-Shirt instead.`,
+      });
+    } else if (
+      midType === 'hoodie' &&
+      (baseType === 'oxford' || baseType === 'polo' || baseType === 'hawaiian')
+    ) {
+      score -= 10;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'neckline',
+        label: 'Collared Shirt Under Hoodie',
+        status: 'warn',
+        detail: `A structured ${getBaseMeta(baseType).shortLabel} collar clashes beneath a casual Hoodie—keep the base effortless with a clean crewneck T-Shirt.`,
+      });
+    } else if (midType === 'sweater-vest' && baseType === 'hawaiian') {
+      score -= 14;
+      hasFormalityIssue = true;
+      insights.push({
+        id: 'neckline',
+        label: 'Sweater Vest & Camp Collar Clash',
+        status: 'warn',
+        detail:
+          'A preppy Knit Vest clashes with the breezy resort cut of a Hawaiian / Camp Collar shirt—pair a Sweater Vest with an Oxford, Polo, or crisp T-Shirt.',
+      });
+    } else if (
       midType === 'quarter-zip' &&
-      (baseType === 'polo' || baseType === 'henley')
+      (baseType === 'polo' || baseType === 'henley' || baseType === 'hawaiian')
     ) {
       score -= 10;
       hasFormalityIssue = true;
@@ -995,6 +1388,67 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         label: 'Competing Necklines',
         status: 'warn',
         detail: `Stacking a ${getBaseMeta(baseType).shortLabel} placket beneath a Quarter-Zip creates bulk at the collar—pair a Quarter-Zip with a clean T-Shirt or crisp Oxford instead.`,
+      });
+    } else if (
+      midType === 'turtleneck' &&
+      (outerType === 'blazer' || outerType === 'overcoat') &&
+      !hasShorts &&
+      !isTieOrBow
+    ) {
+      score += 2;
+      insights.push({
+        id: 'neckline',
+        label: 'Tailored Turtleneck Framing',
+        status: 'pass',
+        detail: `A folded Turtleneck beneath a ${getOuterMeta(outerType).label} creates an elongated, effortless editorial neckline—sharp and refined without needing a tie.`,
+      });
+    } else if (
+      midType === 'mock-neck' &&
+      (outerType === 'blazer' || outerType === 'overcoat' || outerType === 'overshirt' || outerType === 'bomber') &&
+      !hasShorts
+    ) {
+      insights.push({
+        id: 'neckline',
+        label: 'Sleek Mock-Neck Layering',
+        status: 'pass',
+        detail: `A shorter standing Mock Neck frames your ${getOuterMeta(outerType).shortLabel} with modern minimal height and zero collar bulk.`,
+      });
+    } else if (
+      midType === 'collared-knit' &&
+      baseType === 'tshirt' &&
+      bottomsType !== 'athletic-shorts' &&
+      bottomsType !== 'swim-trunks'
+    ) {
+      score += 1;
+      insights.push({
+        id: 'neckline',
+        label: 'Collared Knit Smart-Casual Bridge',
+        status: 'pass',
+        detail:
+          'A Collared Knit / Sweater Polo bridges relaxed knitwear and tailored polish—giving you clean collar structure without the stiffness of a dress shirt.',
+      });
+    } else if (
+      midType === 'sweater-vest' &&
+      (baseType === 'oxford' || baseType === 'polo') &&
+      !hasShorts
+    ) {
+      insights.push({
+        id: 'neckline',
+        label: 'Sweater Vest Collar Framing',
+        status: 'pass',
+        detail: `A sleeveless Sweater Vest showcases your ${getBaseMeta(baseType).shortLabel} sleeves and collar cleanly while adding classic preppy depth.`,
+      });
+    } else if (
+      midType === 'hoodie' &&
+      (outerType === 'bomber' || outerType === 'denim-jacket' || outerType === 'overshirt' || outerType === 'overcoat') &&
+      (shoesType === 'sneakers' || shoesType === 'chunky-sneakers' || shoesType === 'work-boots') &&
+      !hasShorts
+    ) {
+      insights.push({
+        id: 'neckline',
+        label: 'Off-Duty Hoodie Layering',
+        status: 'pass',
+        detail: `Layering a relaxed Hoodie inside a ${getOuterMeta(outerType).label} creates effortless street-smart dimension.`,
       });
     } else if (
       midType === 'crewneck' &&
@@ -1020,6 +1474,65 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'pass',
         detail:
           'Clear light-to-dark separation across Base, Mid, and Outer layers keeps each garment distinct instead of blending together.',
+      });
+    }
+
+    // 6C. Positive Seasonal & Lifestyle Pairing Highlights
+    const bottomsPat = getSlotPattern(outfit, 'bottoms');
+    if (
+      !hasFormalityIssue &&
+      baseType === 'hawaiian' &&
+      (hasShorts || bottomsType === 'chinos' || bottomsType === 'jeans') &&
+      (hasWarmShoe || shoesType === 'loafers' || shoesType === 'sneakers')
+    ) {
+      const solidNeutralBottoms =
+        bottomsPat.type === 'solid' && bottomsColor.neutralTier !== 'accent';
+      if (solidNeutralBottoms) score += 2;
+      insights.push({
+        id: 'resort-statement',
+        label: 'Warm-Weather Statement Balance',
+        status: 'pass',
+        detail: solidNeutralBottoms
+          ? `Pairing your Hawaiian / Camp Collar shirt with solid neutral ${getBottomsMeta(bottomsType).label} and ${getShoesMeta(shoesType).label} nails relaxed summer proportion.`
+          : `Relaxed ${getBottomsMeta(bottomsType).label} and ${getShoesMeta(shoesType).label} match your Camp Collar shirt’s effortless warm-weather mood.`,
+      });
+    } else if (
+      !hasFormalityIssue &&
+      hasShorts &&
+      (bottomsType === 'linen-shorts' || bottomsType === 'chino-shorts' || bottomsType === 'tailored-shorts') &&
+      (hasWarmShoe || shoesType === 'loafers' || shoesType === 'sneakers')
+    ) {
+      insights.push({
+        id: 'summer-harmony',
+        label:
+          bottomsType === 'tailored-shorts'
+            ? 'Elevated Warm-Weather Polish'
+            : 'Summer Silhouette Harmony',
+        status: 'pass',
+        detail: `${getBottomsMeta(bottomsType).label} with ${getShoesMeta(shoesType).label} strike an effortless warm-weather balance.`,
+      });
+    } else if (
+      !hasFormalityIssue &&
+      bottomsType === 'athletic-shorts' &&
+      (shoesType === 'chunky-sneakers' || shoesType === 'sneakers' || shoesType === 'sandals')
+    ) {
+      insights.push({
+        id: 'summer-harmony',
+        label: 'Relaxed Athleisure Coherence',
+        status: 'pass',
+        detail: `Athletic Shorts paired with ${getShoesMeta(shoesType).label} keep the off-duty sporty aesthetic sharp and cohesive.`,
+      });
+    } else if (
+      !hasFormalityIssue &&
+      shoesType === 'work-boots' &&
+      (bottomsType === 'jeans' || bottomsType === 'chinos') &&
+      (outerType === 'overshirt' || outerType === 'denim-jacket' || baseType === 'henley')
+    ) {
+      insights.push({
+        id: 'heritage-harmony',
+        label: 'Heritage Workwear Alignment',
+        status: 'pass',
+        detail: `Lace-Up Work Boots ground your ${getBottomsMeta(bottomsType).label} with authentic rugged proportions.`,
       });
     }
 
@@ -1148,6 +1661,21 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'fail',
         detail: `Pairing two bold, similar-scale patterns (${p1.meta.shortLabel} and ${p2.meta.shortLabel}) creates visual noise—swap one to a solid neutral or a subtle micro texture like Herringbone or Micro-Dot.`,
       });
+    } else if (
+      (p1.type === 'tropical-floral' || p2.type === 'tropical-floral') &&
+      s1 !== 'micro' &&
+      s2 !== 'micro'
+    ) {
+      const other = p1.type === 'tropical-floral' ? p2 : p1;
+      score -= 20;
+      hasPatternClash = true;
+      flaggedPatternSlots.add(other.slot);
+      insights.push({
+        id: 'pattern-harmony',
+        label: 'Tropical Print + Competing Pattern',
+        status: 'fail',
+        detail: `Tropical / Floral prints carry organic movement and clash beside ${other.meta.label}—keep every other piece solid so the botanical print stays clean and intentional.`,
+      });
     } else if (s1 === 'medium' && s2 === 'medium' && p1.type === p2.type) {
       score -= 18;
       hasPatternClash = true;
@@ -1217,7 +1745,10 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   // Pattern Formality Coherence Check
   if (patternedPieces.length > 0) {
     const casualPattern = patternedPieces.find(
-      (p) => p.type === 'plaid' || p.type === 'horizontal-stripes'
+      (p) =>
+        p.type === 'plaid' ||
+        p.type === 'horizontal-stripes' ||
+        p.type === 'tropical-floral'
     );
     const formalPattern = patternedPieces.find(
       (p) => p.type === 'herringbone' || p.type === 'vertical-stripes'
@@ -1225,26 +1756,27 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
 
     const isFormalContext =
       shoesType === 'dress-shoes' ||
-      (outerType === 'blazer' && bottomsType === 'wool-trousers');
+      (outerType === 'blazer' && bottomsType === 'wool-trousers') ||
+      isTieOrBow;
 
     if (casualPattern && isFormalContext) {
-      score -= 20;
+      score -= casualPattern.type === 'tropical-floral' ? 24 : 20;
       hasPatternClash = true;
       flaggedPatternSlots.add(casualPattern.slot);
       insights.push({
         id: 'pattern-formality',
         label: 'Pattern Formality Clash',
-        status: 'warn',
-        detail: `${casualPattern.meta.label} leans distinctly casual next to formal tailoring or Dress Shoes—switch to fine Vertical Stripes, Herringbone, or Solid, or dress down footwear to Boots/Loafers.`,
+        status: casualPattern.type === 'tropical-floral' ? 'fail' : 'warn',
+        detail: `${casualPattern.meta.label} leans distinctly casual next to formal tailoring, ties, or Dress Shoes—switch to fine Vertical Stripes, Herringbone, or Solid, or relax the outfit into casual summer/weekend pieces.`,
       });
-    } else if (formalPattern && bottomsType === 'shorts') {
+    } else if (formalPattern && hasShorts && bottomsType !== 'tailored-shorts') {
       score -= 10;
       flaggedPatternSlots.add(formalPattern.slot);
       insights.push({
         id: 'pattern-formality',
         label: 'Tailored Pattern on Casual Shorts',
         status: 'warn',
-        detail: `${formalPattern.meta.label} reads dressy beside casual Shorts—keep patterns relaxed (like Breton stripes or solid twill) for warm-weather shorts.`,
+        detail: `${formalPattern.meta.label} reads dressy beside ${getBottomsMeta(bottomsType).label}—keep patterns relaxed (like Tropical, Breton stripes, or solid twill) for casual shorts.`,
       });
     }
   }
@@ -1277,9 +1809,19 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // 8B. Belt & Watch Formality Polish
-  if (
+  if (accessories.beltStyle !== 'none' && isDrawstringShorts(bottomsType)) {
+    score -= 12;
+    hasAccessoryIssue = true;
+    insights.push({
+      id: 'belt-formality',
+      label: 'Belt on Drawstring Shorts',
+      status: 'warn',
+      detail: `${getBottomsMeta(bottomsType).label} feature an elastic drawstring waist without belt loops—turn Belt off for a natural summer drape.`,
+    });
+  } else if (
     accessories.beltStyle === 'dress-leather' &&
-    bottomsType === 'shorts'
+    hasShorts &&
+    bottomsType !== 'tailored-shorts'
   ) {
     score -= 10;
     hasAccessoryIssue = true;
@@ -1287,8 +1829,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       id: 'belt-formality',
       label: 'Dress Belt on Casual Shorts',
       status: 'warn',
-      detail:
-        'A slim dress leather belt feels overly formal on Shorts—switch to a Braided or Casual Leather belt.',
+      detail: `A slim dress leather belt feels overly formal on ${getBottomsMeta(bottomsType).label}—switch to a Braided or Casual Leather belt.`,
     });
   } else if (
     accessories.beltStyle === 'braided' &&
@@ -1319,20 +1860,24 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // 8C. Tie & Shirt Pairing Rules
-  const neckType = accessories.neckwear.type;
-  const isTieOrBow =
-    neckType === 'necktie' || neckType === 'knit-tie' || neckType === 'bow-tie';
   const neckColor = getColor(accessories.neckwear.color);
   const neckMeta = getNeckwearMeta(neckType);
   const neckPatMeta = getNeckwearPatternMeta(accessories.neckwear.pattern);
 
   if (isTieOrBow) {
-    // Formality Check: Tie requires collared dress/oxford shirt & real trousers/chinos/jeans (never T-shirt, Polo, Henley, Shorts)
+    const incompatibleMidForTie =
+      midType === 'turtleneck' ||
+      midType === 'mock-neck' ||
+      midType === 'collared-knit' ||
+      midType === 'hoodie';
+
+    // Formality Check: Tie requires collared dress/oxford shirt & real trousers/chinos/jeans
     if (
       baseType === 'tshirt' ||
       baseType === 'polo' ||
       baseType === 'henley' ||
-      bottomsType === 'shorts'
+      baseType === 'hawaiian' ||
+      hasShorts
     ) {
       score -= 22;
       hasAccessoryIssue = true;
@@ -1340,14 +1885,23 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'tie-formality',
         label: 'Tie Formality Clash',
         status: 'fail',
-        detail: `A ${neckMeta.label} needs a collared button-down (Oxford) and trousers—pairing one with a ${
-          bottomsType === 'shorts' ? 'Shorts silhouette' : getBaseMeta(baseType).label
+        detail: `A ${neckMeta.label} needs a collared button-down (Oxford) and trousers—pairing one with ${
+          hasShorts ? getBottomsMeta(bottomsType).label : `a ${getBaseMeta(baseType).label}`
         } breaks menswear structure.`,
+      });
+    } else if (incompatibleMidForTie) {
+      score -= 18;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'tie-formality',
+        label: 'Tie & Mid-Layer Clash',
+        status: 'fail',
+        detail: `A ${neckMeta.label} cannot sit cleanly under a ${getMidMeta(midType).label}—switch to an open Cardigan, Sweater Vest, Crewneck, or remove the tie.`,
       });
     } else if (
       (neckType === 'necktie' || neckType === 'bow-tie') &&
       (outerType === 'bomber' || outerType === 'denim-jacket') &&
-      shoesType === 'sneakers'
+      (shoesType === 'sneakers' || shoesType === 'chunky-sneakers')
     ) {
       score -= 10;
       hasAccessoryIssue = true;
@@ -1372,7 +1926,8 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     } else if (
       neckColor.value <= topColor.value - 14 &&
       baseType === 'oxford' &&
-      bottomsType !== 'shorts'
+      !hasShorts &&
+      !incompatibleMidForTie
     ) {
       insights.push({
         id: 'tie-contrast',
@@ -1510,7 +2065,9 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
 
   // Determine harmony label & verdict
   let harmonyType = 'Neutral Foundation';
-  if (isAllBlack) {
+  if (hasNeonIssue) {
+    harmonyType = 'Over-Saturated / Neon';
+  } else if (isAllBlack) {
     harmonyType = 'All-Black Monochrome';
   } else if (isAllAchromatic) {
     harmonyType = 'Achromatic Minimalist';
@@ -1549,23 +2106,29 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     verdictTone = 'good';
     verdict = hasComplementaryAccent ? 'Confident Contrast' : 'Solid Everyday Match';
     summary =
-      hasSpecificClash || hasPatternClash || hasAccessoryIssue
+      hasNeonIssue
+        ? 'The overall palette works, though softening high-chroma saturation will make it read much more refined.'
+        : hasSpecificClash || hasPatternClash || hasAccessoryIssue
         ? 'Mostly cohesive, though one subtle pairing tension could be polished with a quick swap.'
         : 'Wearable and well-grounded with room to sharpen contrast or unify undertones even further.';
   } else if (score >= 52) {
     verdictTone = 'caution';
-    verdict = 'Needs Balance';
+    verdict = hasNeonIssue ? 'Too Bright / Needs Muting' : 'Needs Balance';
     summary =
-      hasAccessoryIssue
+      hasNeonIssue
+        ? 'High-saturation or neon pigments overwhelm menswear balance—swap to a muted menswear alternative in the same hue family.'
+        : hasAccessoryIssue
         ? 'An accessory clash (leather, tie formality, or pocket square duplication) pulls the look off balance—one quick tweak fixes it.'
         : hasPatternClash
         ? 'Competing pattern scales or pattern overload soften the look—grounding one slot in a solid will lock it in.'
         : 'A few competing values or undertone mismatches soften the look—one targeted swap will lock it in.';
   } else {
     verdictTone = 'clash';
-    verdict = 'Clashing / Too Busy';
+    verdict = hasNeonIssue ? 'Neon Clash / Over-Saturated' : 'Clashing / Too Busy';
     summary =
-      hasPatternClash
+      hasNeonIssue
+        ? 'Overly neon or high-saturation tones fight for visual dominance—dial chroma back into refined muted shades and anchor with neutrals.'
+        : hasPatternClash
         ? 'Too many bold patterns or clashing tones compete at once. Anchor at least two layers in solid neutrals.'
         : 'Too many competing focal points or clashing undertones fight for attention. Anchor 2+ pieces with neutrals.';
   }
@@ -1600,6 +2163,9 @@ function describeSwapReason(
   const beforeIds = new Set(before.insights.filter((i) => i.status === 'fail' || i.status === 'warn').map((i) => i.id));
   const afterIds = new Set(after.insights.filter((i) => i.status === 'fail' || i.status === 'warn').map((i) => i.id));
 
+  if (beforeIds.has('saturation-neon') && !afterIds.has('saturation-neon')) {
+    return `Softens overly bright ${fromColor.shortName} into refined, muted ${toColor.shortName} for effortless menswear wearability.`;
+  }
   if (beforeIds.has('neutral-anchor') && !afterIds.has('neutral-anchor')) {
     return `Replaces competing ${fromColor.shortName} with neutral ${toColor.shortName} so the remaining accent stands out cleanly.`;
   }
@@ -1808,13 +2374,21 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
     for (const slot of prioritizedSlots) {
       const currentId = getSlotColorId(outfit, slot);
       const currentColor = getColor(currentId);
+      const currentSat = classifySaturation(getColorHsl(currentColor));
+      const isLoudCurrent = currentSat === 'neon' || currentSat === 'high-sat';
+      const mutedAltIds = isLoudCurrent
+        ? new Set(findMutedMenswearAlternatives(currentColor, slot, 4).map((c) => c.id))
+        : null;
 
-      // Test realistic colors for this slot
+      // Test realistic colors for this slot (plus muted hue-matched alternatives for neon custom colors)
       const realisticPool = GARMENT_COLORS.filter(
-        (c) => c.id !== currentId && c.commonSlots.includes(slot)
+        (c) =>
+          c.id !== currentId &&
+          (c.commonSlots.includes(slot) || (mutedAltIds !== null && mutedAltIds.has(c.id)))
       );
 
       let bestForSlot: QuickSwap | null = null;
+      let bestRankScore = -1;
 
       for (const candidateColor of realisticPool) {
         const testOutfit: OutfitState = {
@@ -1825,25 +2399,18 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
         const gain = testEval.score - core.score;
 
         if (gain >= 6) {
-          // Prefer true neutral fixes when scores tie; for belt/shoe leather fixes, strongly prefer matching the shoe/belt leather
+          // Prefer true neutral fixes when scores tie; for loud neon colors, prefer hue-matched muted menswear swaps
           const neutralBonus = candidateColor.neutralTier === 'true' ? 4 : 0;
+          const mutedHueBonus = mutedAltIds?.has(candidateColor.id) ? 7 : 0;
           const beltShoeMatchBonus =
             (slot === 'belt' && candidateColor.id === outfit.shoes) ||
             (slot === 'shoes' && outfit.hasBelt && candidateColor.id === getSlotColorId(outfit, 'belt'))
               ? 8
               : 0;
-          const rankScore = testEval.score + neutralBonus + beltShoeMatchBonus;
+          const rankScore = testEval.score + neutralBonus + mutedHueBonus + beltShoeMatchBonus;
 
-          const currentBestRank = bestForSlot
-            ? bestForSlot.projectedScore +
-              (getColor(bestForSlot.toColorId).neutralTier === 'true' ? 4 : 0) +
-              ((slot === 'belt' && bestForSlot.toColorId === outfit.shoes) ||
-              (slot === 'shoes' && outfit.hasBelt && bestForSlot.toColorId === getSlotColorId(outfit, 'belt'))
-                ? 8
-                : 0)
-            : -1;
-
-          if (!bestForSlot || rankScore > currentBestRank) {
+          if (!bestForSlot || rankScore > bestRankScore) {
+            bestRankScore = rankScore;
             bestForSlot = {
               slot,
               fromColorId: currentId,

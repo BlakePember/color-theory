@@ -1,4 +1,4 @@
-import { OutfitState, getColor, getDefaultBeltColor } from './colors';
+import { OutfitState, getColor, getColorHsl, getDefaultBeltColor } from './colors';
 
 export type NeckwearType = 'none' | 'necktie' | 'knit-tie' | 'bow-tie' | 'scarf';
 export type NeckwearPatternType = 'solid' | 'repp-stripes' | 'micro-dot' | 'plaid';
@@ -213,17 +213,20 @@ export const METAL_FINISHES: {
 export const BELT_TONE_PRESETS: { id: string; label: string }[] = [
   { id: 'black', label: 'Black' },
   { id: 'chocolate', label: 'Dark Brown' },
+  { id: 'walnut', label: 'Walnut Suede' },
   { id: 'cognac', label: 'Cognac / Tan' },
   { id: 'camel', label: 'Suede Tan' },
   { id: 'burgundy', label: 'Oxblood' },
   { id: 'navy', label: 'Navy' },
   { id: 'olive', label: 'Olive' },
   { id: 'stone', label: 'Stone' },
+  { id: 'warm-taupe', label: 'Warm Taupe' },
 ];
 
 export const WATCH_STRAP_LEATHER_PRESETS: { id: string; label: string }[] = [
   { id: 'black', label: 'Black' },
   { id: 'chocolate', label: 'Dark Brown' },
+  { id: 'walnut', label: 'Walnut' },
   { id: 'cognac', label: 'Cognac / Tan' },
   { id: 'burgundy', label: 'Oxblood' },
   { id: 'navy', label: 'Navy' },
@@ -242,14 +245,18 @@ export const NECKWEAR_COLOR_PRESETS: string[] = [
   'burgundy',
   'navy',
   'forest-green',
+  'teal',
   'charcoal',
   'black',
+  'rust',
   'terracotta',
   'camel',
   'chocolate',
   'plum',
+  'mauve',
   'olive',
   'slate-blue',
+  'french-blue',
   'mustard',
   'cream',
   'heather-gray',
@@ -262,12 +269,16 @@ export const POCKET_SQUARE_COLOR_PRESETS: string[] = [
   'sky-blue',
   'burgundy',
   'navy',
+  'teal',
+  'rust',
   'terracotta',
+  'faded-coral',
   'camel',
   'forest-green',
   'sage',
   'mustard',
   'dusty-rose',
+  'mauve',
   'plum',
   'charcoal',
 ];
@@ -310,9 +321,20 @@ export type LeatherFamily = 'black' | 'dark-brown' | 'tan-cognac' | 'oxblood' | 
 
 export function getLeatherFamily(colorId: string): LeatherFamily {
   if (colorId === 'black' || colorId === 'charcoal') return 'black';
-  if (colorId === 'chocolate') return 'dark-brown';
-  if (colorId === 'cognac' || colorId === 'camel') return 'tan-cognac';
+  if (colorId === 'chocolate' || colorId === 'walnut') return 'dark-brown';
+  if (colorId === 'cognac' || colorId === 'camel' || colorId === 'rust') return 'tan-cognac';
   if (colorId === 'burgundy') return 'oxblood';
+  // Dynamically infer leather family for custom hex shades
+  if (colorId.startsWith('#')) {
+    const c = getColor(colorId);
+    const hsl = getColorHsl(c);
+    if (hsl.s <= 14 && hsl.l <= 26) return 'black';
+    if (c.hueFamily === 'brown-tan' || c.hueFamily === 'orange-rust') {
+      if (hsl.l <= 35) return 'dark-brown';
+      if (hsl.l <= 62 && hsl.s <= 60) return 'tan-cognac';
+    }
+    if (c.hueFamily === 'red-burgundy' && hsl.l <= 34) return 'oxblood';
+  }
   return 'non-leather';
 }
 

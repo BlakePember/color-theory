@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { OutfitState, getDefaultBeltColor, resolveGarmentTypes } from './data/colors';
+import {
+  GARMENT_COLORS,
+  OutfitState,
+  getDefaultBeltColor,
+  resolveGarmentTypes,
+} from './data/colors';
+import { TOTAL_GARMENT_SILHOUETTES } from './data/garments';
 import { BrandLogo } from './components/BrandLogo';
 import { ColorWheelTab } from './components/ColorWheelTab';
 import { GuideSection, GuideTab } from './components/GuideTab';
@@ -162,7 +168,8 @@ export function App() {
             <span className="hidden sm:inline">Color, Layering &amp; Fits for Men</span>
           </div>
           <span className="font-mono text-[10px] uppercase tracking-[0.11em]">
-            MSB // 24 Garment Tones • 20 Silhouettes
+            MSB // {GARMENT_COLORS.length} Curated Tones + Full HSL •{' '}
+            {TOTAL_GARMENT_SILHOUETTES} Silhouettes
           </span>
         </div>
       </footer>

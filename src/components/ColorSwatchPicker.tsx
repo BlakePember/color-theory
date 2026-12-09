@@ -1,22 +1,25 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   ColorCategory,
   GARMENT_COLORS,
   GarmentColor,
+  GarmentSlot,
   getColor,
 } from '../data/colors';
+import { CustomColorWheel } from './CustomColorWheel';
 
 interface ColorSwatchPickerProps {
   selectedColorId: string;
   onSelect: (colorId: string) => void;
+  slot?: GarmentSlot;
   compact?: boolean;
 }
 
 type FilterOption = 'all' | 'neutrals' | 'earth' | 'cool';
 
 const FILTERS: { id: FilterOption; label: string }[] = [
-  { id: 'all', label: 'All (24)' },
+  { id: 'all', label: `All (${GARMENT_COLORS.length})` },
   { id: 'neutrals', label: 'Neutrals' },
   { id: 'earth', label: 'Earth & Warm' },
   { id: 'cool', label: 'Denim & Cool' },
@@ -41,17 +44,21 @@ function matchesFilter(color: GarmentColor, filter: FilterOption): boolean {
 export function ColorSwatchPicker({
   selectedColorId,
   onSelect,
+  slot,
   compact = false,
 }: ColorSwatchPickerProps) {
   const [filter, setFilter] = useState<FilterOption>('all');
+  const [showCustomWheel, setShowCustomWheel] = useState<boolean>(false);
   const selected = getColor(selectedColorId);
   const visibleColors = GARMENT_COLORS.filter((c) => matchesFilter(c, filter));
 
+  const isWheelOpen = showCustomWheel;
+
   return (
     <div className="space-y-3">
-      {/* Filter pills & selected metadata */}
+      {/* Filter pills, Custom Color toggle & selected metadata */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {FILTERS.map((f) => {
             const active = filter === f.id;
             return (
@@ -69,6 +76,30 @@ export function ColorSwatchPicker({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setShowCustomWheel((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              isWheelOpen || selected.isCustom
+                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                : 'border-[#DCDAD1] bg-white text-[#464540] hover:border-[#1A1A19] hover:text-[#1A1A19]'
+            }`}
+          >
+            <span
+              className="h-3 w-3 shrink-0 rounded-full border border-white/40"
+              style={{
+                background:
+                  'conic-gradient(#e04f4f, #e5a93c, #5aa85a, #3c8ce5, #9a5ae5, #e04f4f)',
+              }}
+            />
+            <span>Custom Color</span>
+            {isWheelOpen ? (
+              <ChevronUp className="h-3 w-3" />
+            ) : (
+              <ChevronDown className="h-3 w-3" />
+            )}
+          </button>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[#78756E]">
@@ -84,7 +115,16 @@ export function ColorSwatchPicker({
         </div>
       </div>
 
-      {/* Swatch Grid */}
+      {/* Expandable Full-Spectrum HSL Color Wheel */}
+      {isWheelOpen && (
+        <CustomColorWheel
+          selectedColorId={selectedColorId}
+          slot={slot}
+          onSelect={onSelect}
+        />
+      )}
+
+      {/* Curated Swatch Grid */}
       <div
         className={`grid gap-2 ${
           compact ? 'grid-cols-6 sm:grid-cols-8' : 'grid-cols-4 sm:grid-cols-6'
@@ -138,6 +178,11 @@ export function ColorSwatchPicker({
             style={{ backgroundColor: selected.hex }}
           />
           <span className="font-medium text-[#1A1A19]">{selected.name}</span>
+          {selected.isCustom && (
+            <span className="rounded-full bg-[#ECEAE4] px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-[#5E5C56]">
+              Custom HSL
+            </span>
+          )}
         </div>
         <span className="text-[11px] text-[#66645E]">{selected.fabricExample}</span>
       </div>

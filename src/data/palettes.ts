@@ -85,6 +85,29 @@ export const CURATED_PALETTES: CuratedPalette[] = [
       shoesType: 'loafers',
     },
   },
+  {
+    id: 'sc-riviera-camp',
+    name: 'Riviera Camp Collar & Linen',
+    vibe: 'Smart Casual',
+    theoryTag: 'Resort Statement + Neutral',
+    stylistNote:
+      'A Deep Teal Tropical camp-collar shirt shines effortlessly above solid Stone linen shorts and Walnut boat shoes.',
+    outfit: {
+      hasJacket: false,
+      jacket: 'navy',
+      hasMidLayer: false,
+      top: 'teal',
+      baseType: 'hawaiian',
+      hasBelt: false,
+      bottoms: 'stone',
+      bottomsType: 'linen-shorts',
+      shoes: 'walnut',
+      shoesType: 'boat-shoes',
+      patterns: {
+        top: { type: 'tropical-floral', color: 'cream' },
+      },
+    },
+  },
 
   // Earth Tones
   {
@@ -130,6 +153,30 @@ export const CURATED_PALETTES: CuratedPalette[] = [
       top: 'oatmeal',
       bottoms: 'indigo-denim',
       shoes: 'cognac',
+    },
+  },
+  {
+    id: 'et-rust-workwear',
+    name: 'Burnt Rust & Heritage Boots',
+    vibe: 'Earth Tones',
+    theoryTag: 'Warm–Cool Complement',
+    stylistNote:
+      'Deep Burnt Rust turtleneck and Walnut lace-up work boots create rich autumn contrast against Mid-Wash Denim and an Olive overshirt.',
+    outfit: {
+      hasJacket: true,
+      jacket: 'olive',
+      outerType: 'overshirt',
+      hasMidLayer: true,
+      midLayer: 'rust',
+      midType: 'turtleneck',
+      top: 'cream',
+      baseType: 'tshirt',
+      hasBelt: true,
+      belt: 'walnut',
+      bottoms: 'mid-denim',
+      bottomsType: 'jeans',
+      shoes: 'walnut',
+      shoesType: 'work-boots',
     },
   },
 

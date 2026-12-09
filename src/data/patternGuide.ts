@@ -42,10 +42,17 @@ export const PATTERN_FORMALITY_SPECTRUM: {
   example: string;
 }[] = [
   {
+    type: 'tropical-floral',
+    label: 'Tropical / Floral',
+    tier: 'Resort Casual',
+    percent: 10,
+    example: 'Hawaiian camp-collar shirts, beach linen & solid shorts',
+  },
+  {
     type: 'plaid',
     label: 'Plaid / Flannel',
     tier: 'Casual',
-    percent: 16,
+    percent: 18,
     example: 'Weekend overshirts, brushed flannel',
   },
   {

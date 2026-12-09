@@ -14,12 +14,26 @@ import {
   getDefaultPatternColor,
 } from './patterns';
 import { OutfitAccessories } from './accessories';
+import {
+  HslColor,
+  classifySaturation,
+  colorPerceptualDistance,
+  describeCustomColorName,
+  getChroma,
+  getPerceivedLightness,
+  hexToHsl,
+  inferUndertoneFromHsl,
+  isCustomHexId,
+  normalizeHex,
+  rybHueDistance,
+} from './colorMath';
 
 export type {
   BaseGarmentType,
   BottomsGarmentType,
   GarmentPatternType,
   GarmentSlot,
+  HslColor,
   MidGarmentType,
   OuterGarmentType,
   OutfitAccessories,
@@ -42,6 +56,7 @@ export type ColorCategory =
 export type HueFamily =
   | 'achromatic'
   | 'blue'
+  | 'teal'
   | 'brown-tan'
   | 'green'
   | 'red-burgundy'
@@ -68,6 +83,8 @@ export interface GarmentColor {
   hueAngle: number | null;
   commonSlots: GarmentSlot[];
   fabricExample: string;
+  /** True when dynamically synthesized from a full-spectrum custom hex */
+  isCustom?: boolean;
 }
 
 export interface OutfitState {
@@ -134,7 +151,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'brown-tan',
     hueAngle: 37,
     commonSlots: ['top', 'jacket', 'midLayer', 'bottoms'],
-    fabricExample: 'Brushed fleece crew, linen overshirt',
+    fabricExample: 'Brushed fleece crew, linen overshirt, merino turtleneck',
   },
   {
     id: 'heather-gray',
@@ -149,7 +166,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'achromatic',
     hueAngle: null,
     commonSlots: ['top', 'bottoms', 'shoes', 'jacket', 'midLayer'],
-    fabricExample: 'Loopwheel sweatshirt, flannel trousers, suede runners',
+    fabricExample: 'Loopwheel hoodie, flannel trousers, retro suede runners',
   },
   {
     id: 'charcoal',
@@ -194,13 +211,13 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'blue',
     hueAngle: 218,
     commonSlots: ['jacket', 'midLayer', 'top', 'bottoms', 'shoes', 'belt'],
-    fabricExample: 'Hopsack blazer, chore jacket, woven webbing belt',
+    fabricExample: 'Hopsack blazer, chore jacket, tailored shorts, boat shoes',
   },
 
   // Warm Neutrals & Earth Basics
   {
     id: 'stone',
-    name: 'Stone / Taupe',
+    name: 'Stone',
     shortName: 'Stone',
     hex: '#B3A99A',
     category: 'warm-neutral',
@@ -211,7 +228,22 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'brown-tan',
     hueAngle: 35,
     commonSlots: ['jacket', 'midLayer', 'top', 'bottoms', 'shoes', 'belt'],
-    fabricExample: 'Gabardine trench, wide chinos, suede belt & sneakers',
+    fabricExample: 'Gabardine trench, wide chinos, linen shorts, suede sneakers',
+  },
+  {
+    id: 'warm-taupe',
+    name: 'Warm Taupe',
+    shortName: 'Warm Taupe',
+    hex: '#9A8877',
+    category: 'warm-neutral',
+    neutralTier: 'true',
+    undertone: 'warm',
+    value: 55,
+    valueBand: 'mid',
+    hueFamily: 'brown-tan',
+    hueAngle: 29,
+    commonSlots: ['jacket', 'midLayer', 'top', 'bottoms', 'shoes', 'belt'],
+    fabricExample: 'Brushed wool trousers, suede chukkas, sweater polo',
   },
   {
     id: 'khaki',
@@ -226,7 +258,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'brown-tan',
     hueAngle: 38,
     commonSlots: ['bottoms', 'jacket', 'shoes', 'belt'],
-    fabricExample: 'Cotton twill chinos, field jacket, braided canvas belt',
+    fabricExample: 'Cotton twill chino shorts, field jacket, desert boots',
   },
   {
     id: 'camel',
@@ -241,7 +273,22 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'brown-tan',
     hueAngle: 32,
     commonSlots: ['jacket', 'midLayer', 'top', 'bottoms', 'shoes', 'belt'],
-    fabricExample: 'Wool topcoat, cashmere knit, tan suede belt & boots',
+    fabricExample: 'Wool topcoat, cashmere turtleneck, tan suede driving mocs',
+  },
+  {
+    id: 'walnut',
+    name: 'Walnut Brown',
+    shortName: 'Walnut',
+    hex: '#74513B',
+    category: 'warm-neutral',
+    neutralTier: 'wardrobe',
+    undertone: 'warm',
+    value: 36,
+    valueBand: 'dark',
+    hueFamily: 'brown-tan',
+    hueAngle: 23,
+    commonSlots: ['jacket', 'midLayer', 'bottoms', 'shoes', 'belt'],
+    fabricExample: 'Snuff suede chukkas, work boots, corduroy overshirt',
   },
   {
     id: 'chocolate',
@@ -270,8 +317,23 @@ export const GARMENT_COLORS: GarmentColor[] = [
     valueBand: 'mid',
     hueFamily: 'green',
     hueAngle: 82,
-    commonSlots: ['jacket', 'bottoms', 'top', 'shoes', 'belt'],
-    fabricExample: 'Fatigue pants, M-65 field jacket, olive webbing belt',
+    commonSlots: ['jacket', 'midLayer', 'bottoms', 'top', 'shoes', 'belt'],
+    fabricExample: 'Fatigue pants, M-65 field jacket, olive chino shorts',
+  },
+  {
+    id: 'moss',
+    name: 'Moss Green',
+    shortName: 'Moss',
+    hex: '#6A7551',
+    category: 'warm-neutral',
+    neutralTier: 'wardrobe',
+    undertone: 'warm',
+    value: 43,
+    valueBand: 'mid',
+    hueFamily: 'green',
+    hueAngle: 78,
+    commonSlots: ['jacket', 'midLayer', 'top', 'bottoms'],
+    fabricExample: 'Shetland sweater vest, brushed twill overshirt, linen shorts',
   },
 
   // Denim Classics
@@ -288,7 +350,22 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'blue',
     hueAngle: 210,
     commonSlots: ['bottoms', 'jacket'],
-    fabricExample: 'Vintage 90s straight jeans, trucker jacket',
+    fabricExample: 'Vintage 90s straight jeans, cuffed denim shorts, trucker jacket',
+  },
+  {
+    id: 'mid-denim',
+    name: 'Mid-Wash Denim',
+    shortName: 'Mid Denim',
+    hex: '#547294',
+    category: 'denim',
+    neutralTier: 'wardrobe',
+    undertone: 'cool',
+    value: 45,
+    valueBand: 'mid',
+    hueFamily: 'blue',
+    hueAngle: 212,
+    commonSlots: ['bottoms', 'jacket'],
+    fabricExample: 'Classic 501 straight jeans, washed denim overshirt',
   },
   {
     id: 'indigo-denim',
@@ -308,6 +385,21 @@ export const GARMENT_COLORS: GarmentColor[] = [
 
   // Earth & Warm Accents
   {
+    id: 'rust',
+    name: 'Burnt Rust',
+    shortName: 'Rust',
+    hex: '#9B4326',
+    category: 'earth-accent',
+    neutralTier: 'accent',
+    undertone: 'warm',
+    value: 37,
+    valueBand: 'mid',
+    hueFamily: 'orange-rust',
+    hueAngle: 15,
+    commonSlots: ['top', 'midLayer', 'jacket', 'shoes'],
+    fabricExample: 'Brushed wool turtleneck, heritage work boots, corduroy overshirt',
+  },
+  {
     id: 'terracotta',
     name: 'Terracotta',
     shortName: 'Terracotta',
@@ -320,7 +412,22 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'orange-rust',
     hueAngle: 16,
     commonSlots: ['top', 'midLayer', 'jacket'],
-    fabricExample: 'Garment-dyed overshirt, brushed Shetland knit',
+    fabricExample: 'Garment-dyed overshirt, brushed Shetland knit, camp shirt',
+  },
+  {
+    id: 'faded-coral',
+    name: 'Faded Coral',
+    shortName: 'Coral',
+    hex: '#C96D5D',
+    category: 'earth-accent',
+    neutralTier: 'accent',
+    undertone: 'warm',
+    value: 56,
+    valueBand: 'mid',
+    hueFamily: 'orange-rust',
+    hueAngle: 9,
+    commonSlots: ['top', 'bottoms'],
+    fabricExample: 'Nantucket red chino shorts, resort swim trunks, camp collar shirt',
   },
   {
     id: 'cognac',
@@ -335,7 +442,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'orange-rust',
     hueAngle: 23,
     commonSlots: ['shoes', 'jacket', 'belt'],
-    fabricExample: 'Full-grain leather boots, penny loafers, leather belt',
+    fabricExample: 'Full-grain leather boots, penny loafers, leather sandals & belt',
   },
   {
     id: 'mustard',
@@ -350,7 +457,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'yellow-ochre',
     hueAngle: 40,
     commonSlots: ['top', 'midLayer', 'jacket'],
-    fabricExample: 'Heavyweight hoodie, corduroy shirt, ribbed beanie',
+    fabricExample: 'Heavyweight hoodie, corduroy shirt, ribbed knit vest',
   },
 
   // Cool & Rich Accents
@@ -382,7 +489,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'green',
     hueAngle: 150,
     commonSlots: ['jacket', 'midLayer', 'top', 'bottoms'],
-    fabricExample: 'Waxed cotton jacket, wool crewneck, corduroys',
+    fabricExample: 'Waxed cotton jacket, wool crewneck, sweater vest, corduroys',
   },
   {
     id: 'sage',
@@ -397,7 +504,52 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'green',
     hueAngle: 98,
     commonSlots: ['top', 'jacket', 'midLayer', 'bottoms'],
-    fabricExample: 'Washed linen shirt, nylon bomber, relaxed tee',
+    fabricExample: 'Washed linen camp shirt, nylon bomber, relaxed tee',
+  },
+  {
+    id: 'teal',
+    name: 'Deep Teal',
+    shortName: 'Teal',
+    hex: '#1F5B63',
+    category: 'cool-accent',
+    neutralTier: 'accent',
+    undertone: 'cool',
+    value: 32,
+    valueBand: 'dark',
+    hueFamily: 'teal',
+    hueAngle: 187,
+    commonSlots: ['top', 'midLayer', 'jacket', 'bottoms'],
+    fabricExample: 'Tropical camp shirt, merino sweater polo, resort swim trunks',
+  },
+  {
+    id: 'seafoam',
+    name: 'Mineral Teal',
+    shortName: 'Seafoam',
+    hex: '#7AA19B',
+    category: 'cool-accent',
+    neutralTier: 'accent',
+    undertone: 'cool',
+    value: 61,
+    valueBand: 'mid',
+    hueFamily: 'teal',
+    hueAngle: 171,
+    commonSlots: ['top', 'bottoms', 'midLayer'],
+    fabricExample: 'Breezy linen shirt, resort swim trunks, lightweight knit polo',
+  },
+  {
+    id: 'french-blue',
+    name: 'French Blue',
+    shortName: 'French Blue',
+    hex: '#3B628C',
+    category: 'cool-accent',
+    neutralTier: 'accent',
+    undertone: 'cool',
+    value: 39,
+    valueBand: 'mid',
+    hueFamily: 'blue',
+    hueAngle: 211,
+    commonSlots: ['jacket', 'top', 'midLayer', 'bottoms'],
+    fabricExample: 'Workwear chore coat, knit polo, tailored summer shorts',
   },
   {
     id: 'slate-blue',
@@ -412,7 +564,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'blue',
     hueAngle: 208,
     commonSlots: ['top', 'midLayer', 'jacket'],
-    fabricExample: 'Oxford button-down, cotton-cashmere cardigan',
+    fabricExample: 'Oxford button-down, cotton-cashmere cardigan, mock neck',
   },
   {
     id: 'sky-blue',
@@ -441,8 +593,23 @@ export const GARMENT_COLORS: GarmentColor[] = [
     valueBand: 'mid',
     hueFamily: 'pink',
     hueAngle: 350,
-    commonSlots: ['top'],
-    fabricExample: 'Garment-dyed pocket tee, relaxed knit polo',
+    commonSlots: ['top', 'midLayer'],
+    fabricExample: 'Garment-dyed pocket tee, relaxed knit polo, camp shirt',
+  },
+  {
+    id: 'mauve',
+    name: 'Muted Mauve',
+    shortName: 'Mauve',
+    hex: '#8E697A',
+    category: 'cool-accent',
+    neutralTier: 'accent',
+    undertone: 'cool',
+    value: 47,
+    valueBand: 'mid',
+    hueFamily: 'purple',
+    hueAngle: 332,
+    commonSlots: ['top', 'midLayer', 'jacket'],
+    fabricExample: 'Washed heavyweight hoodie, brushed mock neck, textured tee',
   },
   {
     id: 'plum',
@@ -457,7 +624,7 @@ export const GARMENT_COLORS: GarmentColor[] = [
     hueFamily: 'purple',
     hueAngle: 310,
     commonSlots: ['top', 'midLayer', 'jacket'],
-    fabricExample: 'Brushed wool overshirt, textured evening knit',
+    fabricExample: 'Brushed wool overshirt, textured evening turtleneck',
   },
 ];
 
@@ -465,8 +632,136 @@ export const COLOR_MAP: Record<string, GarmentColor> = Object.fromEntries(
   GARMENT_COLORS.map((c) => [c.id, c])
 );
 
+const CUSTOM_COLOR_CACHE = new Map<string, GarmentColor>();
+
+function inferValueBand(value: number): ValueBand {
+  if (value >= 86) return 'very-light';
+  if (value >= 63) return 'light';
+  if (value >= 35) return 'mid';
+  if (value >= 16) return 'dark';
+  return 'very-dark';
+}
+
+function inferHueFamilyFromHsl(hsl: HslColor): HueFamily {
+  const { h, s, l } = hsl;
+  if (s <= 11 || getChroma(hsl) <= 9) return 'achromatic';
+  if (h >= 18 && h <= 46 && (s <= 45 || l <= 34)) return 'brown-tan';
+  if (h >= 342 || h < 8) {
+    return l >= 54 && s <= 65 ? 'pink' : 'red-burgundy';
+  }
+  if (h < 36) return 'orange-rust';
+  if (h < 68) return 'yellow-ochre';
+  if (h < 162) return 'green';
+  if (h < 198) return 'teal';
+  if (h < 252) return 'blue';
+  if (h < 318) return 'purple';
+  return l >= 52 ? 'pink' : 'red-burgundy';
+}
+
+export function buildCustomGarmentColor(rawHex: string): GarmentColor {
+  const hex = normalizeHex(rawHex) ?? '#666666';
+  const cached = CUSTOM_COLOR_CACHE.get(hex);
+  if (cached) return cached;
+
+  const hsl = hexToHsl(hex);
+  const value = getPerceivedLightness(hex);
+  const valueBand = inferValueBand(value);
+  const undertone = inferUndertoneFromHsl(hsl);
+  const hueFamily = inferHueFamilyFromHsl(hsl);
+  const satLevel = classifySaturation(hsl);
+  const { name, shortName } = describeCustomColorName(hsl);
+
+  let neutralTier: NeutralTier = 'accent';
+  let category: ColorCategory = undertone === 'warm' ? 'earth-accent' : 'cool-accent';
+
+  if (satLevel === 'neutral' || (hsl.s <= 18 && (hsl.l >= 84 || hsl.l <= 18))) {
+    neutralTier = 'true';
+    category = undertone === 'warm' && hsl.s > 6 ? 'warm-neutral' : 'core-neutral';
+  } else if (
+    (hueFamily === 'blue' && hsl.s <= 44 && hsl.l <= 38) ||
+    (hueFamily === 'brown-tan' && hsl.s <= 42) ||
+    (hueFamily === 'green' && hsl.h >= 65 && hsl.h <= 96 && hsl.s <= 35 && hsl.l <= 48)
+  ) {
+    neutralTier = 'wardrobe';
+    category = hueFamily === 'blue' ? 'core-neutral' : 'warm-neutral';
+  }
+
+  const satLabel =
+    satLevel === 'neon'
+      ? 'high-chroma neon pigment'
+      : satLevel === 'high-sat'
+      ? 'vivid high-saturation pigment'
+      : satLevel === 'vibrant'
+      ? 'vibrant accent shade'
+      : satLevel === 'muted'
+      ? 'wearable muted menswear shade'
+      : 'neutral-tinted custom shade';
+
+  const color: GarmentColor = {
+    id: hex,
+    name,
+    shortName,
+    hex,
+    category,
+    neutralTier,
+    undertone,
+    value,
+    valueBand,
+    hueFamily,
+    hueAngle: hueFamily === 'achromatic' ? null : hsl.h,
+    commonSlots: ['jacket', 'midLayer', 'top', 'belt', 'bottoms', 'shoes'],
+    fabricExample: `${hex} · HSL ${hsl.h}° ${hsl.s}% ${hsl.l}% (${satLabel})`,
+    isCustom: true,
+  };
+
+  CUSTOM_COLOR_CACHE.set(hex, color);
+  return color;
+}
+
 export function getColor(id: string): GarmentColor {
-  return COLOR_MAP[id] ?? GARMENT_COLORS[0];
+  if (COLOR_MAP[id]) return COLOR_MAP[id];
+  if (isCustomHexId(id)) return buildCustomGarmentColor(id);
+  const normalized = normalizeHex(id);
+  if (normalized) return buildCustomGarmentColor(normalized);
+  return GARMENT_COLORS[0];
+}
+
+export function getColorHsl(colorOrId: string | GarmentColor): HslColor {
+  const hex = typeof colorOrId === 'string' ? getColor(colorOrId).hex : colorOrId.hex;
+  return hexToHsl(hex);
+}
+
+/**
+ * Recommends the closest refined, muted menswear swatches to a custom/high-saturation color,
+ * preserving hue direction while dialing chroma down into wearable territory.
+ */
+export function findMutedMenswearAlternatives(
+  colorOrHex: string | GarmentColor,
+  slot?: GarmentSlot,
+  limit = 3
+): GarmentColor[] {
+  const target = typeof colorOrHex === 'string' ? getColor(colorOrHex) : colorOrHex;
+  const targetHsl = hexToHsl(target.hex);
+  const targetChromatic = targetHsl.s > 12;
+
+  const scored = GARMENT_COLORS.filter((c) => c.id !== target.id)
+    .map((c) => {
+      const cHsl = hexToHsl(c.hex);
+      const perceptual = colorPerceptualDistance(target.hex, c.hex);
+      const slotBonus = slot && c.commonSlots.includes(slot) ? -10 : 0;
+      if (!targetChromatic) {
+        return { color: c, dist: perceptual + cHsl.s * 3 + slotBonus };
+      }
+      const hueDiff =
+        cHsl.s <= 10 ? 95 : rybHueDistance(targetHsl.h, cHsl.h);
+      const lightDiff = Math.abs(targetHsl.l - cHsl.l);
+      // Prioritize same hue neighborhood + similar lightness, while gently favoring realistic slot shades
+      const score = hueDiff * 2.4 + lightDiff * 1.1 + perceptual * 0.22 + slotBonus;
+      return { color: c, dist: score };
+    })
+    .sort((a, b) => a.dist - b.dist);
+
+  return scored.slice(0, limit).map((item) => item.color);
 }
 
 export const CATEGORY_LABELS: Record<ColorCategory, string> = {
@@ -499,7 +794,9 @@ export function resolveGarmentTypes(outfit: OutfitState): ResolvedGarmentTypes {
   const outerType: OuterGarmentType = outfit.hasJacket
     ? outfit.outerType && outfit.outerType !== 'none'
       ? outfit.outerType
-      : outfit.jacket === 'indigo-denim' || outfit.jacket === 'light-denim'
+      : outfit.jacket === 'indigo-denim' ||
+        outfit.jacket === 'light-denim' ||
+        outfit.jacket === 'mid-denim'
       ? 'denim-jacket'
       : 'overshirt'
     : 'none';
@@ -512,11 +809,17 @@ export function resolveGarmentTypes(outfit: OutfitState): ResolvedGarmentTypes {
 
   const baseType: BaseGarmentType = outfit.baseType ?? 'tshirt';
 
+  // Map legacy 'shorts' smoothly to 'chino-shorts' if encountered
+  const rawBottoms = outfit.bottomsType as string | undefined;
   const bottomsType: BottomsGarmentType =
-    outfit.bottomsType ??
-    (outfit.bottoms === 'indigo-denim' || outfit.bottoms === 'light-denim'
-      ? 'jeans'
-      : 'chinos');
+    rawBottoms === 'shorts'
+      ? 'chino-shorts'
+      : outfit.bottomsType ??
+        (outfit.bottoms === 'indigo-denim' ||
+        outfit.bottoms === 'light-denim' ||
+        outfit.bottoms === 'mid-denim'
+          ? 'jeans'
+          : 'chinos');
 
   const shoesType: ShoesGarmentType =
     outfit.shoesType ??
@@ -532,7 +835,11 @@ export function resolveGarmentTypes(outfit: OutfitState): ResolvedGarmentTypes {
 /** Pick a classic wearable default belt color matching the outfit's shoes/bottoms */
 export function getDefaultBeltColor(outfit: OutfitState): string {
   const shoe = outfit.shoes;
-  if (['black', 'chocolate', 'cognac', 'camel', 'burgundy', 'navy', 'olive'].includes(shoe)) {
+  if (
+    ['black', 'chocolate', 'walnut', 'cognac', 'camel', 'burgundy', 'navy', 'olive'].includes(
+      shoe
+    )
+  ) {
     return shoe;
   }
   const bottoms = getColor(outfit.bottoms);
@@ -581,7 +888,8 @@ export function getSlotPattern(
 
 /** Helper to derive readable stroke & shading colors for SVG garments */
 export function getGarmentShading(hex: string, value: number) {
-  const num = parseInt(hex.replace('#', ''), 16);
+  const norm = normalizeHex(hex) ?? '#808080';
+  const num = parseInt(norm.replace('#', ''), 16);
   const r = (num >> 16) & 255;
   const g = (num >> 8) & 255;
   const b = num & 255;
@@ -594,7 +902,6 @@ export function getGarmentShading(hex: string, value: number) {
   };
 
   if (value <= 20) {
-    // Very dark (Black, Navy): lighter subtle highlight lines so seams remain crisp
     return {
       stroke: 'rgba(255, 255, 255, 0.22)',
       detail: 'rgba(255, 255, 255, 0.16)',
@@ -604,7 +911,6 @@ export function getGarmentShading(hex: string, value: number) {
     };
   }
   if (value <= 40) {
-    // Dark (Charcoal, Burgundy, Forest, Indigo, Espresso)
     return {
       stroke: 'rgba(255, 255, 255, 0.24)',
       detail: 'rgba(255, 255, 255, 0.18)',
@@ -614,7 +920,6 @@ export function getGarmentShading(hex: string, value: number) {
     };
   }
   if (value >= 84) {
-    // Very light (White, Cream, Oatmeal): crisp warm-gray outline so it pops on off-white studio background
     return {
       stroke: 'rgba(26, 26, 25, 0.24)',
       detail: 'rgba(26, 26, 25, 0.14)',
@@ -623,7 +928,6 @@ export function getGarmentShading(hex: string, value: number) {
       sole: '#D8D4CA',
     };
   }
-  // Mid tones
   return {
     stroke: 'rgba(26, 26, 25, 0.22)',
     detail: 'rgba(26, 26, 25, 0.16)',
