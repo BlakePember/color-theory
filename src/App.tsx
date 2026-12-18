@@ -5,7 +5,9 @@ import {
   getDefaultBeltColor,
   resolveGarmentTypes,
 } from './data/colors';
+import { cloneOutfitState } from './data/savedOutfits';
 import { TOTAL_GARMENT_SILHOUETTES } from './data/garments';
+import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
 import { BrandLogo } from './components/BrandLogo';
 import { ColorWheelTab } from './components/ColorWheelTab';
 import { GuideSection, GuideTab } from './components/GuideTab';
@@ -15,30 +17,72 @@ import { PalettesTab } from './components/PalettesTab';
 import { QuizTab } from './components/QuizTab';
 import { DEFAULT_SANDBOX_OUTFIT, SandboxTab } from './components/SandboxTab';
 
+export interface CategoryStat {
+  answered: number;
+  correct: number;
+}
+
+export type CategoryStatsMap = Record<QuizCategory, CategoryStat>;
+
 interface QuizStats {
   streak: number;
   bestStreak: number;
   totalAnswered: number;
   totalCorrect: number;
+  byCategory: CategoryStatsMap;
 }
 
 const STORAGE_KEY = 'mens-style-blueprint-quiz-stats-v1';
 const LEGACY_STORAGE_KEY = 'atelier-tone-quiz-stats-v1';
 
+function createEmptyCategoryStats(): CategoryStatsMap {
+  return {
+    color: { answered: 0, correct: 0 },
+    layering: { answered: 0, correct: 0 },
+    patterns: { answered: 0, correct: 0 },
+    accessories: { answered: 0, correct: 0 },
+    formalwear: { answered: 0, correct: 0 },
+  };
+}
+
+function createEmptyQuizStats(): QuizStats {
+  return {
+    streak: 0,
+    bestStreak: 0,
+    totalAnswered: 0,
+    totalCorrect: 0,
+    byCategory: createEmptyCategoryStats(),
+  };
+}
+
 function loadQuizStats(): QuizStats {
+  if (typeof window === 'undefined') return createEmptyQuizStats();
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return { streak: 0, bestStreak: 0, totalAnswered: 0, totalCorrect: 0 };
+    if (!raw) return createEmptyQuizStats();
     const parsed = JSON.parse(raw) as Partial<QuizStats>;
+    const byCategory = createEmptyCategoryStats();
+    if (parsed.byCategory && typeof parsed.byCategory === 'object') {
+      for (const cat of QUIZ_CATEGORIES) {
+        const entry = (parsed.byCategory as Record<string, Partial<CategoryStat>>)[cat.id];
+        if (entry) {
+          byCategory[cat.id] = {
+            answered: typeof entry.answered === 'number' ? entry.answered : 0,
+            correct: typeof entry.correct === 'number' ? entry.correct : 0,
+          };
+        }
+      }
+    }
     return {
       streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
       bestStreak: typeof parsed.bestStreak === 'number' ? parsed.bestStreak : 0,
       totalAnswered: typeof parsed.totalAnswered === 'number' ? parsed.totalAnswered : 0,
       totalCorrect: typeof parsed.totalCorrect === 'number' ? parsed.totalCorrect : 0,
+      byCategory,
     };
   } catch {
-    return { streak: 0, bestStreak: 0, totalAnswered: 0, totalCorrect: 0 };
+    return createEmptyQuizStats();
   }
 }
 
@@ -59,38 +103,49 @@ export function App() {
 
   const handleLoadInSandbox = (nextOutfit: OutfitState, label: string) => {
     const resolved = resolveGarmentTypes(nextOutfit);
-    setOutfit((prev) => ({
-      ...nextOutfit,
-      outerType: resolved.outerType,
-      hasMidLayer: Boolean(nextOutfit.hasMidLayer && resolved.midType !== 'none'),
-      midType: resolved.midType,
-      baseType: resolved.baseType,
-      bottomsType: resolved.bottomsType,
-      shoesType: resolved.shoesType,
-      hasBelt: nextOutfit.hasBelt ?? prev.hasBelt ?? true,
-      belt: nextOutfit.belt ?? getDefaultBeltColor(nextOutfit),
-      patterns: nextOutfit.patterns ? { ...nextOutfit.patterns } : {},
-      accessories: nextOutfit.accessories ? { ...nextOutfit.accessories } : undefined,
-    }));
+    setOutfit((prev) => {
+      const merged: OutfitState = {
+        ...nextOutfit,
+        outerType: resolved.outerType,
+        hasMidLayer: Boolean(nextOutfit.hasMidLayer && resolved.midType !== 'none'),
+        midType: resolved.midType,
+        baseType: resolved.baseType,
+        bottomsType: resolved.bottomsType,
+        shoesType: resolved.shoesType,
+        hasBelt: nextOutfit.hasBelt ?? prev.hasBelt ?? true,
+        belt: nextOutfit.belt ?? getDefaultBeltColor(nextOutfit),
+      };
+      return cloneOutfitState(merged);
+    });
     setLoadedLabel(label);
     setActiveTab('sandbox');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const handleRecordQuizAnswer = (isCorrect: boolean) => {
+  const handleRecordQuizAnswer = (category: QuizCategory, isCorrect: boolean) => {
     setQuizStats((prev) => {
       const nextStreak = isCorrect ? prev.streak + 1 : 0;
+      const prevCat = prev.byCategory[category] ?? { answered: 0, correct: 0 };
       return {
         streak: nextStreak,
         bestStreak: Math.max(prev.bestStreak, nextStreak),
         totalAnswered: prev.totalAnswered + 1,
         totalCorrect: prev.totalCorrect + (isCorrect ? 1 : 0),
+        byCategory: {
+          ...prev.byCategory,
+          [category]: {
+            answered: prevCat.answered + 1,
+            correct: prevCat.correct + (isCorrect ? 1 : 0),
+          },
+        },
       };
     });
   };
 
   const handleResetQuizStats = () => {
-    setQuizStats({ streak: 0, bestStreak: 0, totalAnswered: 0, totalCorrect: 0 });
+    setQuizStats(createEmptyQuizStats());
   };
 
   return (
@@ -110,6 +165,7 @@ export function App() {
             outfit={outfit}
             onChangeOutfit={setOutfit}
             loadedLabel={loadedLabel}
+            onSetLoadedLabel={setLoadedLabel}
             onClearLoadedLabel={() => setLoadedLabel(null)}
             onOpenPatternGuide={() => {
               setGuideSection('patterns');
@@ -155,6 +211,7 @@ export function App() {
             bestStreak={quizStats.bestStreak}
             totalAnswered={quizStats.totalAnswered}
             totalCorrect={quizStats.totalCorrect}
+            categoryStats={quizStats.byCategory}
             onRecordAnswer={handleRecordQuizAnswer}
             onResetStats={handleResetQuizStats}
             onLoadInSandbox={handleLoadInSandbox}

@@ -43,9 +43,10 @@ interface OutfitSilhouetteProps {
   activeAccessory?: AccessoryFocus | null;
   lockedSlots?: Set<GarmentSlot>;
   missingSlot?: GarmentSlot | null;
+  missingAccessory?: AccessoryFocus | null;
   onSelectSlot?: (slot: GarmentSlot) => void;
   onSelectAccessory?: (accessory: AccessoryFocus) => void;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   showLabels?: boolean;
 }
 
@@ -252,6 +253,7 @@ export function OutfitSilhouette({
   activeAccessory = null,
   lockedSlots,
   missingSlot = null,
+  missingAccessory = null,
   onSelectSlot,
   onSelectAccessory,
   size = 'lg',
@@ -308,13 +310,16 @@ export function OutfitSilhouette({
   const accCursor = accInteractive ? 'cursor-pointer' : 'cursor-default';
 
   const widthClass =
-    size === 'sm'
+    size === 'xs'
+      ? 'w-[122px]'
+      : size === 'sm'
       ? 'w-[175px]'
       : size === 'md'
       ? 'w-[220px]'
       : 'w-[255px] sm:w-[285px]';
 
   const isMissing = (slot: GarmentSlot) => missingSlot === slot;
+  const isAccMissing = (focus: AccessoryFocus) => missingAccessory === focus;
   const isActive = (slot: GarmentSlot) => activeSlot === slot;
   const isAccActive = (focus: AccessoryFocus) => activeAccessory === focus;
 
@@ -391,7 +396,7 @@ export function OutfitSilhouette({
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <svg
-        viewBox={hasHat ? '0 -58 280 490' : '0 0 280 432'}
+        viewBox={hasHat || isAccMissing('headwear') ? '0 -58 280 490' : '0 0 280 432'}
         className={`${widthClass} h-auto overflow-visible`}
         role="img"
         aria-label={`Outfit preview: ${
@@ -505,7 +510,7 @@ export function OutfitSilhouette({
         <ellipse cx="174" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
 
         {/* Subtle minimalist hanger hook (hidden when Headwear floats cleanly above collar) */}
-        {!hasHat && (
+        {!hasHat && !isAccMissing('headwear') && (
           <path
             d="M126 16 C126 10, 134 7, 140 7 C146 7, 152 10, 152 15 C152 19, 146 21, 140 23"
             fill="none"
@@ -515,10 +520,36 @@ export function OutfitSilhouette({
           />
         )}
 
+        {/* Missing Headwear Placeholder for Quiz Complete-the-Fit */}
+        {isAccMissing('headwear') && (
+          <g className="pointer-events-none">
+            <rect
+              x="104"
+              y="-46"
+              width="72"
+              height="38"
+              rx="14"
+              fill={missingFill}
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="5 3.5"
+            />
+            <circle cx="140" cy="-27" r="11" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+            <text
+              x="140"
+              y="-22.5"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+
         {/* ============================================================
             0. HEADWEAR / HATS (6 Menswear Silhouettes Floating Above Collar)
            ============================================================ */}
-        {hasHat && (
+        {hasHat && !isAccMissing('headwear') && (
           <g
             onClick={() => handleClickAccessory('headwear')}
             className={`${accCursor} transition-opacity`}
@@ -943,7 +974,31 @@ export function OutfitSilhouette({
         {/* ============================================================
             2. BELT (Dress Leather | Casual Leather | Braided + Metal Buckle)
            ============================================================ */}
-        {hasBelt && !isMissing('bottoms') && (
+        {(isMissing('belt') || isAccMissing('belt')) && !isMissing('bottoms') && (
+          <g className="pointer-events-none">
+            <rect
+              x="91"
+              y="197.5"
+              width="98"
+              height="10.5"
+              rx="2.5"
+              fill={missingFill}
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+            <circle cx="140" cy="202.8" r="10.5" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+            <text
+              x="140"
+              y="207"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[12px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+        {hasBelt && !isMissing('bottoms') && !isMissing('belt') && !isAccMissing('belt') && (
           <g
             onClick={() => handleClickAccessory('belt')}
             className={`${accCursor} transition-opacity`}
@@ -1279,6 +1334,7 @@ export function OutfitSilhouette({
             3B. NECKTIE / KNIT TIE (Layered over Shirt, UNDER Mid/Outer Layers!)
            ============================================================ */}
         {!isMissing('top') &&
+          !isAccMissing('neckwear') &&
           (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') && (
             <g
               onClick={() => handleClickAccessory('neckwear')}
@@ -1737,6 +1793,7 @@ export function OutfitSilhouette({
 
         {/* Re-draw Tie Knot cleanly on top of collar join when Mid Layer leaves collar open */}
         {!isMissing('top') &&
+          !isAccMissing('neckwear') &&
           (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') &&
           types.midType !== 'turtleneck' &&
           types.midType !== 'mock-neck' &&
@@ -1755,7 +1812,7 @@ export function OutfitSilhouette({
         {/* ============================================================
             4B. BOW TIE (Crisp Winged Butterfly Knot at Collar)
            ============================================================ */}
-        {!isMissing('top') && acc.neckwear.type === 'bow-tie' && (
+        {!isMissing('top') && !isAccMissing('neckwear') && acc.neckwear.type === 'bow-tie' && (
           <g onClick={() => handleClickAccessory('neckwear')} className={accCursor}>
             {/* Left & Right Wings */}
             <path
@@ -1973,7 +2030,28 @@ export function OutfitSilhouette({
         {/* ============================================================
             5B. POCKET SQUARE (Peeking from Blazer Left Chest Welt Pocket)
            ============================================================ */}
-        {hasPocketSquare && (
+        {isAccMissing('pocketSquare') && isTailoredJacket(types.outerType) && (
+          <g className="pointer-events-none">
+            <path
+              d="M167.5 85.4 L171.5 72.5 L176.8 78.4 L181.2 71.5 L185.2 82.8 Z"
+              fill={missingFill}
+              stroke={missingStroke}
+              strokeWidth="1.4"
+              strokeDasharray="3 2"
+              strokeLinejoin="round"
+            />
+            <circle cx="176.5" cy="74" r="9" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.15" />
+            <text
+              x="176.5"
+              y="77.8"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[11px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+        {hasPocketSquare && !isAccMissing('pocketSquare') && (
           <g
             onClick={() => handleClickAccessory('pocketSquare')}
             className={`${accCursor} transition-opacity`}
@@ -2011,7 +2089,7 @@ export function OutfitSilhouette({
         {/* ============================================================
             5C. SCARF (Draped Warm Neck Wrap Over Collar / Framing Outerwear)
            ============================================================ */}
-        {acc.neckwear.type === 'scarf' && (
+        {acc.neckwear.type === 'scarf' && !isAccMissing('neckwear') && (
           <g
             onClick={() => handleClickAccessory('neckwear')}
             className={`${accCursor} transition-opacity`}
@@ -2394,7 +2472,39 @@ export function OutfitSilhouette({
         {/* ============================================================
             7. WATCH & METAL FINISH STUDIO WRIST BADGE (Lower-Left Margin)
            ============================================================ */}
-        {hasWatch && (
+        {isAccMissing('watch') && (
+          <g transform="translate(22, 306)" className="pointer-events-none">
+            <rect
+              x="-12"
+              y="-6"
+              width="58"
+              height="92"
+              rx="8"
+              fill="#FAF9F6"
+              stroke={missingStroke}
+              strokeWidth="1.4"
+              strokeDasharray="4 3"
+            />
+            <circle cx="17" cy="34" r="13" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+            <text
+              x="17"
+              y="38.5"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
+            >
+              ?
+            </text>
+            <text
+              x="17"
+              y="72"
+              textAnchor="middle"
+              className="fill-[#7A7770] font-mono text-[6.5px] uppercase tracking-[0.08em]"
+            >
+              WATCH
+            </text>
+          </g>
+        )}
+        {hasWatch && !isAccMissing('watch') && (
           <g
             transform="translate(22, 306)"
             onClick={() => handleClickAccessory('watch')}
@@ -2484,6 +2594,96 @@ export function OutfitSilhouette({
               className="fill-[#1A1A19] font-mono text-[7px] font-semibold uppercase tracking-[0.06em]"
             >
               {watchMetalMeta.shortLabel}
+            </text>
+          </g>
+        )}
+
+        {/* Quiz Complete-the-Fit Overlays for Missing Neckwear, Mid Layer, or Outer Layer */}
+        {isAccMissing('neckwear') && (
+          <g className="pointer-events-none">
+            <path
+              d="M134 38 L146 38 L149 124 L140 138 L131 124 Z"
+              fill={missingFill}
+              fillOpacity="0.92"
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+              strokeLinejoin="round"
+            />
+            <circle cx="140" cy="84" r="12" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+            <text
+              x="140"
+              y="88.5"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+
+        {isMissing('midLayer') && (
+          <g className="pointer-events-none">
+            <rect
+              x="98"
+              y="86"
+              width="84"
+              height="44"
+              rx="10"
+              fill={missingFill}
+              fillOpacity="0.94"
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="5 3.5"
+            />
+            <text
+              x="140"
+              y="104"
+              textAnchor="middle"
+              className="fill-[#6E6B64] font-mono text-[8px] font-semibold uppercase tracking-[0.1em]"
+            >
+              MID LAYER
+            </text>
+            <text
+              x="140"
+              y="121"
+              textAnchor="middle"
+              className="fill-[#1A1A19] font-mono text-[13px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+
+        {isMissing('jacket') && (
+          <g className="pointer-events-none">
+            <rect
+              x="86"
+              y="72"
+              width="108"
+              height="46"
+              rx="10"
+              fill={missingFill}
+              fillOpacity="0.94"
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="5 3.5"
+            />
+            <text
+              x="140"
+              y="91"
+              textAnchor="middle"
+              className="fill-[#6E6B64] font-mono text-[8px] font-semibold uppercase tracking-[0.1em]"
+            >
+              OUTER LAYER
+            </text>
+            <text
+              x="140"
+              y="108"
+              textAnchor="middle"
+              className="fill-[#1A1A19] font-mono text-[13px] font-semibold"
+            >
+              ?
             </text>
           </g>
         )}

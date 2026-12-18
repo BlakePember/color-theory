@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
+  Bookmark,
+  BookmarkPlus,
   Check,
   CheckCircle2,
   Grid2x2,
@@ -75,13 +77,23 @@ import {
   generateMatchingSuggestions,
   generateRandomOutfit,
 } from '../engine/recommender';
+import {
+  OutfitOccasion,
+  SavedOutfit,
+  cloneOutfitState,
+  deleteSavedOutfit,
+  saveOutfitToWardrobe,
+  useSavedOutfits,
+} from '../data/savedOutfits';
 import { ColorSwatchPicker } from './ColorSwatchPicker';
 import { OutfitSilhouette } from './OutfitSilhouette';
+import { SaveOutfitModal, SavedOutfitsPanel } from './SavedOutfitsPanel';
 
 interface SandboxTabProps {
   outfit: OutfitState;
   onChangeOutfit: (next: OutfitState) => void;
   loadedLabel: string | null;
+  onSetLoadedLabel?: (label: string) => void;
   onClearLoadedLabel: () => void;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
@@ -276,12 +288,17 @@ export function SandboxTab({
   outfit,
   onChangeOutfit,
   loadedLabel,
+  onSetLoadedLabel,
   onClearLoadedLabel,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
   onOpenFormalwearGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
+  const savedOutfits = useSavedOutfits();
+  const [sandboxView, setSandboxView] = useState<'builder' | 'saved'>('builder');
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'garments' | 'accessories'>('garments');
   const [activeSlot, setActiveSlot] = useState<GarmentSlot>(
     types.outerType !== 'none' ? 'jacket' : 'top'
@@ -317,6 +334,25 @@ export function SandboxTab({
     onClearLoadedLabel();
     setSuggestionBanner(null);
     setCachedSuggestions(null);
+    setSavedBanner(null);
+  };
+
+  const handleSaveCurrentOutfit = (name: string, occasion?: OutfitOccasion) => {
+    const entry = saveOutfitToWardrobe(outfit, name, occasion);
+    setIsSaveModalOpen(false);
+    setSavedBanner(entry.name);
+  };
+
+  const handleLoadSavedOutfit = (entry: SavedOutfit) => {
+    setSuggestionBanner(null);
+    setCachedSuggestions(null);
+    setSavedBanner(null);
+    onChangeOutfit(cloneOutfitState(entry.outfit));
+    onSetLoadedLabel?.(entry.name);
+    setSandboxView('builder');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const toggleLock = (slot: GarmentSlot) => {
@@ -771,42 +807,102 @@ export function SandboxTab({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {sandboxView === 'builder' && (
+            <button
+              type="button"
+              onClick={handleSuggestMatch}
+              className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={handleSuggestMatch}
-            className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
+            onClick={() => setIsSaveModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>
-              {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
+            <BookmarkPlus className="h-3.5 w-3.5" />
+            <span>Save Outfit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSandboxView((v) => (v === 'saved' ? 'builder' : 'saved'))
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+              sandboxView === 'saved'
+                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+            }`}
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+            <span>Saved Outfits</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                sandboxView === 'saved'
+                  ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                  : 'bg-[#ECEAE4] text-[#1A1A19]'
+              }`}
+            >
+              {savedOutfits.length}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleRandomize}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#AEAAA0]"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            <span>Shuffle</span>
-          </button>
+          {sandboxView === 'builder' && (
+            <>
+              <button
+                type="button"
+                onClick={handleRandomize}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#AEAAA0]"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>Shuffle</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
-            title="Reset to default outfit"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Reset</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
+                title="Reset to default outfit"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Status toast for loaded palette or suggestion */}
-      {(loadedLabel || suggestionBanner) && (
+      {/* Status toast for saved outfit, loaded palette, or suggestion */}
+      {(savedBanner || loadedLabel || suggestionBanner) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-white px-4 py-2.5 text-xs text-[#3D3C38]">
-          {loadedLabel ? (
+          {savedBanner ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#3B6241]" />
+              <span>
+                Saved <strong className="font-semibold text-[#1A1A19]">{savedBanner}</strong>{' '}
+                to your wardrobe.
+              </span>
+              {sandboxView === 'builder' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedBanner(null);
+                    setSandboxView('saved');
+                  }}
+                  className="inline-flex items-center gap-0.5 font-medium text-[#1A1A19] underline decoration-[#BDB9AE] underline-offset-2 hover:decoration-[#1A1A19]"
+                >
+                  <span>View Saved Outfits</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          ) : loadedLabel ? (
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[#1A1A19]" />
               <span>
@@ -835,6 +931,7 @@ export function SandboxTab({
             onClick={() => {
               onClearLoadedLabel();
               setSuggestionBanner(null);
+              setSavedBanner(null);
             }}
             className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770] hover:text-[#1A1A19]"
           >
@@ -843,8 +940,17 @@ export function SandboxTab({
         </div>
       )}
 
-      {/* Main 12-col editorial grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {sandboxView === 'saved' ? (
+        <SavedOutfitsPanel
+          savedOutfits={savedOutfits}
+          onLoadOutfit={handleLoadSavedOutfit}
+          onDeleteOutfit={deleteSavedOutfit}
+          onBackToBuilder={() => setSandboxView('builder')}
+          onOpenSaveCurrent={() => setIsSaveModalOpen(true)}
+        />
+      ) : (
+        /* Main 12-col editorial grid */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN (7 cols): Studio Canvas + Garment Library, Pattern & Color Controls */}
         <div className="space-y-5 lg:col-span-7">
           {/* Studio Preview Card */}
@@ -1708,6 +1814,16 @@ export function SandboxTab({
           </div>
         </div>
       </div>
+      )}
+
+      {isSaveModalOpen && (
+        <SaveOutfitModal
+          outfit={outfit}
+          analysis={analysis}
+          onSave={handleSaveCurrentOutfit}
+          onClose={() => setIsSaveModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
