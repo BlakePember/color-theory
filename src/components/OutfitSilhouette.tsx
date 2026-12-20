@@ -41,6 +41,11 @@ import {
   getPatternMeta,
   isPatternSlot,
 } from '../data/patterns';
+import {
+  MannequinConfig,
+  getHairColorMeta,
+  getSkinToneMeta,
+} from '../data/mannequin';
 
 interface OutfitSilhouetteProps {
   outfit: OutfitState;
@@ -54,6 +59,7 @@ interface OutfitSilhouetteProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showLabels?: boolean;
   svgRef?: RefObject<SVGSVGElement | null>;
+  mannequin?: MannequinConfig;
 }
 
 const TEXTURE_SLOTS: GarmentSlot[] = ['jacket', 'midLayer', 'top', 'bottoms', 'shoes'];
@@ -488,6 +494,7 @@ export function OutfitSilhouette({
   size = 'lg',
   showLabels = false,
   svgRef,
+  mannequin,
 }: OutfitSilhouetteProps) {
   const uid = useId().replace(/:/g, '');
   const types = resolveGarmentTypes(outfit);
@@ -631,6 +638,25 @@ export function OutfitSilhouette({
     ((types.midType === 'sweater-vest' || isFormalMidLayer(types.midType)) &&
       !hasOuter);
   const hasShorts = isShortsType(types.bottomsType);
+  const showMannequin = Boolean(mannequin?.enabled);
+  const skinMeta =
+    showMannequin && mannequin ? getSkinToneMeta(mannequin.skinTone) : null;
+  const hairMeta =
+    showMannequin && mannequin ? getHairColorMeta(mannequin.hairColor) : null;
+  const isShortSleeveOutfit =
+    !hasOuter &&
+    showBaseSleeves &&
+    (types.baseType === 'tshirt' ||
+      types.baseType === 'polo' ||
+      types.baseType === 'hawaiian');
+  const svgViewBox =
+    showMannequin && (hasHat || isAccMissing('headwear'))
+      ? '0 -64 280 496'
+      : showMannequin
+      ? '0 -54 280 486'
+      : hasHat || isAccMissing('headwear')
+      ? '0 -58 280 490'
+      : '0 0 280 432';
 
   const labelWithPattern = (colorName: string, patType: GarmentPatternType) =>
     patType === 'solid'
@@ -649,7 +675,7 @@ export function OutfitSilhouette({
     <div className="relative flex flex-col items-center justify-center select-none">
       <svg
         ref={svgRef}
-        viewBox={hasHat || isAccMissing('headwear') ? '0 -58 280 490' : '0 0 280 432'}
+        viewBox={svgViewBox}
         className={`${widthClass} h-auto overflow-visible`}
         role="img"
         aria-label={`Outfit preview: ${
@@ -778,8 +804,8 @@ export function OutfitSilhouette({
         <ellipse cx="106" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
         <ellipse cx="174" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
 
-        {/* Subtle minimalist hanger hook (hidden when Headwear floats cleanly above collar) */}
-        {!hasHat && !isAccMissing('headwear') && (
+        {/* Subtle minimalist hanger hook (hidden when Mannequin or Headwear is active) */}
+        {!showMannequin && !hasHat && !isAccMissing('headwear') && (
           <path
             d="M126 16 C126 10, 134 7, 140 7 C146 7, 152 10, 152 15 C152 19, 146 21, 140 23"
             fill="none"
@@ -789,213 +815,61 @@ export function OutfitSilhouette({
           />
         )}
 
-        {/* Missing Headwear Placeholder for Quiz Complete-the-Fit */}
-        {isAccMissing('headwear') && (
-          <g className="pointer-events-none">
-            <rect
-              x="104"
-              y="-46"
-              width="72"
-              height="38"
-              rx="14"
-              fill={missingFill}
-              stroke={missingStroke}
-              strokeWidth="1.5"
-              strokeDasharray="5 3.5"
-            />
-            <circle cx="140" cy="-27" r="11" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
-            <text
-              x="140"
-              y="-22.5"
-              textAnchor="middle"
-              className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
-            >
-              ?
-            </text>
-          </g>
-        )}
-
         {/* ============================================================
-            0. HEADWEAR / HATS (6 Menswear Silhouettes Floating Above Collar)
+            MANNEQUIN LOWER BODY: Legs, Knees, Calves, Ankles & Insteps
+            (Rendered underneath Bottoms & Shoes so shorts/ankles/sandals reveal skin naturally)
            ============================================================ */}
-        {hasHat && !isAccMissing('headwear') && (
+        {showMannequin && skinMeta && (
           <g
-            onClick={() => handleClickAccessory('headwear')}
-            className={`${accCursor} transition-opacity`}
-            filter={`url(#${shadowId})`}
+            data-mannequin-part="legs"
+            className="pointer-events-none"
           >
-            {acc.headwear.type === 'baseball-cap' && (
+            {/* Left Leg (thigh -> knee -> calf -> ankle -> foot arch) */}
+            <path
+              d="M96 236 L126 236 L124 284 Q123 298 121 309 Q123 324 121.5 339 L119 370 Q119 378 122 384 Q124 391 120 397 L84 397 Q78 397 79 393 Q81 388 94 385 Q102 382 103 372 L100 339 Q98 324 100 309 Q98 298 97 284 Z"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.05"
+              strokeLinejoin="round"
+            />
+            {/* Right Leg (mirrored around x=140) */}
+            <path
+              d="M184 236 L154 236 L156 284 Q157 298 159 309 Q157 324 158.5 339 L161 370 Q161 378 158 384 Q156 391 160 397 L196 397 Q202 397 201 393 Q199 388 186 385 Q178 382 177 372 L180 339 Q182 324 180 309 Q182 298 183 284 Z"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.05"
+              strokeLinejoin="round"
+            />
+            {/* Subtle sculptural knee & calf shading (visible when wearing shorts) */}
+            {hasShorts && (
               <>
-                {/* 6-Panel Crown Dome */}
                 <path
-                  d="M111 -17 Q112 -43 140 -44 Q168 -43 169 -17 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
+                  d="M104 303 Q111 307 118 303 M162 303 Q169 307 176 303"
+                  fill="none"
+                  stroke={skinMeta.shadowHex}
+                  strokeWidth="1.05"
+                  strokeLinecap="round"
+                  opacity="0.65"
                 />
-                {/* Crown Squatchee Button & Panel Seams */}
-                <circle cx="140" cy="-44.5" r="2.2" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.9" />
-                <path d="M140 -43 L140 -17 M125 -40 Q123 -28 122 -17 M155 -40 Q157 -28 158 -17" fill="none" stroke={hatShade.detail} strokeWidth="0.95" />
-                {/* Curved Visor Bill */}
                 <path
-                  d="M104 -18 Q140 -11 176 -18 Q166 -4.5 140 -4 Q114 -4.5 104 -18 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                <path d="M111 -13 Q140 -7 169 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" strokeDasharray="2.5 1.5" />
-              </>
-            )}
-
-            {acc.headwear.type === 'beanie' && (
-              <>
-                {/* Ribbed Watch-Cap Dome */}
-                <path
-                  d="M114 -16 Q114 -45 140 -47 Q166 -45 166 -16 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {[122, 128, 134, 140, 146, 152, 158].map((rx) => (
-                  <path
-                    key={`bn-${rx}`}
-                    d={`M${rx} -43 Q${rx + (rx < 140 ? -1.5 : rx > 140 ? 1.5 : 0)} -31 ${rx} -20`}
-                    fill="none"
-                    stroke={hatShade.detail}
-                    strokeWidth="0.85"
-                    strokeOpacity="0.65"
-                  />
-                ))}
-                {/* Folded Ribbed Cuff Band */}
-                <rect
-                  x="110.5"
-                  y="-22.5"
-                  width="59"
-                  height="13"
-                  rx="5"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                />
-                {[118, 124, 130, 136, 142, 148, 154, 160].map((rx) => (
-                  <line key={`bnc-${rx}`} x1={rx} y1="-21.5" x2={rx} y2="-10.5" stroke={hatShade.detail} strokeWidth="0.85" strokeOpacity="0.7" />
-                ))}
-                {/* Minimal woven cuff tag */}
-                <rect x="148" y="-18.5" width="9" height="5" rx="1" fill={hatShade.highlight} fillOpacity="0.35" stroke={hatShade.detail} strokeWidth="0.7" />
-              </>
-            )}
-
-            {acc.headwear.type === 'flat-cap' && (
-              <>
-                {/* Structured Sloped Ivy / Newsboy Crown */}
-                <path
-                  d="M107 -16 Q110 -35 140 -37 Q170 -35 173 -16 Q168 -10 140 -9 Q112 -10 107 -16 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Tucked Curved Visor Peak */}
-                <path
-                  d="M111 -13 Q140 -4.5 169 -13 Q158 -7.5 140 -6.5 Q122 -7.5 111 -13 Z"
-                  fill={hatShade.shadow}
-                  stroke={hatShade.stroke}
-                  strokeWidth="1.1"
-                />
-                {/* Paneled Crown Seams & Top Button */}
-                <path d="M140 -36 L140 -12 M122 -33 Q120 -23 119 -13 M158 -33 Q160 -23 161 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" />
-                <circle cx="140" cy="-36.5" r="1.9" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.8" />
-              </>
-            )}
-
-            {acc.headwear.type === 'fedora' && (
-              <>
-                {/* Wide Swept Felt Brim */}
-                <path
-                  d="M92 -16 Q116 -21 140 -19 Q164 -21 188 -16 Q166 -7.5 140 -7.5 Q114 -7.5 92 -16 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Pinched Teardrop Felt Crown */}
-                <path
-                  d="M116 -17 L121 -43 Q131 -47.5 140 -43 Q149 -47.5 159 -43 L164 -17 Q140 -13.5 116 -17 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Crown Pinch Crease Shadows */}
-                <path d="M126 -38 Q130 -31 128 -24 M154 -38 Q150 -31 152 -24" fill="none" stroke={hatShade.detail} strokeWidth="1.15" strokeLinecap="round" />
-                {/* Contrasting Grosgrain Ribbon Hatband */}
-                <path
-                  d="M116.5 -22.5 Q140 -19 163.5 -22.5 L164 -17 Q140 -13.5 116 -17 Z"
-                  fill={hatColor.value <= 24 ? '#35373C' : '#1E1E20'}
-                  fillOpacity="0.88"
-                />
-                <path d="M116.5 -22.5 Q140 -19 163.5 -22.5" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.7" />
-              </>
-            )}
-
-            {acc.headwear.type === 'panama-hat' && (
-              <>
-                {/* Wide Sun-Shading Woven Straw Brim */}
-                <path
-                  d="M90 -16 Q115 -20 140 -18.5 Q165 -20 190 -16 Q168 -7.5 140 -7.5 Q112 -7.5 90 -16 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Pinched Straw Crown */}
-                <path
-                  d="M116 -17 L121 -42.5 Q131 -46.5 140 -42.5 Q149 -46.5 159 -42.5 L164 -17 Q140 -13.5 116 -17 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Subtle woven straw horizontal texture bands */}
-                {[-36, -31, -26].map((sy) => (
-                  <path key={`st-${sy}`} d={`M120 ${sy} Q140 ${sy + 2.5} 160 ${sy}`} fill="none" stroke={hatShade.detail} strokeWidth="0.7" strokeDasharray="2 2" />
-                ))}
-                <path d="M98 -13.5 Q140 -8.5 182 -13.5" fill="none" stroke={hatShade.detail} strokeWidth="0.75" strokeDasharray="2.5 2" />
-                {/* Classic Dark Grosgrain Ribbon Band */}
-                <path
-                  d="M116.5 -23 Q140 -19.5 163.5 -23 L164 -17 Q140 -13.5 116 -17 Z"
-                  fill="#1E2D45"
-                  fillOpacity="0.92"
+                  d="M105 312 Q111 314.5 117 312 M163 312 Q169 314.5 175 312"
+                  fill="none"
+                  stroke={skinMeta.highlightHex}
+                  strokeWidth="0.9"
+                  strokeLinecap="round"
+                  opacity="0.55"
                 />
               </>
             )}
-
-            {acc.headwear.type === 'bucket-hat' && (
-              <>
-                {/* Flat-Topped Cylindrical Crown */}
-                <path
-                  d="M115 -22 L118 -40 Q140 -42.5 162 -40 L165 -22 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Sloped Floppy Downward Brim */}
-                <path
-                  d="M115 -22 L95 -9 Q140 -3 185 -9 L165 -22 Q140 -18.5 115 -22 Z"
-                  fill={hatColor.hex}
-                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
-                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-                {/* Concentric Top-Stitched Brim Rings */}
-                <path d="M108 -17 Q140 -12 172 -17 M101 -13 Q140 -7.5 179 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.85" />
-                <path d="M118 -38 Q140 -35.5 162 -38" fill="none" stroke={hatShade.detail} strokeWidth="0.8" />
-              </>
-            )}
+            {/* Subtle inner-leg editorial contour shadow */}
+            <path
+              d="M121 290 Q119 325 117.5 372 M159 290 Q161 325 162.5 372"
+              fill="none"
+              stroke={skinMeta.shadowHex}
+              strokeWidth="1.15"
+              strokeLinecap="round"
+              opacity="0.35"
+            />
           </g>
         )}
 
@@ -1369,9 +1243,113 @@ export function OutfitSilhouette({
         </g>
 
         {/* ============================================================
+            MANNEQUIN NECK & COLLARBONE BASE (Behind Collars, Ties & Scarves)
+           ============================================================ */}
+        {showMannequin && skinMeta && (
+          <g data-mannequin-part="neck" className="pointer-events-none">
+            {/* Neck column & subtle upper-chest fill behind open necklines */}
+            <path
+              d="M128.5 10 L151.5 10 L152.5 23 Q156 29 170 34 L170 57 L110 57 L110 34 Q124 29 127.5 23 Z"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.05"
+              strokeLinejoin="round"
+            />
+            {/* Soft chin cast shadow on upper neck */}
+            <path
+              d="M129 12 Q140 20 151 12 L151.4 17 Q140 24.5 128.6 17 Z"
+              fill={skinMeta.shadowHex}
+              opacity="0.65"
+            />
+            {/* Subtle minimalist collarbone lines (peeks cleanly inside open tees / camp collars) */}
+            <path
+              d="M121 38.5 Q130 41.5 137 39.5 M159 38.5 Q150 41.5 143 39.5"
+              fill="none"
+              stroke={skinMeta.shadowHex}
+              strokeWidth="1"
+              strokeLinecap="round"
+              opacity="0.6"
+            />
+          </g>
+        )}
+
+        {/* ============================================================
             3. BASE TOP through 5C. SCARF (Wrapped in Upper Fit Proportion Transform)
            ============================================================ */}
         <g transform={topFitTransform}>
+        {/* MANNEQUIN ARMS, FOREARMS & HANDS (Tracks Top Fit & Sleeve Length cleanly) */}
+        {showMannequin && skinMeta && (
+          <g data-mannequin-part="arms" className="pointer-events-none">
+            {isShortSleeveOutfit ? (
+              <>
+                {/* Left Forearm & Minimalist Editorial Hand (emerging from short sleeve) */}
+                <path
+                  d="M54 103 L75 107 L68 140 Q66 156 64 172 L65.5 182 Q66 187 63.2 187.5 Q61 187.8 60.5 183 L59.5 178 L58 193 Q56.8 197.5 53.2 197.2 Q49.5 196.8 49 191.5 L50.5 172 Q49.5 154 51.5 136 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+                {/* Right Forearm & Minimalist Editorial Hand (mirrored around x=140) */}
+                <path
+                  d="M226 103 L205 107 L212 140 Q214 156 216 172 L214.5 182 Q214 187 216.8 187.5 Q219 187.8 219.5 183 L220.5 178 L222 193 Q223.2 197.5 226.8 197.2 Q230.5 196.8 231 191.5 L229.5 172 Q230.5 154 228.5 136 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+                {/* Subtle inner elbow contour */}
+                <path
+                  d="M55.5 131 Q61.5 134 67 131.5 M224.5 131 Q218.5 134 213 131.5"
+                  fill="none"
+                  stroke={skinMeta.shadowHex}
+                  strokeWidth="0.95"
+                  strokeLinecap="round"
+                  opacity="0.55"
+                />
+              </>
+            ) : hasOuter ? (
+              <>
+                {/* Left Wrist & Hand emerging cleanly from Outer Jacket cuff (x ≈ 53) */}
+                <path
+                  d="M46 170 L60 171 L61.5 185 Q62 190 59.2 190.5 Q57 190.8 56.5 186 L55.5 181 L54 196 Q52.8 200.5 49.2 200.2 Q45.5 199.8 45 194.5 L46 177 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+                {/* Right Wrist & Hand emerging cleanly from Outer Jacket cuff (x ≈ 227) */}
+                <path
+                  d="M234 170 L220 171 L218.5 185 Q218 190 220.8 190.5 Q223 190.8 223.5 186 L224.5 181 L226 196 Q227.2 200.5 230.8 200.2 Q234.5 199.8 235 194.5 L234 177 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+              </>
+            ) : (
+              <>
+                {/* Left Wrist & Hand emerging cleanly from Long-Sleeve Shirt/Knit cuff (x ≈ 58) */}
+                <path
+                  d="M51 164 L65 166 L66 181 Q66.5 186 63.7 186.5 Q61.5 186.8 61 182 L60 177 L58.5 192 Q57.3 196.5 53.7 196.2 Q50 195.8 49.5 190.5 L51 172 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+                {/* Right Wrist & Hand emerging cleanly from Long-Sleeve Shirt/Knit cuff (x ≈ 222) */}
+                <path
+                  d="M229 164 L215 166 L214 181 Q213.5 186 216.3 186.5 Q218.5 186.8 219 182 L220 177 L221.5 192 Q222.7 196.5 226.3 196.2 Q230 195.8 230.5 190.5 L229 172 Z"
+                  fill={skinMeta.hex}
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+              </>
+            )}
+          </g>
+        )}
+
         <g
           onClick={() => onSelectSlot?.('top')}
           className={`${slotCursor} transition-opacity`}
@@ -2408,6 +2386,293 @@ export function OutfitSilhouette({
         </g>
 
         {/* ============================================================
+            MANNEQUIN HEAD & HAIR SILHOUETTE (Clean Editorial Sculptural Form)
+            Rendered above collar/hoodie back and underneath Headwear/Hats!
+           ============================================================ */}
+        {showMannequin && skinMeta && (
+          <g data-mannequin-part="head" className="pointer-events-none">
+            {/* Minimalist Ears */}
+            <ellipse
+              cx="122.4"
+              cy="-10"
+              rx="2.6"
+              ry="5.2"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.05"
+            />
+            <ellipse
+              cx="157.6"
+              cy="-10"
+              rx="2.6"
+              ry="5.2"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.05"
+            />
+            {/* Sculptural Minimalist Head & Jaw Silhouette */}
+            <path
+              d="M123 -18 C123 -29, 130.5 -34.5, 140 -34.5 C149.5 -34.5, 157 -29, 157 -18 L156.4 -5.5 C155.8 2.8, 150.2 9, 143.6 11.7 Q140 13 136.4 11.7 C129.8 9, 124.2 2.8, 123.6 -5.5 Z"
+              fill={skinMeta.hex}
+              stroke={skinMeta.strokeHex}
+              strokeWidth="1.15"
+              strokeLinejoin="round"
+            />
+            {/* Subtle Editorial Studio Cheek / Jaw Plane Shading */}
+            <path
+              d="M150.5 -27.5 C154.5 -24.5, 156.4 -19.5, 156 -11 L155.4 -5.5 C154.8 2, 149.5 8, 143.2 10.6 Q141.5 11.3 139.8 11.5 C145.8 8.4, 150.5 2.5, 151.3 -6.5 C152 -15, 151.8 -22.5, 150.5 -27.5 Z"
+              fill={skinMeta.shadowHex}
+              opacity="0.34"
+            />
+            {/* Geometric Editorial Hair Silhouette (omitted for Bald / Minimal) */}
+            {hairMeta && hairMeta.hex ? (
+              <g data-mannequin-part="hair">
+                <path
+                  d="M122.3 -13.5 C121.2 -21, 122.8 -31, 130.5 -35 C136.2 -37.8, 145.6 -38, 151.3 -34.3 C157.4 -30.2, 158.8 -21, 157.7 -13.5 L155.7 -14 C155.3 -19.6, 153.8 -23, 151.3 -25 C147 -24, 138.8 -23.5, 131.5 -25.6 C128 -23.6, 125.2 -20.2, 124.3 -14 Z"
+                  fill={hairMeta.hex}
+                  stroke={hairMeta.strokeHex ?? hairMeta.hex}
+                  strokeWidth="1.05"
+                  strokeLinejoin="round"
+                />
+                {hairMeta.highlightHex && (
+                  <path
+                    d="M130.5 -32.6 Q140 -35.4 149.2 -32.2"
+                    fill="none"
+                    stroke={hairMeta.highlightHex}
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                    opacity="0.55"
+                  />
+                )}
+              </g>
+            ) : (
+              <path
+                d="M131 -29.5 Q138 -32.2 145.5 -30"
+                fill="none"
+                stroke={skinMeta.highlightHex}
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                opacity="0.6"
+              />
+            )}
+          </g>
+        )}
+
+        {/* Missing Headwear Placeholder for Quiz Complete-the-Fit */}
+        {isAccMissing('headwear') && (
+          <g
+            transform={showMannequin ? 'translate(0, -11)' : undefined}
+            className="pointer-events-none"
+          >
+            <rect
+              x="104"
+              y="-46"
+              width="72"
+              height="38"
+              rx="14"
+              fill={missingFill}
+              stroke={missingStroke}
+              strokeWidth="1.5"
+              strokeDasharray="5 3.5"
+            />
+            <circle cx="140" cy="-27" r="11" fill="#FFFFFF" stroke="#B5B1A6" strokeWidth="1.2" />
+            <text
+              x="140"
+              y="-22.5"
+              textAnchor="middle"
+              className="fill-[#5E5C56] font-mono text-[13px] font-semibold"
+            >
+              ?
+            </text>
+          </g>
+        )}
+
+        {/* ============================================================
+            0. HEADWEAR / HATS (6 Menswear Silhouettes — Sits Naturally on Mannequin Head)
+           ============================================================ */}
+        {hasHat && !isAccMissing('headwear') && (
+          <g
+            transform={showMannequin ? 'translate(0, -11)' : undefined}
+            onClick={() => handleClickAccessory('headwear')}
+            className={`${accCursor} transition-opacity`}
+            filter={`url(#${shadowId})`}
+          >
+            {acc.headwear.type === 'baseball-cap' && (
+              <>
+                {/* 6-Panel Crown Dome */}
+                <path
+                  d="M111 -17 Q112 -43 140 -44 Q168 -43 169 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Crown Squatchee Button & Panel Seams */}
+                <circle cx="140" cy="-44.5" r="2.2" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.9" />
+                <path d="M140 -43 L140 -17 M125 -40 Q123 -28 122 -17 M155 -40 Q157 -28 158 -17" fill="none" stroke={hatShade.detail} strokeWidth="0.95" />
+                {/* Curved Visor Bill */}
+                <path
+                  d="M104 -18 Q140 -11 176 -18 Q166 -4.5 140 -4 Q114 -4.5 104 -18 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                <path d="M111 -13 Q140 -7 169 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" strokeDasharray="2.5 1.5" />
+              </>
+            )}
+
+            {acc.headwear.type === 'beanie' && (
+              <>
+                {/* Ribbed Watch-Cap Dome */}
+                <path
+                  d="M114 -16 Q114 -45 140 -47 Q166 -45 166 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {[122, 128, 134, 140, 146, 152, 158].map((rx) => (
+                  <path
+                    key={`bn-${rx}`}
+                    d={`M${rx} -43 Q${rx + (rx < 140 ? -1.5 : rx > 140 ? 1.5 : 0)} -31 ${rx} -20`}
+                    fill="none"
+                    stroke={hatShade.detail}
+                    strokeWidth="0.85"
+                    strokeOpacity="0.65"
+                  />
+                ))}
+                {/* Folded Ribbed Cuff Band */}
+                <rect
+                  x="110.5"
+                  y="-22.5"
+                  width="59"
+                  height="13"
+                  rx="5"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                />
+                {[118, 124, 130, 136, 142, 148, 154, 160].map((rx) => (
+                  <line key={`bnc-${rx}`} x1={rx} y1="-21.5" x2={rx} y2="-10.5" stroke={hatShade.detail} strokeWidth="0.85" strokeOpacity="0.7" />
+                ))}
+                {/* Minimal woven cuff tag */}
+                <rect x="148" y="-18.5" width="9" height="5" rx="1" fill={hatShade.highlight} fillOpacity="0.35" stroke={hatShade.detail} strokeWidth="0.7" />
+              </>
+            )}
+
+            {acc.headwear.type === 'flat-cap' && (
+              <>
+                {/* Structured Sloped Ivy / Newsboy Crown */}
+                <path
+                  d="M107 -16 Q110 -35 140 -37 Q170 -35 173 -16 Q168 -10 140 -9 Q112 -10 107 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Tucked Curved Visor Peak */}
+                <path
+                  d="M111 -13 Q140 -4.5 169 -13 Q158 -7.5 140 -6.5 Q122 -7.5 111 -13 Z"
+                  fill={hatShade.shadow}
+                  stroke={hatShade.stroke}
+                  strokeWidth="1.1"
+                />
+                {/* Paneled Crown Seams & Top Button */}
+                <path d="M140 -36 L140 -12 M122 -33 Q120 -23 119 -13 M158 -33 Q160 -23 161 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.9" />
+                <circle cx="140" cy="-36.5" r="1.9" fill={hatColor.hex} stroke={hatShade.stroke} strokeWidth="0.8" />
+              </>
+            )}
+
+            {acc.headwear.type === 'fedora' && (
+              <>
+                {/* Wide Swept Felt Brim */}
+                <path
+                  d="M92 -16 Q116 -21 140 -19 Q164 -21 188 -16 Q166 -7.5 140 -7.5 Q114 -7.5 92 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Pinched Teardrop Felt Crown */}
+                <path
+                  d="M116 -17 L121 -43 Q131 -47.5 140 -43 Q149 -47.5 159 -43 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Crown Pinch Crease Shadows */}
+                <path d="M126 -38 Q130 -31 128 -24 M154 -38 Q150 -31 152 -24" fill="none" stroke={hatShade.detail} strokeWidth="1.15" strokeLinecap="round" />
+                {/* Contrasting Grosgrain Ribbon Hatband */}
+                <path
+                  d="M116.5 -22.5 Q140 -19 163.5 -22.5 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.value <= 24 ? '#35373C' : '#1E1E20'}
+                  fillOpacity="0.88"
+                />
+                <path d="M116.5 -22.5 Q140 -19 163.5 -22.5" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.7" />
+              </>
+            )}
+
+            {acc.headwear.type === 'panama-hat' && (
+              <>
+                {/* Wide Sun-Shading Woven Straw Brim */}
+                <path
+                  d="M90 -16 Q115 -20 140 -18.5 Q165 -20 190 -16 Q168 -7.5 140 -7.5 Q112 -7.5 90 -16 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Pinched Straw Crown */}
+                <path
+                  d="M116 -17 L121 -42.5 Q131 -46.5 140 -42.5 Q149 -46.5 159 -42.5 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Subtle woven straw horizontal texture bands */}
+                {[-36, -31, -26].map((sy) => (
+                  <path key={`st-${sy}`} d={`M120 ${sy} Q140 ${sy + 2.5} 160 ${sy}`} fill="none" stroke={hatShade.detail} strokeWidth="0.7" strokeDasharray="2 2" />
+                ))}
+                <path d="M98 -13.5 Q140 -8.5 182 -13.5" fill="none" stroke={hatShade.detail} strokeWidth="0.75" strokeDasharray="2.5 2" />
+                {/* Classic Dark Grosgrain Ribbon Band */}
+                <path
+                  d="M116.5 -23 Q140 -19.5 163.5 -23 L164 -17 Q140 -13.5 116 -17 Z"
+                  fill="#1E2D45"
+                  fillOpacity="0.92"
+                />
+              </>
+            )}
+
+            {acc.headwear.type === 'bucket-hat' && (
+              <>
+                {/* Flat-Topped Cylindrical Crown */}
+                <path
+                  d="M115 -22 L118 -40 Q140 -42.5 162 -40 L165 -22 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Sloped Floppy Downward Brim */}
+                <path
+                  d="M115 -22 L95 -9 Q140 -3 185 -9 L165 -22 Q140 -18.5 115 -22 Z"
+                  fill={hatColor.hex}
+                  stroke={isAccActive('headwear') ? '#1A1A19' : hatShade.stroke}
+                  strokeWidth={isAccActive('headwear') ? 2 : 1.25}
+                  strokeLinejoin="round"
+                />
+                {/* Concentric Top-Stitched Brim Rings */}
+                <path d="M108 -17 Q140 -12 172 -17 M101 -13 Q140 -7.5 179 -13" fill="none" stroke={hatShade.detail} strokeWidth="0.85" />
+                <path d="M118 -38 Q140 -35.5 162 -38" fill="none" stroke={hatShade.detail} strokeWidth="0.8" />
+              </>
+            )}
+          </g>
+        )}
+
+        {/* ============================================================
             6. SHOES (10 Menswear Silhouettes)
            ============================================================ */}
         <g
@@ -2966,7 +3231,7 @@ export function OutfitSilhouette({
             {hasHat && (
               <SlotTag
                 x={254}
-                y={-22}
+                y={showMannequin ? -34 : -22}
                 label={getHatMeta(acc.headwear.type).shortLabel}
                 colorName={hatColor.shortName}
                 active={isAccActive('headwear')}

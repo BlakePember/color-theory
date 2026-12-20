@@ -72,6 +72,15 @@ import {
   usePersonalProfile,
 } from '../data/personalProfile';
 import {
+  MANNEQUIN_HAIR_COLORS,
+  MANNEQUIN_SKIN_TONES,
+  getHairColorMeta,
+  getSkinToneMeta,
+  inferPersonalProfileFromMannequin,
+  updateMannequinConfig,
+  useMannequinConfig,
+} from '../data/mannequin';
+import {
   ClosetItem,
   addClosetItem,
   addSandboxSlotToCloset,
@@ -356,6 +365,23 @@ export function SandboxTab({
   const savedOutfits = useSavedOutfits();
   const closetItems = useClosetItems();
   const personalProfile = usePersonalProfile();
+  const mannequin = useMannequinConfig();
+  const activeSkinMeta = useMemo(
+    () => getSkinToneMeta(mannequin.skinTone),
+    [mannequin.skinTone]
+  );
+  const activeHairMeta = useMemo(
+    () => getHairColorMeta(mannequin.hairColor),
+    [mannequin.hairColor]
+  );
+  const inferredPersonalFromMannequin = useMemo(
+    () => inferPersonalProfileFromMannequin(mannequin.skinTone, mannequin.hairColor),
+    [mannequin.skinTone, mannequin.hairColor]
+  );
+  const isPersonalSyncedWithMannequin =
+    personalProfile.enabled &&
+    personalProfile.undertone === inferredPersonalFromMannequin.undertone &&
+    personalProfile.contrast === inferredPersonalFromMannequin.contrast;
   const silhouetteSvgRef = useRef<SVGSVGElement | null>(null);
 
   const [localEditingOutfitId, setLocalEditingOutfitId] = useState<string | null>(null);
@@ -783,6 +809,24 @@ export function SandboxTab({
     });
   };
 
+  const handleSyncPersonalizeFromMannequin = () => {
+    const inferred = inferPersonalProfileFromMannequin(
+      mannequin.skinTone,
+      mannequin.hairColor
+    );
+    updatePersonalProfile({
+      enabled: true,
+      undertone: inferred.undertone,
+      contrast: inferred.contrast,
+    });
+    const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+    setActionToast({
+      message: `Synced Personalize profile to ${cap(inferred.undertone)} Undertone · ${cap(
+        inferred.contrast
+      )} Contrast based on ${activeSkinMeta.shortLabel} skin & ${activeHairMeta.shortLabel} hair.`,
+    });
+  };
+
   const handleExportFitCard = async () => {
     if (!silhouetteSvgRef.current || exportingPng) return;
     try {
@@ -791,10 +835,13 @@ export function SandboxTab({
         silhouetteSvgRef.current,
         outfit,
         analysis,
-        loadedLabel ?? undefined
+        loadedLabel ?? undefined,
+        mannequin
       );
       setActionToast({
-        message: 'Exported editorial Fit Card PNG with live silhouette, hex swatches & verdict.',
+        message: mannequin.enabled
+          ? 'Exported editorial Fit Card PNG with mannequin preview, hex swatches & verdict.'
+          : 'Exported editorial Fit Card PNG with live silhouette, hex swatches & verdict.',
       });
     } catch {
       setActionToast({
@@ -1673,6 +1720,115 @@ export function SandboxTab({
                   })}
                 </div>
               </div>
+
+              {/* Synchronized Mannequin Skin Tone & Hair Color Controls */}
+              <div className="border-t border-[#ECEAE4] pt-3 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Studio Mannequin Appearance
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMannequinConfig({ enabled: !mannequin.enabled })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-2.5 py-0.5 text-[10.5px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          mannequin.enabled ? 'bg-[#3B6241]' : 'bg-[#C4C0B5]'
+                        }`}
+                      />
+                      <span>Mannequin: {mannequin.enabled ? 'On' : 'Off'}</span>
+                    </button>
+                  </div>
+
+                  {isPersonalSyncedWithMannequin ? (
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.07em] text-[#28472D]">
+                      <Check className="h-3 w-3" />
+                      <span>Profile synced</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSyncPersonalizeFromMannequin}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[10.5px] font-medium text-[#28472D] transition hover:border-[#28472D]"
+                    >
+                      <Sparkles className="h-2.5 w-2.5" />
+                      <span>
+                        Match to Skin &amp; Hair (
+                        {inferredPersonalFromMannequin.undertone[0].toUpperCase() +
+                          inferredPersonalFromMannequin.undertone.slice(1)}{' '}
+                        ·{' '}
+                        {inferredPersonalFromMannequin.contrast[0].toUpperCase() +
+                          inferredPersonalFromMannequin.contrast.slice(1)}
+                        )
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                      Skin: {activeSkinMeta.shortLabel}
+                    </span>
+                    {MANNEQUIN_SKIN_TONES.map((tone) => {
+                      const active = mannequin.skinTone === tone.id;
+                      return (
+                        <button
+                          key={`pers-skin-${tone.id}`}
+                          type="button"
+                          title={tone.label}
+                          aria-label={`Skin tone: ${tone.label}`}
+                          onClick={() =>
+                            updateMannequinConfig({ enabled: true, skinTone: tone.id })
+                          }
+                          className={`h-5 w-5 rounded-full border transition-transform hover:scale-110 ${
+                            active
+                              ? 'border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                              : 'border-[#1A1A19]/20'
+                          }`}
+                          style={{ backgroundColor: tone.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                      Hair: {activeHairMeta.shortLabel}
+                    </span>
+                    {MANNEQUIN_HAIR_COLORS.map((hair) => {
+                      const active = mannequin.hairColor === hair.id;
+                      return (
+                        <button
+                          key={`pers-hair-${hair.id}`}
+                          type="button"
+                          title={hair.label}
+                          aria-label={`Hair color: ${hair.label}`}
+                          onClick={() =>
+                            updateMannequinConfig({ enabled: true, hairColor: hair.id })
+                          }
+                          className={`relative flex h-5 w-5 items-center justify-center rounded-full border transition-transform hover:scale-110 ${
+                            active
+                              ? 'border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                              : 'border-[#1A1A19]/20'
+                          }`}
+                          style={{
+                            backgroundColor: hair.hex ?? '#F5F4F0',
+                          }}
+                        >
+                          {hair.hex === null && (
+                            <span className="h-[1.5px] w-3.5 -rotate-45 rounded-full bg-[#7A7770]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1820,8 +1976,131 @@ export function SandboxTab({
                   />
                   <span>Belt: {hasBelt ? 'On' : 'Off'}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateMannequinConfig({ enabled: !mannequin.enabled })
+                  }
+                  title="Toggle minimalist model figure underneath garments to judge colors against skin tones"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    mannequin.enabled
+                      ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                      : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#1A1A19] hover:border-[#C7C4BA]'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      mannequin.enabled ? 'bg-[#8FD19E]' : 'bg-[#C4C0B5]'
+                    }`}
+                  />
+                  <span>Mannequin: {mannequin.enabled ? 'On' : 'Off'}</span>
+                </button>
               </div>
             </div>
+
+            {/* Compact Skin Tone & Hair Color Swatch Row (visible when Mannequin is active) */}
+            {mannequin.enabled && (
+              <div className="mt-3 rounded-xl border border-[#EAE8E1] bg-[#FAF9F6] px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+                  {/* Skin Tone Swatches */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      Skin
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {MANNEQUIN_SKIN_TONES.map((tone) => {
+                        const active = mannequin.skinTone === tone.id;
+                        return (
+                          <button
+                            key={tone.id}
+                            type="button"
+                            title={tone.label}
+                            aria-label={`Mannequin skin tone: ${tone.label}`}
+                            aria-pressed={active}
+                            onClick={() => updateMannequinConfig({ skinTone: tone.id })}
+                            className={`h-5 w-5 rounded-full border transition-transform hover:scale-110 ${
+                              active
+                                ? 'border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                : 'border-[#1A1A19]/20'
+                            }`}
+                            style={{ backgroundColor: tone.hex }}
+                          />
+                        );
+                      })}
+                    </div>
+                    <span className="ml-0.5 text-[11px] font-medium text-[#3D3C38]">
+                      {activeSkinMeta.label}
+                    </span>
+                  </div>
+
+                  {/* Hair Color Swatches */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      Hair
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {MANNEQUIN_HAIR_COLORS.map((hair) => {
+                        const active = mannequin.hairColor === hair.id;
+                        return (
+                          <button
+                            key={hair.id}
+                            type="button"
+                            title={hair.label}
+                            aria-label={`Mannequin hair color: ${hair.label}`}
+                            aria-pressed={active}
+                            onClick={() => updateMannequinConfig({ hairColor: hair.id })}
+                            className={`relative flex h-5 w-5 items-center justify-center rounded-full border transition-transform hover:scale-110 ${
+                              active
+                                ? 'border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                : 'border-[#1A1A19]/20'
+                            }`}
+                            style={{ backgroundColor: hair.hex ?? '#FFFFFF' }}
+                          >
+                            {hair.hex === null && (
+                              <span className="h-[1.5px] w-3.5 -rotate-45 rounded-full bg-[#7A7770]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="ml-0.5 text-[11px] font-medium text-[#3D3C38]">
+                      {activeHairMeta.shortLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Subtle One-Click Personalize Sync Row */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE8E1] pt-2 text-[11px]">
+                  <span className="text-[#66645E]">
+                    Profile match:{' '}
+                    <strong className="font-medium text-[#1A1A19]">
+                      {inferredPersonalFromMannequin.undertone[0].toUpperCase() +
+                        inferredPersonalFromMannequin.undertone.slice(1)}{' '}
+                      Undertone ·{' '}
+                      {inferredPersonalFromMannequin.contrast[0].toUpperCase() +
+                        inferredPersonalFromMannequin.contrast.slice(1)}{' '}
+                      Contrast
+                    </strong>
+                  </span>
+                  {isPersonalSyncedWithMannequin ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.07em] text-[#28472D]">
+                      <Check className="h-2.5 w-2.5" />
+                      <span>Synced to Personalize</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSyncPersonalizeFromMannequin}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
+                    >
+                      <Sparkles className="h-2.5 w-2.5 text-[#3B6241]" />
+                      <span>Sync to Personalize</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Neutral Blueprint Studio Backdrop */}
             <div className="blueprint-grid relative mt-4 flex flex-col items-center justify-center rounded-xl border border-[#DFDDD5] px-4 py-7 sm:px-10">
@@ -1833,6 +2112,7 @@ export function SandboxTab({
               <OutfitSilhouette
                 svgRef={silhouetteSvgRef}
                 outfit={outfit}
+                mannequin={mannequin}
                 activeSlot={editorMode === 'garments' ? activeSlot : null}
                 activeAccessory={editorMode === 'accessories' ? activeAccessory : null}
                 lockedSlots={lockedSlots}

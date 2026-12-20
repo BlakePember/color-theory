@@ -23,6 +23,7 @@ import {
 } from '../data/garments';
 import { getFabricMeta, getFitMeta } from '../data/fitsAndFabrics';
 import { getPatternMeta } from '../data/patterns';
+import { MannequinConfig, getSkinToneMeta } from '../data/mannequin';
 import { MatchAnalysis, VerdictTone } from '../engine/matchAnalyzer';
 
 function verdictPalette(tone: VerdictTone) {
@@ -127,7 +128,8 @@ export async function exportOutfitFitCardPng(
   svgEl: SVGSVGElement,
   outfit: OutfitState,
   analysis: MatchAnalysis,
-  title?: string
+  title?: string,
+  mannequin?: MannequinConfig
 ): Promise<void> {
   const W = 1280;
   const H = 860;
@@ -248,11 +250,14 @@ export async function exportOutfitFitCardPng(
   const drawY = boxY + padTop + (availH - drawH) / 2;
   ctx.drawImage(svgImg, drawX, drawY, drawW, drawH);
 
-  // Fit proportions footer pill inside left box
+  // Fit proportions (+ optional Mannequin skin tone) footer pill inside left box
   const fits = resolveOutfitFits(outfit);
-  const fitText = `TOP FIT: ${getFitMeta(fits.top).shortLabel.toUpperCase()}   •   BOTTOMS FIT: ${getFitMeta(
+  const mannequinSuffix = mannequin?.enabled
+    ? `   •   MODEL: ${getSkinToneMeta(mannequin.skinTone).shortLabel.toUpperCase()}`
+    : '';
+  const fitText = `TOP: ${getFitMeta(fits.top).shortLabel.toUpperCase()}   •   BOTTOMS: ${getFitMeta(
     fits.bottoms
-  ).shortLabel.toUpperCase()}`;
+  ).shortLabel.toUpperCase()}${mannequinSuffix}`;
   drawRoundedRect(ctx, boxX + 24, boxY + boxH - 46, boxW - 48, 28, 14);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
