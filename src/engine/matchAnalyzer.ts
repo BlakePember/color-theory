@@ -114,6 +114,62 @@ interface ActivePiece {
   weight: number;
 }
 
+const QUICK_SWAP_CANDIDATE_IDS = new Set<string>([
+  'white',
+  'alabaster',
+  'cream',
+  'ecru',
+  'heather-gray',
+  'pearl-grey',
+  'oxford-grey',
+  'charcoal',
+  'black',
+  'stone',
+  'sand',
+  'khaki',
+  'oatmeal',
+  'camel',
+  'tan',
+  'warm-taupe',
+  'cognac',
+  'walnut',
+  'chocolate',
+  'espresso',
+  'sky-blue',
+  'slate-blue',
+  'navy',
+  'midnight-navy',
+  'indigo-denim',
+  'mid-denim',
+  'light-denim',
+  'pitch-black-denim',
+  'ecru-denim',
+  'sage',
+  'olive',
+  'forest-green',
+  'teal',
+  'burgundy',
+  'bordeaux',
+  'terracotta',
+  'rust',
+  'burnt-sienna',
+]);
+
+function formatShadeLabel(color: GarmentColor): string {
+  if (color.isDenim && !color.name.toLowerCase().includes('denim')) {
+    return `${color.name} denim`;
+  }
+  return color.name;
+}
+
+function joinShadeList(names: string[]): string {
+  const unique = Array.from(new Set(names));
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return unique[0];
+  if (unique.length === 2) return `${unique[0]} and ${unique[1]}`;
+  return `${unique.slice(0, -1).join(', ')}, and ${unique[unique.length - 1]}`;
+}
+
 function getActivePieces(outfit: OutfitState): ActivePiece[] {
   const hasJacket = Boolean(outfit.hasJacket);
   const hasMid = Boolean(outfit.hasMidLayer);
@@ -342,22 +398,35 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  const uniquePieceShades = Array.from(
+    new Map(pieces.map((p) => [p.color.id, p.color])).values()
+  );
+  const neutralPieceShades = uniquePieceShades.filter(
+    (c) => c.neutralTier !== 'accent'
+  );
+
   if (uniqueAccentColors.length === 0) {
+    const shadeList = joinShadeList(
+      uniquePieceShades.slice(0, 3).map(formatShadeLabel)
+    );
     insights.push({
       id: 'neutral-anchor',
       label: 'Neutral Foundation',
       status: 'pass',
-      detail:
-        'Built entirely on true and wardrobe neutrals—timeless, adaptable, and effortless to wear.',
+      detail: `${shadeList} form a foundation of true and wardrobe neutrals—timeless, adaptable, and effortless to wear.`,
     });
   } else if (uniqueAccentColors.length === 1) {
     score += 3;
     const accent = uniqueAccentColors[0];
+    const anchorStr =
+      neutralPieceShades.length > 0
+        ? joinShadeList(neutralPieceShades.slice(0, 2).map(formatShadeLabel))
+        : 'neutral pieces';
     insights.push({
       id: 'neutral-anchor',
       label: 'Neutral Anchoring',
       status: 'pass',
-      detail: `${accent.shortName} acts as a single, clear focal point while neutral pieces keep the silhouette grounded.`,
+      detail: `${formatShadeLabel(accent)} (${accent.undertone} undertone) acts as a single, clear focal point while ${anchorStr} keep the silhouette grounded.`,
     });
   } else if (uniqueAccentColors.length === 2) {
     const [a, b] = uniqueAccentColors;
@@ -370,7 +439,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'neutral-anchor',
         label: 'Tonal Accent Pair',
         status: 'pass',
-        detail: `${a.shortName} and ${b.shortName} share one hue family, keeping two colored pieces cohesive.`,
+        detail: `${formatShadeLabel(a)} and ${formatShadeLabel(b)} share one hue family, keeping two colored pieces cohesive.`,
       });
     } else if (comp) {
       const pairIsNeon =
@@ -382,8 +451,8 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         label: pairIsNeon ? 'High-Chroma Complementary' : 'Muted Complementary Tension',
         status: pairIsNeon ? 'warn' : 'pass',
         detail: pairIsNeon
-          ? `${a.shortName} and ${b.shortName} sit opposite on the color wheel, but their extreme saturation turns contrast harsh—mute both tones to make the pairing wearable.`
-          : `${a.shortName} and ${b.shortName} sit opposite on the style color wheel for intentional, confident contrast.`,
+          ? `${formatShadeLabel(a)} and ${formatShadeLabel(b)} sit opposite on the color wheel, but their extreme saturation turns contrast harsh—mute both tones to make the pairing wearable.`
+          : `${formatShadeLabel(a)} (${a.undertone}) and ${formatShadeLabel(b)} (${b.undertone}) sit opposite on the style color wheel for intentional, confident contrast.`,
       });
     } else if (analog) {
       score -= 4;
@@ -391,7 +460,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'neutral-anchor',
         label: 'Analogous Pairing',
         status: 'pass',
-        detail: `${a.shortName} and ${b.shortName} sit side-by-side on the wheel, blending smoothly when grounded by neutrals.`,
+        detail: `${formatShadeLabel(a)} and ${formatShadeLabel(b)} sit side-by-side on the wheel, blending smoothly when grounded by neutrals.`,
       });
     } else {
       score -= 26;
@@ -401,7 +470,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'neutral-anchor',
         label: 'Competing Focal Points',
         status: 'fail',
-        detail: `${a.shortName} and ${b.shortName} pull attention in unrelated directions without a clear color-wheel link.`,
+        detail: `${formatShadeLabel(a)} and ${formatShadeLabel(b)} pull attention in unrelated directions without a clear color-wheel link.`,
       });
     }
   } else {
@@ -409,11 +478,14 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     score -= uniqueAccentColors.length >= 4 ? 48 : 36;
     accentHarmonyBroken = true;
     accentPieces.forEach((p) => flaggedSlots.add(p.slot));
+    const accentNames = joinShadeList(
+      uniqueAccentColors.slice(0, 3).map(formatShadeLabel)
+    );
     insights.push({
       id: 'neutral-anchor',
       label: 'Too Many Focal Points',
       status: 'fail',
-      detail: `${uniqueAccentColors.length} separate statement colors compete at once—anchor at least 2 slots with neutrals.`,
+      detail: `${uniqueAccentColors.length} separate statement shades (${accentNames}) compete at once—anchor at least 2 slots with neutrals.`,
     });
   }
 
@@ -616,35 +688,51 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     });
   }
 
-  // Rule D: Identical Double Denim (Canadian Tuxedo)
-  const isDenimColor = (id: string) =>
-    id === 'indigo-denim' || id === 'mid-denim' || id === 'light-denim';
+  // Rule D: Double Denim (all 18 denim washes supported)
+  const isDenimShade = (c: GarmentColor) =>
+    Boolean(c.isDenim || c.category === 'denim');
   const isDenimOuter =
     jacketColor &&
-    (garmentTypes.outerType === 'denim-jacket' || isDenimColor(jacketColor.id));
+    (garmentTypes.outerType === 'denim-jacket' || isDenimShade(jacketColor));
   const isDenimBottoms =
     garmentTypes.bottomsType === 'jeans' ||
     garmentTypes.bottomsType === 'denim-shorts' ||
-    isDenimColor(bottomsColor.id);
+    isDenimShade(bottomsColor);
 
   if (
     isDenimOuter &&
     isDenimBottoms &&
     jacketColor &&
-    jacketColor.id === bottomsColor.id &&
-    isDenimColor(jacketColor.id)
+    isDenimShade(jacketColor) &&
+    isDenimShade(bottomsColor)
   ) {
-    score -= 16;
-    hasSpecificClash = true;
-    flaggedSlots.add('jacket');
-    flaggedSlots.add('bottoms');
-    insights.push({
-      id: 'double-denim',
-      label: 'Identical Denim Wash',
-      status: 'warn',
-      detail:
-        'Matching the exact same denim wash on jacket and bottoms looks uniform-like—create contrast by pairing Light Wash with Charcoal, Olive, or dark Indigo.',
-    });
+    const sameWash = jacketColor.id === bottomsColor.id;
+    const sameIndigoTooClose =
+      jacketColor.denimGroup === 'indigo-blue' &&
+      bottomsColor.denimGroup === 'indigo-blue' &&
+      Math.abs(jacketColor.value - bottomsColor.value) <= 10;
+
+    if (sameWash || sameIndigoTooClose) {
+      score -= 16;
+      hasSpecificClash = true;
+      flaggedSlots.add('jacket');
+      flaggedSlots.add('bottoms');
+      insights.push({
+        id: 'double-denim',
+        label: sameWash ? 'Identical Denim Wash' : 'Too-Close Indigo Washes',
+        status: 'warn',
+        detail: sameWash
+          ? `Matching ${formatShadeLabel(jacketColor)} on both jacket and bottoms looks uniform-like—create wash contrast by pairing it with Light Wash, Pitch Black Denim, or Ecru Denim.`
+          : `${formatShadeLabel(jacketColor)} and ${formatShadeLabel(bottomsColor)} sit too close in indigo depth—separate the two washes by at least two tones for clean double denim.`,
+      });
+    } else if (Math.abs(jacketColor.value - bottomsColor.value) >= 22) {
+      insights.push({
+        id: 'double-denim',
+        label: 'Contrasted Double Denim',
+        status: 'pass',
+        detail: `Pairing ${formatShadeLabel(jacketColor)} with ${formatShadeLabel(bottomsColor)} gives clean wash separation so double denim looks intentional.`,
+      });
+    }
   }
 
   // Rule E: Identical non-black/non-navy Top + Bottoms (accidental jumpsuit)
@@ -913,16 +1001,38 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
           p.color.id === 'mustard')
     );
 
+  const warmNames = joinShadeList(
+    warmPieces.slice(0, 3).map((p) => formatShadeLabel(p.color))
+  );
+  const coolNames = joinShadeList(
+    coolPieces.slice(0, 3).map((p) => formatShadeLabel(p.color))
+  );
+  const neutralTempNames = joinShadeList(
+    pieces
+      .filter((p) => p.color.undertone === 'neutral')
+      .slice(0, 3)
+      .map((p) => formatShadeLabel(p.color))
+  );
+
   if (harshUndertoneClash || hasMuddyPastelEarth) {
     score -= 18;
     warmStrictAccents.forEach((p) => flaggedSlots.add(p.slot));
     coolStrictAccents.forEach((p) => flaggedSlots.add(p.slot));
+    const warmConflict = joinShadeList(
+      (warmStrictAccents.length > 0 ? warmStrictAccents : warmPieces)
+        .slice(0, 2)
+        .map((p) => formatShadeLabel(p.color))
+    );
+    const coolConflict = joinShadeList(
+      (coolStrictAccents.length > 0 ? coolStrictAccents : coolPieces)
+        .slice(0, 2)
+        .map((p) => formatShadeLabel(p.color))
+    );
     insights.push({
       id: 'undertones',
       label: 'Warm vs. Cool Friction',
       status: 'fail',
-      detail:
-        'Competing warm earthy pigments and cool muted tones create undertone friction—align temperature or swap one piece to a true neutral.',
+      detail: `Warm ${warmConflict} clashes with cool ${coolConflict}, creating undertone friction—align temperature or swap one piece to a true neutral.`,
     });
   } else if (hasStarkBlackOnWarmEarth) {
     score -= 24;
@@ -931,24 +1041,21 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       id: 'undertones',
       label: 'Stark Black on Warm Earth',
       status: 'warn',
-      detail:
-        'Jet Black footwear feels harsh beneath warm earth tones like Khaki or Terracotta—Espresso Brown or Cream harmonizes far better.',
+      detail: `${shoesColor.name} footwear feels stark beneath warm ${warmNames}—Espresso, Chocolate, or Cream harmonizes far better.`,
     });
   } else if (warmPieces.length > 0 && coolPieces.length === 0) {
     insights.push({
       id: 'undertones',
       label: 'Warm Undertone Alignment',
       status: 'pass',
-      detail:
-        'Consistent warm earthy undertones let every garment transition naturally without visual friction.',
+      detail: `Consistent warm undertones across ${warmNames} let every garment transition naturally without visual friction.`,
     });
   } else if (coolPieces.length > 0 && warmPieces.length === 0) {
     insights.push({
       id: 'undertones',
       label: 'Cool Undertone Alignment',
       status: 'pass',
-      detail:
-        'Crisp cool undertones keep the entire look sharp, modern, and color-accurate.',
+      detail: `Crisp cool undertones across ${coolNames} keep the entire look sharp, modern, and color-accurate.`,
     });
   } else if (warmPieces.length > 0 && coolPieces.length > 0) {
     if (hasComplementaryAccent) {
@@ -956,16 +1063,14 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         id: 'undertones',
         label: 'Balanced Warm–Cool Contrast',
         status: 'pass',
-        detail:
-          'Cool wardrobe anchors (like Navy, Indigo, or Charcoal) make warm tones pop cleanly instead of clashing.',
+        detail: `${coolNames} (cool) paired with ${warmNames} (warm) creates a balanced warm–cool contrast instead of clashing.`,
       });
     } else {
       insights.push({
         id: 'undertones',
         label: 'Mixed Undertones (Bridged)',
         status: 'info',
-        detail:
-          'Mixes warm and cool tones comfortably thanks to neutral anchors bridging the temperature shift.',
+        detail: `${coolNames} (cool) and ${warmNames} (warm) balance comfortably thanks to neutral tones bridging the temperature shift.`,
       });
     }
   } else {
@@ -973,8 +1078,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       id: 'undertones',
       label: 'Pure Neutral Temperature',
       status: 'pass',
-      detail:
-        'Achromatic tones stay completely temperature-neutral—relying purely on silhouette and contrast.',
+      detail: `${neutralTempNames || 'Achromatic tones'} stay completely temperature-neutral—relying purely on silhouette and light-to-dark contrast.`,
     });
   }
 
@@ -2719,20 +2823,28 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   let verdictTone: VerdictTone;
   let summary: string;
 
+  const majorFirstShades = Array.from(
+    new Map(
+      [...pieces.filter((p) => p.slot !== 'belt'), ...pieces.filter((p) => p.slot === 'belt')].map(
+        (p) => [p.color.id, p.color]
+      )
+    ).values()
+  );
+  const headlineShades = joinShadeList(
+    majorFirstShades.slice(0, 3).map(formatShadeLabel)
+  );
+
   if (score >= 85) {
     verdictTone = 'great';
     if (isTonalChromatic || isAllAchromatic) {
       verdict = 'Tonal & Refined';
-      summary =
-        'Cohesive color values and calm neutrality give this outfit an intentional, editorial finish.';
+      summary = `${headlineShades} build cohesive value steps and calm neutrality for an intentional, editorial finish.`;
     } else if (hasComplementaryAccent) {
       verdict = 'Bold Contrast';
-      summary =
-        'Muted color-wheel opposites create natural energy while neutral anchors keep everything wearable.';
+      summary = `${headlineShades} create a balanced warm–cool contrast while neutral grounding keeps everything wearable.`;
     } else {
       verdict = 'Clean & Balanced';
-      summary =
-        'Strong neutral grounding, clean proportions, and compatible undertones make this combo effortless.';
+      summary = `${headlineShades} combine strong neutral grounding, clean proportions, and compatible undertones effortlessly.`;
     }
   } else if (score >= 74) {
     verdictTone = 'good';
@@ -3125,11 +3237,17 @@ export function analyzeOutfit(
         ? new Set(findMutedMenswearAlternatives(currentColor, slot, 4).map((c) => c.id))
         : null;
 
-      // Test realistic colors for this slot (plus muted hue-matched alternatives for neon custom colors)
+      // Test realistic core swap shades for this slot (fast curated pool + muted hue-matched alts + active outfit leather)
+      const dynamicExtraIds = new Set<string>([
+        outfit.shoes,
+        ...(outfit.hasBelt ? [getSlotColorId(outfit, 'belt')] : []),
+      ]);
       const realisticPool = GARMENT_COLORS.filter(
         (c) =>
           c.id !== currentId &&
-          (c.commonSlots.includes(slot) || (mutedAltIds !== null && mutedAltIds.has(c.id)))
+          ((QUICK_SWAP_CANDIDATE_IDS.has(c.id) && c.commonSlots.includes(slot)) ||
+            dynamicExtraIds.has(c.id) ||
+            (mutedAltIds !== null && mutedAltIds.has(c.id)))
       );
 
       let bestForSlot: QuickSwap | null = null;

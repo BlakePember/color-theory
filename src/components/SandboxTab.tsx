@@ -806,6 +806,20 @@ export function SandboxTab({
       }
     }
 
+    // Selecting a Denim Wash swatch activates subtle Denim twill texture automatically on fabric garments
+    const pickedColor = getColor(colorId);
+    let nextFabrics = outfit.fabrics;
+    if (
+      pickedColor.isDenim &&
+      activeSlot !== 'shoes' &&
+      activeSlot !== 'belt'
+    ) {
+      nextFabrics = {
+        ...(outfit.fabrics ?? {}),
+        [activeSlot]: 'denim',
+      };
+    }
+
     const isSuitOrTux = isSuitingJacket(types.outerType);
     if (
       matchSuit &&
@@ -821,11 +835,17 @@ export function SandboxTab({
         bottoms: colorId,
         ...(syncWaistcoat ? { midLayer: colorId } : {}),
         patterns: nextPatterns,
+        fabrics: nextFabrics,
       });
       return;
     }
 
-    onChangeOutfit({ ...outfit, [activeSlot]: colorId, patterns: nextPatterns });
+    onChangeOutfit({
+      ...outfit,
+      [activeSlot]: colorId,
+      patterns: nextPatterns,
+      fabrics: nextFabrics,
+    });
   };
 
   const handleSelectPatternType = (
@@ -1071,6 +1091,10 @@ export function SandboxTab({
     : null;
   const activePrimaryColorId = getSlotColorId(outfit, activeSlot);
   const activePrimaryHex = getColor(activePrimaryColorId).hex;
+  const activeIsDenimGarment =
+    (activeSlot === 'bottoms' &&
+      (types.bottomsType === 'jeans' || types.bottomsType === 'denim-shorts')) ||
+    (activeSlot === 'jacket' && types.outerType === 'denim-jacket');
 
   const secondaryColorOptions = useMemo(() => {
     const baseList = showAllPatternColors
@@ -1081,18 +1105,18 @@ export function SandboxTab({
 
   return (
     <div className="space-y-6">
-      {/* Top editorial intro bar */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
-        <div>
+      {/* Top editorial intro bar — stacked title block above wrapping action toolbar */}
+      <div className="flex flex-col gap-4 border-b border-[#E2E0D8] pb-5">
+        <div className="max-w-3xl">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
             01 / Interactive Outfit Sandbox
           </p>
-          <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
+          <h1 className="mt-1 font-serif text-3xl leading-[1.12] tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             Compose silhouettes, patterns, and garment tones.
           </h1>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {sandboxView === 'builder' && (
             <>
               <button
@@ -2144,7 +2168,11 @@ export function SandboxTab({
                         </button>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5">
+                      <div
+                        className={`flex flex-wrap gap-1.5 ${
+                          showAllPatternColors ? 'max-h-36 overflow-y-auto pr-1' : ''
+                        }`}
+                      >
                         {secondaryColorOptions.map((cid) => {
                           const c = getColor(cid);
                           const selected = activePattern.color === cid;
@@ -2230,6 +2258,7 @@ export function SandboxTab({
                   <ColorSwatchPicker
                     selectedColorId={activePrimaryColorId}
                     slot={activeSlot}
+                    isDenimGarment={activeIsDenimGarment}
                     onSelect={handleSelectColor}
                   />
                 </div>

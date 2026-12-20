@@ -432,6 +432,11 @@ export function ClosetPanel({
               <ColorSwatchPicker
                 selectedColorId={formColor}
                 onSelect={setFormColor}
+                isDenimGarment={
+                  formType === 'jeans' ||
+                  formType === 'denim-shorts' ||
+                  formType === 'denim-jacket'
+                }
                 compact
               />
             </div>

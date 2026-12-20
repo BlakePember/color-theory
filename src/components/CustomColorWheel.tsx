@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookmarkPlus, Check, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { BookmarkPlus, Check, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
 import {
   GarmentSlot,
   findMutedMenswearAlternatives,
+  findNearestFashionShade,
   getColor,
 } from '../data/colors';
 import {
@@ -36,7 +37,10 @@ export function CustomColorWheel({
   const [sat, setSat] = useState(initialHsl.s);
   const [light, setLight] = useState(initialHsl.l);
   const [hexDraft, setHexDraft] = useState(selected.hex);
-  const [saveName, setSaveName] = useState('');
+  const [saveName, setSaveName] = useState(
+    () => findNearestFashionShade(selected.hex).shade.name
+  );
+  const [hasCustomNameEdit, setHasCustomNameEdit] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -52,6 +56,22 @@ export function CustomColorWheel({
   }, [selected.hex]);
 
   const activeHex = useMemo(() => hslToHex(hue, sat, light), [hue, sat, light]);
+  const nearestShade = useMemo(
+    () => findNearestFashionShade(activeHex),
+    [activeHex]
+  );
+
+  // Keep Save Color name pre-filled with the nearest fashion shade until manually edited
+  useEffect(() => {
+    if (!hasCustomNameEdit) {
+      setSaveName(nearestShade.shade.name);
+    }
+  }, [nearestShade.shade.name, hasCustomNameEdit]);
+
+  const nearestUndertoneLabel =
+    nearestShade.shade.undertone.charAt(0).toUpperCase() +
+    nearestShade.shade.undertone.slice(1);
+
   const satLevel = useMemo(
     () => classifySaturation({ h: hue, s: sat, l: light }),
     [hue, sat, light]
@@ -354,36 +374,82 @@ export function CustomColorWheel({
         </div>
       </div>
 
-      {/* Save Custom Color to localStorage */}
+      {/* Live Fabric Shade Identifier Badge */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E0D8] bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Tag className="h-3.5 w-3.5 shrink-0 text-[#7A7770]" />
+          <span
+            className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+            style={{ backgroundColor: nearestShade.shade.hex }}
+          />
+          <span className="text-[#5E5C56]">
+            Nearest Shade:{' '}
+            <strong className="font-semibold text-[#1A1A19]">
+              {nearestShade.shade.name}
+            </strong>{' '}
+            ·{' '}
+            <span className="font-medium text-[#3F3E39]">
+              {nearestShade.familyLabel}
+            </span>{' '}
+            ·{' '}
+            <span
+              className={`inline-flex rounded-full border px-1.5 py-[0.5px] font-mono text-[9.5px] font-medium ${
+                nearestShade.shade.undertone === 'warm'
+                  ? 'border-[#E6CEB2] bg-[#FAF0E3] text-[#7D4B1A]'
+                  : nearestShade.shade.undertone === 'cool'
+                  ? 'border-[#C7D5E2] bg-[#EDF2F7] text-[#264663]'
+                  : 'border-[#DCDAD1] bg-[#F1F0EB] text-[#55534D]'
+              }`}
+            >
+              {nearestUndertoneLabel}
+            </span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onSelect(nearestShade.shade.id)}
+          className="shrink-0 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-2.5 py-0.5 text-[10.5px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+        >
+          Use Exact Shade
+        </button>
+      </div>
+
+      {/* Save Custom Color to localStorage (pre-filled with nearest fashion shade name) */}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EAE8E1] pt-3">
         <input
           type="text"
           value={saveName}
           maxLength={32}
-          placeholder="Optional name (e.g., My Olive Jacket)"
-          onChange={(e) => setSaveName(e.target.value)}
+          placeholder={`e.g. ${nearestShade.shade.name}`}
+          onChange={(e) => {
+            setSaveName(e.target.value);
+            setHasCustomNameEdit(e.target.value.trim().length > 0);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              const saved = saveCustomColor(activeHex, saveName);
+              const finalName = saveName.trim() || nearestShade.shade.name;
+              const saved = saveCustomColor(activeHex, finalName);
               if (saved) {
                 onSelect(saved.hex);
-                setSaveName('');
+                setHasCustomNameEdit(false);
                 setJustSaved(true);
                 window.setTimeout(() => setJustSaved(false), 1600);
               }
             }
           }}
           className="min-w-[160px] flex-1 rounded-lg border border-[#DFDDD5] bg-white px-2.5 py-1.5 text-xs text-[#1A1A19] placeholder:text-[#9A978E] focus:border-[#1A1A19] focus:outline-none"
-          aria-label="Optional name for saved custom color"
+          aria-label="Name for saved custom color"
         />
         <button
           type="button"
           onClick={() => {
-            const saved = saveCustomColor(activeHex, saveName);
+            const finalName = saveName.trim() || nearestShade.shade.name;
+            const saved = saveCustomColor(activeHex, finalName);
             if (saved) {
               onSelect(saved.hex);
-              setSaveName('');
+              setHasCustomNameEdit(false);
               setJustSaved(true);
               window.setTimeout(() => setJustSaved(false), 1600);
             }

@@ -294,3 +294,42 @@ export function colorPerceptualDistance(hexA: string, hexB: string): number {
       (2 + (255 - rMean) / 256) * db * db
   );
 }
+
+/** Converts sRGB hex to CIE L*a*b* (D65) for accurate Fabric Shade Identifier matching */
+export function hexToLab(hex: string): { l: number; a: number; b: number } {
+  const { r, g, b } = hexToRgb(hex);
+  const toLinear = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const rl = toLinear(r);
+  const gl = toLinear(g);
+  const bl = toLinear(b);
+
+  const x = (rl * 0.4124564 + gl * 0.3575761 + bl * 0.1804375) / 0.95047;
+  const y = rl * 0.2126729 + gl * 0.7151522 + bl * 0.072175;
+  const z = (rl * 0.0193339 + gl * 0.119192 + bl * 0.9503041) / 1.08883;
+
+  const f = (t: number) =>
+    t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+
+  const fx = f(x);
+  const fy = f(y);
+  const fz = f(z);
+
+  return {
+    l: 116 * fy - 16,
+    a: 500 * (fx - fy),
+    b: 200 * (fy - fz),
+  };
+}
+
+/** Perceptual CIE ΔE distance in L*a*b* space */
+export function colorLabDistance(hexA: string, hexB: string): number {
+  const a = hexToLab(hexA);
+  const b = hexToLab(hexB);
+  const dl = a.l - b.l;
+  const da = a.a - b.a;
+  const db = a.b - b.b;
+  return Math.sqrt(dl * dl + da * da + db * db);
+}

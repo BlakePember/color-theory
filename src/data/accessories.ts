@@ -446,10 +446,55 @@ export function getDefaultPocketSquarePatternColor(primaryId: string): string {
 export type LeatherFamily = 'black' | 'dark-brown' | 'tan-cognac' | 'oxblood' | 'non-leather';
 
 export function getLeatherFamily(colorId: string): LeatherFamily {
-  if (colorId === 'black' || colorId === 'charcoal') return 'black';
-  if (colorId === 'chocolate' || colorId === 'walnut') return 'dark-brown';
-  if (colorId === 'cognac' || colorId === 'camel' || colorId === 'tan' || colorId === 'rust') return 'tan-cognac';
-  if (colorId === 'burgundy') return 'oxblood';
+  if (
+    colorId === 'black' ||
+    colorId === 'ebony' ||
+    colorId === 'raven' ||
+    colorId === 'charcoal' ||
+    colorId === 'pitch-black-denim'
+  ) {
+    return 'black';
+  }
+  if (
+    colorId === 'chocolate' ||
+    colorId === 'espresso' ||
+    colorId === 'cigar-brown' ||
+    colorId === 'coffee' ||
+    colorId === 'umber' ||
+    colorId === 'walnut' ||
+    colorId === 'chestnut' ||
+    colorId === 'tobacco' ||
+    colorId === 'espresso-denim'
+  ) {
+    return 'dark-brown';
+  }
+  if (
+    colorId === 'cognac' ||
+    colorId === 'camel' ||
+    colorId === 'tan' ||
+    colorId === 'caramel' ||
+    colorId === 'fawn' ||
+    colorId === 'cinnamon' ||
+    colorId === 'copper' ||
+    colorId === 'nutmeg' ||
+    colorId === 'bronze' ||
+    colorId === 'rust' ||
+    colorId === 'burnt-sienna'
+  ) {
+    return 'tan-cognac';
+  }
+  if (
+    colorId === 'burgundy' ||
+    colorId === 'oxblood' ||
+    colorId === 'bordeaux' ||
+    colorId === 'claret' ||
+    colorId === 'maroon' ||
+    colorId === 'wine' ||
+    colorId === 'mahogany' ||
+    colorId === 'auburn'
+  ) {
+    return 'oxblood';
+  }
   // Dynamically infer leather family for custom hex shades
   if (colorId.startsWith('#')) {
     const c = getColor(colorId);
