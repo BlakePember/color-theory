@@ -74,7 +74,30 @@ export interface ClosetItem {
   fit?: GarmentFitType;
   fabric?: FabricType;
   nickname: string;
+  /** Lightweight compressed data URL (~240px max width WebP/JPEG) from photo scan/upload */
+  thumbnailDataUrl?: string;
+  /** Optional sanitized http(s) retailer product reference link */
+  storeUrl?: string;
   createdAt: number;
+}
+
+export function sanitizeStoreUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const withProto = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(trimmed)
+    ? `https://${trimmed}`
+    : '';
+  if (!withProto) return undefined;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 const CLOSET_STORAGE_KEY = 'mens-style-blueprint-closet-v1';
@@ -141,7 +164,18 @@ function writeToStorage(list: ClosetItem[]): void {
     try {
       window.localStorage.setItem(CLOSET_STORAGE_KEY, JSON.stringify(list));
     } catch {
-      // Ignore quota / privacy mode errors
+      // If localStorage quota is tight due to thumbnails, trim oldest thumbnails while preserving newest
+      try {
+        const trimmed = list.map((item, idx) =>
+          idx >= 12 && item.thumbnailDataUrl
+            ? { ...item, thumbnailDataUrl: undefined }
+            : item
+        );
+        cachedCloset = trimmed;
+        window.localStorage.setItem(CLOSET_STORAGE_KEY, JSON.stringify(trimmed));
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
     }
   }
   listeners.forEach((fn) => fn());
@@ -159,10 +193,15 @@ export function addClosetItem(
 ): { item: ClosetItem; alreadyExisted: boolean } {
   const existing = getClosetItems();
   const nickname =
-    input.nickname?.trim().slice(0, 40) ||
+    input.nickname?.trim().slice(0, 48) ||
     suggestClosetNickname(input.slot, input.garmentType, input.color);
+  const cleanStoreUrl = sanitizeStoreUrl(input.storeUrl);
+  const cleanThumb =
+    input.thumbnailDataUrl && input.thumbnailDataUrl.startsWith('data:image/')
+      ? input.thumbnailDataUrl
+      : undefined;
 
-  const duplicate = existing.find(
+  const duplicateIdx = existing.findIndex(
     (c) =>
       c.slot === input.slot &&
       c.garmentType === input.garmentType &&
@@ -170,13 +209,31 @@ export function addClosetItem(
       (c.pattern ?? 'solid') === (input.pattern ?? 'solid') &&
       (c.fabric ?? 'cotton') === (input.fabric ?? 'cotton')
   );
-  if (duplicate) {
+  if (duplicateIdx !== -1) {
+    const duplicate = existing[duplicateIdx];
+    const hasNewMeta =
+      (cleanThumb && cleanThumb !== duplicate.thumbnailDataUrl) ||
+      (cleanStoreUrl && cleanStoreUrl !== duplicate.storeUrl);
+    if (hasNewMeta) {
+      const upgraded: ClosetItem = {
+        ...duplicate,
+        nickname: input.nickname?.trim() ? nickname : duplicate.nickname,
+        thumbnailDataUrl: cleanThumb ?? duplicate.thumbnailDataUrl,
+        storeUrl: cleanStoreUrl ?? duplicate.storeUrl,
+      };
+      const next = [...existing];
+      next[duplicateIdx] = upgraded;
+      writeToStorage(next);
+      return { item: upgraded, alreadyExisted: false };
+    }
     return { item: duplicate, alreadyExisted: true };
   }
 
   const entry: ClosetItem = {
     ...input,
     nickname,
+    thumbnailDataUrl: cleanThumb,
+    storeUrl: cleanStoreUrl,
     id: `closet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     createdAt: Date.now(),
   };

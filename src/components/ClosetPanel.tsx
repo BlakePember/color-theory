@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Camera,
+  ExternalLink,
   PackagePlus,
   Plus,
   Shirt,
@@ -61,6 +63,7 @@ interface ClosetPanelProps {
   onWearItem: (item: ClosetItem) => void;
   onBuildFromCloset: () => void;
   onBackToBuilder: () => void;
+  onOpenImportPiece?: () => void;
 }
 
 function getTypeOptionsForSlot(slot: ClosetSlot): { id: string; label: string }[] {
@@ -90,6 +93,7 @@ export function ClosetPanel({
   onWearItem,
   onBuildFromCloset,
   onBackToBuilder,
+  onOpenImportPiece,
 }: ClosetPanelProps) {
   const [slotFilter, setSlotFilter] = useState<ClosetSlot | 'all'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -229,10 +233,22 @@ export function ClosetPanel({
             <span>Build from My Closet</span>
           </button>
 
+          {onOpenImportPiece && (
+            <button
+              type="button"
+              onClick={onOpenImportPiece}
+              title="Scan a clothing photo, paste a screenshot, or import a retailer link"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-[#FAF9F6] px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>Import Piece</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
           >
             {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showAddForm ? 'Close Form' : 'Log Piece'}</span>
@@ -513,13 +529,23 @@ export function ClosetPanel({
             generate analyzer-approved outfits using only your wardrobe.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {onOpenImportPiece && (
+              <button
+                type="button"
+                onClick={onOpenImportPiece}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>Import Photo or Store Link</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 const count = addAllActiveSandboxPiecesToCloset(currentOutfit);
                 setStatusMsg(`Imported ${count} pieces from your current Sandbox outfit.`);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-4 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
             >
               <PackagePlus className="h-3.5 w-3.5" />
               <span>Import Current Sandbox Fit</span>
@@ -564,11 +590,26 @@ export function ClosetPanel({
                 className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition hover:border-[#C2BFB5]"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className="h-11 w-11 shrink-0 rounded-xl border border-black/15"
-                    style={{ backgroundColor: col.hex }}
-                    title={`${col.name} (${col.hex})`}
-                  />
+                  {item.thumbnailDataUrl ? (
+                    <div className="relative h-12 w-12 shrink-0">
+                      <img
+                        src={item.thumbnailDataUrl}
+                        alt={item.nickname}
+                        className="h-12 w-12 rounded-xl border border-black/15 object-cover bg-[#FAF9F6]"
+                      />
+                      <span
+                        className="absolute -right-1 -bottom-1 h-4 w-4 rounded-full border-2 border-white ring-1 ring-black/15"
+                        style={{ backgroundColor: col.hex }}
+                        title={`${col.name} (${col.hex})`}
+                      />
+                    </div>
+                  ) : (
+                    <span
+                      className="h-11 w-11 shrink-0 rounded-xl border border-black/15"
+                      style={{ backgroundColor: col.hex }}
+                      title={`${col.name} (${col.hex})`}
+                    />
+                  )}
                   <div className="min-w-0">
                     <div className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#7A7770]">
                       {slotMeta?.label} · {getClosetGarmentLabel(item.slot, item.garmentType)}
@@ -591,6 +632,18 @@ export function ClosetPanel({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
+                  {item.storeUrl && (
+                    <a
+                      href={item.storeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="View in Store"
+                      aria-label={`View ${item.nickname} in store`}
+                      className="rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] p-1.5 text-[#5E5C56] transition hover:border-[#1A1A19] hover:bg-white hover:text-[#1A1A19]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => onWearItem(item)}

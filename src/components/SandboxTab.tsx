@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookmarkPlus,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -127,6 +128,11 @@ import {
 import { exportOutfitFitCardPng } from '../utils/exportFitCard';
 import { ClosetPanel } from './ClosetPanel';
 import { ColorSwatchPicker } from './ColorSwatchPicker';
+import {
+  ImportPieceModal,
+  ImportedPiecePayload,
+  importedPayloadToClosetItem,
+} from './ImportPieceModal';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { SaveOutfitModal, SavedOutfitsPanel } from './SavedOutfitsPanel';
 
@@ -372,6 +378,7 @@ export function SandboxTab({
 
   const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet'>('builder');
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [saveModalMode, setSaveModalMode] = useState<'new' | 'save-as-new'>('new');
   const [shareCopied, setShareCopied] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(initialPersonalizeOpen);
@@ -665,6 +672,64 @@ export function SandboxTab({
     onChangeOutfit(applyClosetItemToOutfit(outfit, item));
     setSandboxView('builder');
     setActionToast({ message: `Wearing "${item.nickname}" from My Closet.` });
+  };
+
+  const handleImportSaveToCloset = (payload: ImportedPiecePayload) => {
+    const res = addClosetItem(payload);
+    setIsImportModalOpen(false);
+    setActionToast({
+      message: res.alreadyExisted
+        ? `"${res.item.nickname}" is already in My Closet.`
+        : `Imported "${res.item.nickname}" into My Closet.`,
+      actionLabel: 'Open My Closet',
+      onAction: () => {
+        setActionToast(null);
+        setSandboxView('closet');
+      },
+    });
+  };
+
+  const handleImportLoadInSandbox = (
+    payload: ImportedPiecePayload,
+    alsoSaveToCloset: boolean
+  ) => {
+    let closetItem: ClosetItem;
+    if (alsoSaveToCloset) {
+      const res = addClosetItem(payload);
+      closetItem = res.item;
+    } else {
+      closetItem = importedPayloadToClosetItem(payload);
+    }
+
+    onChangeOutfit(applyClosetItemToOutfit(outfit, closetItem));
+    if (
+      closetItem.slot === 'jacket' ||
+      closetItem.slot === 'midLayer' ||
+      closetItem.slot === 'top' ||
+      closetItem.slot === 'bottoms' ||
+      closetItem.slot === 'shoes'
+    ) {
+      setEditorMode('garments');
+      setActiveSlot(closetItem.slot);
+    } else {
+      setEditorMode('accessories');
+      setActiveAccessory(closetItem.slot);
+    }
+    setIsImportModalOpen(false);
+    setSandboxView('builder');
+    onClearLoadedLabel();
+    setActionToast({
+      message: alsoSaveToCloset
+        ? `Saved "${closetItem.nickname}" to My Closet and loaded it into the Sandbox.`
+        : `Loaded imported "${closetItem.nickname}" into the Sandbox.`,
+      actionLabel: alsoSaveToCloset ? 'View in My Closet' : undefined,
+      onAction: alsoSaveToCloset
+        ? () => {
+            setActionToast(null);
+            setSandboxView('closet');
+          }
+        : undefined,
+    });
   };
 
   const copyOutfitShareUrl = async (
@@ -1275,6 +1340,16 @@ export function SandboxTab({
                 <Layers className="h-3.5 w-3.5" />
                 <span>Build from My Closet</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                title="Upload or photograph a clothing item, paste a screenshot, or import a store URL"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>Import Piece</span>
+              </button>
             </>
           )}
 
@@ -1681,6 +1756,7 @@ export function SandboxTab({
           onWearItem={handleWearClosetItem}
           onBuildFromCloset={handleBuildFromCloset}
           onBackToBuilder={() => setSandboxView('builder')}
+          onOpenImportPiece={() => setIsImportModalOpen(true)}
         />
       ) : (
         /* Main 12-col editorial grid */
@@ -2730,6 +2806,21 @@ export function SandboxTab({
           }
           onSave={handleSaveCurrentOutfit}
           onClose={() => setIsSaveModalOpen(false)}
+        />
+      )}
+
+      {isImportModalOpen && (
+        <ImportPieceModal
+          initialSlot={
+            editorMode === 'garments'
+              ? activeSlot
+              : activeAccessory === 'pocketSquare' || activeAccessory === 'watch'
+              ? 'top'
+              : activeAccessory
+          }
+          onSaveToCloset={handleImportSaveToCloset}
+          onLoadInSandbox={handleImportLoadInSandbox}
+          onClose={() => setIsImportModalOpen(false)}
         />
       )}
     </div>
