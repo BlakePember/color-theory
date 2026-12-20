@@ -35,6 +35,8 @@ import {
   POCKET_SQUARE_COLOR_PRESETS,
   POCKET_SQUARE_PATTERNS,
   PocketSquarePatternType,
+  TIE_KNOTS,
+  TieKnotType,
   WATCH_STRAP_FIELD_PRESETS,
   WATCH_STRAP_LEATHER_PRESETS,
   WATCH_TYPES,
@@ -46,6 +48,7 @@ import {
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
+  getTieKnotMeta,
   getWatchMeta,
   resolveAccessories,
 } from '../data/accessories';
@@ -60,9 +63,55 @@ interface AccessoriesPanelProps {
   onSelectFocus: (focus: AccessoryFocus) => void;
   onChangeOutfit: (next: OutfitState) => void;
   onOpenAccessoryGuide?: () => void;
+  onOpenTieKnotsGuide?: () => void;
   lockedAccessories?: Set<AccessoryFocus>;
   onToggleLockAccessory?: (focus: AccessoryFocus) => void;
   onAddAccessoryToCloset?: (focus: 'belt' | 'neckwear' | 'headwear') => void;
+}
+
+function MiniTieKnotIcon({
+  knot,
+  active,
+}: {
+  knot: TieKnotType;
+  active: boolean;
+}) {
+  const fill = active ? '#F5F4F0' : '#464540';
+  const detail = active ? 'rgba(26,26,25,0.45)' : 'rgba(255,255,255,0.7)';
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="h-4 w-4 shrink-0"
+      aria-hidden="true"
+    >
+      {/* Tie blade stem */}
+      <path d="M8.1 11.2 L11.9 11.2 L12.8 18.8 L10 19.6 L7.2 18.8 Z" fill={fill} opacity="0.72" />
+      {knot === 'four-in-hand' && (
+        <path d="M7.6 3 L12.7 3.5 L11.8 11.6 L8.4 11.3 Z" fill={fill} />
+      )}
+      {knot === 'half-windsor' && (
+        <path d="M5.6 3 L14.4 3 L12.1 11.5 L7.9 11.5 Z" fill={fill} />
+      )}
+      {knot === 'full-windsor' && (
+        <path d="M3.6 2.8 L16.4 2.8 L12.5 11.6 L7.5 11.6 Z" fill={fill} />
+      )}
+      {knot === 'pratt' && (
+        <path d="M6.2 3.4 L13.8 3.4 L11.7 10.8 L8.3 10.8 Z" fill={fill} />
+      )}
+      {knot === 'eldredge' && (
+        <>
+          <path d="M4.2 3 L15.8 3 L13 11.5 L10 13.2 L7 11.5 Z" fill={fill} />
+          <path
+            d="M5.6 5.4 L10 8.5 L14.4 5.4 M6.8 8.6 L10 11 L13.2 8.6"
+            fill="none"
+            stroke={detail}
+            strokeWidth="1.05"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
+  );
 }
 
 export function AccessoriesPanel({
@@ -71,6 +120,7 @@ export function AccessoriesPanel({
   onSelectFocus,
   onChangeOutfit,
   onOpenAccessoryGuide,
+  onOpenTieKnotsGuide,
   lockedAccessories,
   onToggleLockAccessory,
   onAddAccessoryToCloset,
@@ -99,7 +149,23 @@ export function AccessoriesPanel({
     patchAccessories((cur) => ({
       accessories: {
         ...cur,
-        neckwear: { ...cur.neckwear, type },
+        neckwear: {
+          ...cur.neckwear,
+          type,
+          knot:
+            type === 'knit-tie' && cur.neckwear.type === 'none'
+              ? 'four-in-hand'
+              : cur.neckwear.knot,
+        },
+      },
+    }));
+  };
+
+  const handleNeckwearKnot = (knot: TieKnotType) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        neckwear: { ...cur.neckwear, knot },
       },
     }));
   };
@@ -332,7 +398,9 @@ export function AccessoriesPanel({
         acc.neckwear.type === 'none'
           ? 'Tie, knit tie, bow or scarf'
           : `${neckColor.shortName}${
-              acc.neckwear.pattern !== 'solid'
+              acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie'
+                ? ` · ${getTieKnotMeta(acc.neckwear.knot).shortLabel}`
+                : acc.neckwear.pattern !== 'solid'
                 ? ` · ${
                     NECKWEAR_PATTERNS.find((p) => p.id === acc.neckwear.pattern)
                       ?.shortLabel
@@ -560,6 +628,58 @@ export function AccessoriesPanel({
 
             {acc.neckwear.type !== 'none' ? (
               <>
+                {/* Tie Knot Selector (shown whenever Necktie or Knit Tie is selected) */}
+                {(acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie') && (
+                  <div className="border-t border-[#ECEAE4] pt-4">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                          Tie Knot
+                        </h3>
+                        <span className="rounded-full bg-[#ECEAE4] px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#464540]">
+                          {getTieKnotMeta(acc.neckwear.knot).sizeTag}
+                        </span>
+                      </div>
+                      {onOpenTieKnotsGuide && (
+                        <button
+                          type="button"
+                          onClick={onOpenTieKnotsGuide}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#5E5C56] transition hover:text-[#1A1A19]"
+                        >
+                          <span>How to Tie Guide</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {TIE_KNOTS.map((k) => {
+                        const active = acc.neckwear.knot === k.id;
+                        return (
+                          <button
+                            key={k.id}
+                            type="button"
+                            onClick={() => handleNeckwearKnot(k.id)}
+                            title={`${k.label} (${k.sizeTag}) — ${k.note}`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                              active
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                            }`}
+                          >
+                            <MiniTieKnotIcon knot={k.id} active={active} />
+                            <span>{k.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#66645E]">
+                      {getTieKnotMeta(acc.neckwear.knot).note}.
+                    </p>
+                  </div>
+                )}
+
                 <div className="border-t border-[#ECEAE4] pt-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">

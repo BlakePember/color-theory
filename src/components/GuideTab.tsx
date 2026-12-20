@@ -25,12 +25,14 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
+import { TieKnotsGuide } from './TieKnotsGuide';
 
 export type GuideSection =
   | 'color'
   | 'layering'
   | 'patterns'
   | 'accessories'
+  | 'knots'
   | 'formalwear'
   | 'fits';
 
@@ -157,9 +159,11 @@ export function GuideTab({
               ? 'Pattern Mixing 101'
               : section === 'accessories'
               ? 'Accessories 101'
+              : section === 'knots'
+              ? 'How to Tie a Tie'
               : section === 'fits'
               ? 'Fits & Proportions'
-              : 'Formalwear & Dress Codes'}
+              : 'Dress Codes & Formalwear'}
           </p>
           <h1 className="mt-1 font-serif text-3xl leading-[1.12] tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             {section === 'color'
@@ -170,9 +174,11 @@ export function GuideTab({
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
               : section === 'accessories'
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
+              : section === 'knots'
+              ? 'How to Tie a Tie: five essential knots, step by step.'
               : section === 'fits'
               ? 'Fits & Proportions: Rule of Thirds, breaks & silhouette balance.'
-              : 'Suits & Tuxedos: formalwear, dress codes & tailoring fit.'}
+              : 'Dress Codes & Suits: White Tie to Smart Casual, decoded.'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
             {section === 'color'
@@ -183,13 +189,15 @@ export function GuideTab({
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
               : section === 'accessories'
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
+              : section === 'knots'
+              ? 'Follow illustrated step-by-step instructions for Four-in-Hand, Half-Windsor, Full Windsor, Pratt (Shelby), and the Self-Tie Bow Tie—then test each knot live in the Sandbox.'
               : section === 'fits'
               ? 'See how proportion transforms any outfit—from 1/3 vs. 2/3 leg elongation and trouser breaks to pairing slim vs. relaxed volumes and nailing jacket sleeve length.'
-              : 'Know the exact difference between a suit and a tuxedo, choose the right core suit color, decode Black Tie to Business Formal, and load any tailored look into the Sandbox.'}
+              : 'Compare every dress code tier from White Tie and Black Tie down to Business Casual and Smart Casual, learn Suit vs. Tuxedo rules, and load any preset into the Sandbox.'}
           </p>
         </div>
 
-        {/* Crisp 6-Section Editorial Switcher */}
+        {/* Crisp 7-Section Editorial Switcher */}
         <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
           <button
             type="button"
@@ -245,6 +253,19 @@ export function GuideTab({
 
           <button
             type="button"
+            onClick={() => setSection('knots')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'knots'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Tie Knots (5)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSection('formalwear')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'formalwear'
@@ -253,7 +274,7 @@ export function GuideTab({
             }`}
           >
             <Award className="h-3.5 w-3.5" />
-            <span>Suits &amp; Tuxedos (4)</span>
+            <span>Dress Codes &amp; Suits (4)</span>
           </button>
 
           <button
@@ -276,6 +297,13 @@ export function GuideTab({
          ================================================================ */}
       {section === 'layering' && (
         <LayeringTab embedded onLoadInSandbox={onLoadInSandbox} />
+      )}
+
+      {/* ================================================================
+          SECTION K: HOW TO TIE A TIE (5 KNOTS WITH SVG STEP DIAGRAMS)
+         ================================================================ */}
+      {section === 'knots' && (
+        <TieKnotsGuide onLoadInSandbox={onLoadInSandbox} />
       )}
 
       {/* ================================================================
@@ -747,6 +775,22 @@ export function GuideTab({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* 5 Visual Accessory Cards */}
           <div className="space-y-3 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-white px-4 py-3 text-xs">
+              <div className="flex items-center gap-2 text-[#464540]">
+                <Sparkles className="h-3.5 w-3.5 text-[#556041]" />
+                <span>
+                  Looking for step-by-step knot folding diagrams?
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSection('knots')}
+                className="inline-flex items-center gap-1 rounded-full bg-[#1A1A19] px-3 py-1 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <span>Open Tie Knots Guide</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </button>
+            </div>
             {ACCESSORY_GUIDE_CARDS.map((card) => {
               const isSelected = card.id === activeAccCard.id;
               return (
@@ -1061,81 +1105,139 @@ export function GuideTab({
                         </div>
                       )}
 
-                      {/* Card 03: Dress Code Decoder Cards with Direct Sandbox Buttons */}
+                      {/* Card 01: Complete Formal-to-Casual Dress Code Comparison Table + Interactive Cards */}
                       {card.dressCodes && (
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          {card.dressCodes.map((dc) => {
-                            const exIdx = card.examples.findIndex(
-                              (e) => e.id === dc.exampleId
-                            );
-                            const matchedExample =
-                              exIdx >= 0 ? card.examples[exIdx] : card.examples[0];
-                            const isPreviewed =
-                              activeFormalExample.id === matchedExample.id;
-                            return (
-                              <div
-                                key={dc.id}
-                                className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
-                                  isPreviewed
-                                    ? 'border-[#1A1A19] bg-[#FAF9F6]'
-                                    : 'border-[#E6E4DD] bg-[#FAF9F6]/70'
-                                }`}
-                              >
-                                <div>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <h3 className="text-xs font-semibold text-[#1A1A19]">
-                                      {dc.title}
-                                    </h3>
-                                    <span className="rounded-full border border-[#DCDAD1] bg-white px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#5E5C56]">
-                                      {dc.tier}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#464540]">
-                                    {dc.summary}
-                                  </p>
-                                  <p className="mt-1.5 font-mono text-[9.5px] text-[#7A7770]">
-                                    {dc.essentials}
-                                  </p>
-                                </div>
+                        <div className="space-y-4">
+                          {/* Quick Scannable Comparison Matrix (Jacket, Shirt, Neckwear, Footwear) */}
+                          <div className="overflow-x-auto rounded-xl border border-[#E6E4DD] bg-[#FAF9F6]">
+                            <table className="w-full min-w-[540px] border-collapse text-left text-[11px]">
+                              <thead>
+                                <tr className="border-b border-[#E6E4DD] bg-[#F2F0EA] font-mono text-[9px] uppercase tracking-[0.09em] text-[#66645E]">
+                                  <th className="px-3 py-2 font-medium">Level</th>
+                                  <th className="px-2.5 py-2 font-medium">Jacket</th>
+                                  <th className="px-2.5 py-2 font-medium">Shirt</th>
+                                  <th className="px-2.5 py-2 font-medium">Neckwear</th>
+                                  <th className="px-2.5 py-2 font-medium">Footwear</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#ECEAE4]">
+                                {card.dressCodes.map((dc) => {
+                                  const exIdx = card.examples.findIndex(
+                                    (e) => e.id === dc.exampleId
+                                  );
+                                  const isPreviewed =
+                                    exIdx >= 0 &&
+                                    activeFormalExample.id === card.examples[exIdx].id;
+                                  return (
+                                    <tr
+                                      key={`tbl-${dc.id}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (exIdx >= 0) {
+                                          setExampleIdxByFormalCard((prev) => ({
+                                            ...prev,
+                                            [card.id]: exIdx,
+                                          }));
+                                        }
+                                      }}
+                                      className={`cursor-pointer transition ${
+                                        isPreviewed
+                                          ? 'bg-white font-medium text-[#1A1A19]'
+                                          : 'text-[#464540] hover:bg-white/70'
+                                      }`}
+                                    >
+                                      <td className="px-3 py-2 font-semibold text-[#1A1A19]">
+                                        <span className="mr-1.5 font-mono text-[9.5px] text-[#7A7770]">
+                                          0{dc.rank}
+                                        </span>
+                                        {dc.title.replace(' (Ultra-Formal)', '')}
+                                      </td>
+                                      <td className="px-2.5 py-2 leading-snug">{dc.jacket}</td>
+                                      <td className="px-2.5 py-2 leading-snug">{dc.shirt}</td>
+                                      <td className="px-2.5 py-2 leading-snug">{dc.neckwear}</td>
+                                      <td className="px-2.5 py-2 leading-snug">{dc.footwear}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
 
-                                <div className="mt-3 flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (exIdx >= 0) {
-                                        setExampleIdxByFormalCard((prev) => ({
-                                          ...prev,
-                                          [card.id]: exIdx,
-                                        }));
-                                      }
-                                    }}
-                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                                      isPreviewed
-                                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
-                                        : 'border-[#DCDAD1] bg-white text-[#464540] hover:border-[#1A1A19]'
-                                    }`}
-                                  >
-                                    {isPreviewed ? 'Previewing' : 'Preview'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onLoadInSandbox(
-                                        matchedExample.outfit,
-                                        `${dc.title} Dress Code`
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#1A1A19] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
-                                  >
-                                    <span>Load in Sandbox</span>
-                                    <ArrowUpRight className="h-3 w-3" />
-                                  </button>
+                          {/* Ranked Dress Code Cards with Preview & Load in Sandbox */}
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            {card.dressCodes.map((dc) => {
+                              const exIdx = card.examples.findIndex(
+                                (e) => e.id === dc.exampleId
+                              );
+                              const matchedExample =
+                                exIdx >= 0 ? card.examples[exIdx] : card.examples[0];
+                              const isPreviewed =
+                                activeFormalExample.id === matchedExample.id;
+                              return (
+                                <div
+                                  key={dc.id}
+                                  className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
+                                    isPreviewed
+                                      ? 'border-[#1A1A19] bg-[#FAF9F6]'
+                                      : 'border-[#E6E4DD] bg-[#FAF9F6]/70'
+                                  }`}
+                                >
+                                  <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <h3 className="text-xs font-semibold text-[#1A1A19]">
+                                        {dc.rank}. {dc.title}
+                                      </h3>
+                                      <span className="shrink-0 rounded-full border border-[#DCDAD1] bg-white px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#5E5C56]">
+                                        {dc.tier}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#464540]">
+                                      {dc.summary}
+                                    </p>
+                                    <p className="mt-1.5 font-mono text-[9.5px] text-[#7A7770]">
+                                      {dc.essentials}
+                                    </p>
+                                  </div>
+
+                                  <div className="mt-3 flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (exIdx >= 0) {
+                                          setExampleIdxByFormalCard((prev) => ({
+                                            ...prev,
+                                            [card.id]: exIdx,
+                                          }));
+                                        }
+                                      }}
+                                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                                        isPreviewed
+                                          ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                          : 'border-[#DCDAD1] bg-white text-[#464540] hover:border-[#1A1A19]'
+                                      }`}
+                                    >
+                                      {isPreviewed ? 'Previewing' : 'Preview'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onLoadInSandbox(
+                                          matchedExample.outfit,
+                                          `${dc.title} Dress Code`
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[#1A1A19] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+                                    >
+                                      <span>Load in Sandbox</span>
+                                      <ArrowUpRight className="h-3 w-3" />
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
 

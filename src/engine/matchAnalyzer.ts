@@ -44,12 +44,14 @@ import {
 } from '../data/garments';
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 import {
+  TieKnotType,
   getBeltStyleMeta,
   getHatMeta,
   getLeatherFamily,
   getMetalMeta,
   getNeckwearMeta,
   getNeckwearPatternMeta,
+  getTieKnotMeta,
   resolveAccessories,
 } from '../data/accessories';
 
@@ -71,8 +73,10 @@ export interface QuickSwap {
     | 'sync-metals'
     | 'watch-strap-match'
     | 'pocket-square-white'
-    | 'tie-darker';
+    | 'tie-darker'
+    | 'tie-knot-fix';
   accessoryLabel?: string;
+  toKnot?: TieKnotType;
   fromColorId: string;
   toColorId: string;
   fromPattern?: GarmentPatternType;
@@ -771,7 +775,13 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
   }
 
   // Rule E2: Adjacent identical upper layers (e.g. same color Base + Mid, or Mid + Outer)
-  if (midColor && topColor.id === midColor.id && topColor.id !== 'black') {
+  // Exempt White Tie: crisp White Piqué Waistcoat over White Tuxedo Shirt under Black Evening Jacket!
+  const isWhiteTieWaistcoat =
+    garmentTypes.outerType === 'tuxedo-jacket' &&
+    garmentTypes.midType === 'waistcoat' &&
+    topColor.id === 'white' &&
+    midColor?.id === 'white';
+  if (midColor && topColor.id === midColor.id && topColor.id !== 'black' && !isWhiteTieWaistcoat) {
     score -= 12;
     flaggedSlots.add('top');
     flaggedSlots.add('midLayer');
@@ -1299,13 +1309,47 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         });
       }
 
-      // 3) Black Bow Tie standard
-      const validTuxBow =
+      // 3) Bow Tie Dress Code standard (Black Bow Tie for Black Tie; White Bow Tie + White Waistcoat for White Tie)
+      const isWhiteTieCombo =
+        outerType === 'tuxedo-jacket' &&
+        jacketColor?.id === 'black' &&
+        bottomsColor.id === 'black' &&
+        midType === 'waistcoat' &&
+        midColor?.id === 'white' &&
+        topColor.id === 'white' &&
         neckType === 'bow-tie' &&
+        accessories.neckwear.color === 'white';
+      const isBlackTieBow =
+        neckType === 'bow-tie' &&
+        accessories.neckwear.pattern === 'solid' &&
         (accessories.neckwear.color === 'black' ||
-          accessories.neckwear.color === 'navy' ||
-          accessories.neckwear.color === 'burgundy');
-      if (!validTuxBow) {
+          accessories.neckwear.color === 'navy');
+      const isWhiteBowWithBlackWaist =
+        neckType === 'bow-tie' &&
+        accessories.neckwear.color === 'white' &&
+        !isWhiteTieCombo;
+
+      if (isWhiteTieCombo) {
+        score += 2;
+        insights.push({
+          id: 'bowtie-dress-code',
+          label: 'White Tie Bow Tie Standard',
+          status: 'pass',
+          detail:
+            'Crisp White piqué Bow Tie paired with a White Waistcoat and White Wing-Collar Shirt honors ultra-formal White Tie protocol (traditionally worn with a black tailcoat).',
+        });
+      } else if (isWhiteBowWithBlackWaist) {
+        score -= 10;
+        hasFormalityIssue = true;
+        tuxPenaltyCount++;
+        insights.push({
+          id: 'bowtie-dress-code',
+          label: 'White Bow Tie Needs White Tie Waistcoat',
+          status: 'warn',
+          detail:
+            'A White Bow Tie is strictly reserved for White Tie (paired with a White Waistcoat and tailcoat)—for Black Tie with a tuxedo, switch to a solid Black silk Bow Tie.',
+        });
+      } else if (!isBlackTieBow) {
         score -= 14;
         hasFormalityIssue = true;
         tuxPenaltyCount++;
@@ -1315,8 +1359,10 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
           status: 'warn',
           detail:
             neckType === 'necktie' || neckType === 'knit-tie'
-              ? 'Standard neckties clash with satin tuxedo lapels—pair a Tuxedo Jacket with a Black silk Bow Tie.'
-              : 'Finish your Tuxedo with a crisp Black Bow Tie under the wing or spread collar to complete Black Tie.',
+              ? 'Standard neckties clash with satin tuxedo lapels—pair a Tuxedo Jacket with a solid Black silk Bow Tie.'
+              : neckType === 'bow-tie'
+              ? 'Classic Black Tie calls for a solid Black silk Bow Tie (and White Tie requires a White Bow Tie + White Waistcoat)—skip colored or patterned bow ties for strict formal events.'
+              : 'Finish your Tuxedo with a crisp solid Black Bow Tie under the wing or spread collar to complete Black Tie.',
         });
       }
 
@@ -1355,10 +1401,13 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         score += 3;
         insights.push({
           id: 'tuxedo-protocol',
-          label: 'Classic Black-Tie Execution',
+          label: isWhiteTieCombo
+            ? 'Ultra-Formal White-Tie Execution'
+            : 'Classic Black-Tie Execution',
           status: 'pass',
-          detail:
-            'Textbook Black Tie: satin lapels, matching tuxedo trousers, crisp white formal shirt, dark bow tie, and polished black dress shoes.',
+          detail: isWhiteTieCombo
+            ? 'Textbook White Tie hierarchy: black evening tailoring, crisp white piqué waistcoat & wing-collar shirt, white bow tie, and polished black dress shoes—beltless.'
+            : 'Textbook Black Tie: satin lapels, matching tuxedo trousers, crisp white formal shirt, solid black silk bow tie, and polished black dress shoes.',
         });
       }
     } else if (isSuitContext) {
@@ -2278,8 +2327,14 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     }
 
-    // Darker-Than-Shirt Check
-    if (neckColor.value > topColor.value + 10) {
+    // Darker-Than-Shirt Check (exempt White Tie white bow tie over white formal shirt)
+    const isWhiteTieWhiteBow =
+      neckType === 'bow-tie' &&
+      neckColor.id === 'white' &&
+      topColor.id === 'white' &&
+      outerType === 'tuxedo-jacket';
+
+    if (!isWhiteTieWhiteBow && neckColor.value > topColor.value + 10) {
       score -= 12;
       hasAccessoryIssue = true;
       insights.push({
@@ -2300,6 +2355,138 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'pass',
         detail: `Your darker ${neckColor.shortName} ${neckMeta.shortLabel.toLowerCase()} grounds cleanly against your lighter ${topColor.shortName} ${getBaseMeta(baseType).shortLabel}.`,
       });
+    }
+
+    // 8C-2. Tie Knot Evaluation (Collar-to-Knot Proportion & Formality Alignment)
+    if (
+      (neckType === 'necktie' || neckType === 'knit-tie') &&
+      isDressBaseShirt(baseType) &&
+      !hasShorts &&
+      !incompatibleMidForTie
+    ) {
+      const knot = accessories.neckwear.knot;
+      const knotMeta = getTieKnotMeta(knot);
+      const isBusinessSuit =
+        outerType === 'suit-jacket' || outerType === 'double-breasted';
+      const isFormalRoom =
+        outerType === 'tuxedo-jacket' ||
+        isBusinessSuit ||
+        (isTailoredTrouser(bottomsType) && shoesType === 'dress-shoes');
+      const isSmartCasualLayer =
+        outerType === 'blazer' ||
+        outerType === 'overshirt' ||
+        outerType === 'overcoat' ||
+        midType === 'cardigan' ||
+        midType === 'crewneck' ||
+        midType === 'sweater-vest';
+      const isSpreadDressCollar =
+        baseType === 'dress-shirt' || baseType === 'tuxedo-shirt';
+      const isNarrowButtonDown = baseType === 'oxford';
+
+      // Collar-to-Knot & Fabric Proportion Check
+      if (neckType === 'knit-tie' && knot === 'full-windsor') {
+        score -= 12;
+        hasAccessoryIssue = true;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Bulky Knot on Knit Tie',
+          status: 'warn',
+          detail:
+            'A wide Full Windsor on a textured Knit Tie creates an oversized, bulky lump at the collar—switch to a slim Four-in-Hand for clean knit drape.',
+        });
+      } else if (neckType === 'knit-tie' && knot === 'eldredge') {
+        score -= 12;
+        hasAccessoryIssue = true;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Decorative Knot Too Thick for Knit Tie',
+          status: 'warn',
+          detail:
+            'Thick knit fabric does not fold cleanly into a multi-pass Eldredge / Trinity knot—use a sleek Four-in-Hand.',
+        });
+      } else if (knot === 'full-windsor' && isNarrowButtonDown) {
+        score -= 10;
+        hasAccessoryIssue = true;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Full Windsor Crowds Button-Down Collar',
+          status: 'warn',
+          detail:
+            'A wide Full Windsor is too bulky for a narrow Oxford button-down collar—switch to a Four-in-Hand or Pratt knot, or wear a spread-collar Dress Shirt.',
+        });
+      } else if (knot === 'full-windsor' && isSpreadDressCollar && neckType === 'necktie') {
+        score += 2;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Collar-to-Knot Balance',
+          status: 'pass',
+          detail:
+            'A bold, symmetrical Full Windsor fills a spread Dress Shirt collar with crisp, commanding proportion.',
+        });
+      } else if (knot === 'four-in-hand' && (neckType === 'knit-tie' || isNarrowButtonDown)) {
+        score += 2;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Collar-to-Knot Balance',
+          status: 'pass',
+          detail:
+            neckType === 'knit-tie'
+              ? 'A slim Four-in-Hand is the ideal knot for a textured Knit Tie, keeping collar bulk lean and effortless.'
+              : 'A slim, subtly asymmetrical Four-in-Hand nests naturally inside a narrow Oxford button-down collar.',
+        });
+      } else if (knot === 'pratt') {
+        score += 1;
+        insights.push({
+          id: 'tie-knot-proportion',
+          label: 'Neat Pratt / Shelby Proportion',
+          status: 'pass',
+          detail:
+            'The compact, symmetrical Pratt (Shelby) knot sits tidily between collar points without unnecessary bulk.',
+        });
+      }
+
+      // Knot Formality Alignment Check
+      if (knot === 'eldredge' && isFormalRoom) {
+        score -= 12;
+        hasAccessoryIssue = true;
+        insights.push({
+          id: 'tie-knot-formality',
+          label: 'Novelty Knot in Formal / Business Attire',
+          status: 'warn',
+          detail:
+            'An Eldredge / Trinity decorative knot distracts in strict formal or conservative business suiting—switch to a Half-Windsor, Full Windsor, or Pratt knot.',
+        });
+      } else if (knot === 'eldredge') {
+        insights.push({
+          id: 'tie-knot-formality',
+          label: 'Creative Statement Knot',
+          status: 'info',
+          detail:
+            'An Eldredge / Trinity knot acts as a bold decorative focal point—keep your shirt and jacket solid so the sculptural knot stands out cleanly.',
+        });
+      } else if (
+        (knot === 'half-windsor' || knot === 'full-windsor') &&
+        isBusinessSuit &&
+        neckType === 'necktie' &&
+        !isNarrowButtonDown
+      ) {
+        score += 2;
+        insights.push({
+          id: 'tie-knot-formality',
+          label: 'Formal Knot Alignment',
+          status: 'pass',
+          detail: `A symmetrical ${knotMeta.label} matches the crisp authority of a tailored ${getOuterMeta(outerType).label}.`,
+        });
+      } else if (knot === 'four-in-hand' && isSmartCasualLayer && !isBusinessSuit) {
+        score += 1;
+        insights.push({
+          id: 'tie-knot-formality',
+          label: 'Smart-Casual Knot Alignment',
+          status: 'pass',
+          detail:
+            'A relaxed Four-in-Hand reinforces effortless smart-casual balance with blazers, cardigans, and textured knits.',
+        });
+      }
     }
 
     // Tie vs. Shirt Pattern Scale Rule
@@ -2349,6 +2536,12 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
       });
     } else if (
       isTieOrBow &&
+      !(
+        neckType === 'bow-tie' &&
+        neckColor.id === 'white' &&
+        psColor.id === 'white' &&
+        outerType === 'tuxedo-jacket'
+      ) &&
       psColor.id === neckColor.id &&
       (psPat === accessories.neckwear.pattern ||
         (psPat === 'solid' && accessories.neckwear.pattern === 'solid'))
@@ -3139,6 +3332,47 @@ export function analyzeOutfit(
         reason: `Replaces the duplicate pocket square with timeless White linen bordered in ${getColor(acc.neckwear.color).shortName}.`,
         projectedScore: evalPs.score,
       });
+    }
+
+    const hasTieKnotIssue = core.insights.some(
+      (i) =>
+        (i.id === 'tie-knot-proportion' || i.id === 'tie-knot-formality') &&
+        (i.status === 'warn' || i.status === 'fail')
+    );
+    if (
+      hasTieKnotIssue &&
+      (acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie')
+    ) {
+      const typesNow = resolveGarmentTypes(outfit);
+      const recommendedKnot: TieKnotType =
+        acc.neckwear.type === 'knit-tie' || typesNow.baseType === 'oxford'
+          ? 'four-in-hand'
+          : 'half-windsor';
+      const testKnotOutfit: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          neckwear: {
+            ...acc.neckwear,
+            knot: recommendedKnot,
+          },
+        },
+      };
+      const evalKnot = evaluateCore(testKnotOutfit);
+      if (evalKnot.score > core.score) {
+        const recMeta = getTieKnotMeta(recommendedKnot);
+        candidates.push({
+          slot: 'top',
+          swapKind: 'accessory',
+          accessoryAction: 'tie-knot-fix',
+          accessoryLabel: `Tie Knot → ${recMeta.label}`,
+          toKnot: recommendedKnot,
+          fromColorId: acc.neckwear.color,
+          toColorId: acc.neckwear.color,
+          reason: `Switching to a ${recMeta.label} (${recMeta.sizeTag.toLowerCase()}) aligns your tie knot cleanly with your collar, fabric, and formality (+${evalKnot.score - core.score} pts).`,
+          projectedScore: evalKnot.score,
+        });
+      }
     }
 
     const hasLightTie = core.insights.some((i) => i.id === 'tie-contrast' && i.status === 'warn');

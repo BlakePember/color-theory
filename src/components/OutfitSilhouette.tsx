@@ -18,9 +18,11 @@ import {
   AccessoryFocus,
   NeckwearPatternType,
   PocketSquarePatternType,
+  TieKnotType,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
+  getTieKnotMeta,
   resolveAccessories,
 } from '../data/accessories';
 import {
@@ -345,6 +347,132 @@ function SvgAccessoryPatternDef({
       <circle cx="1.8" cy="1.8" r="0.85" fill={secondaryHex} fillOpacity="0.86" />
       <circle cx="5.3" cy="5.3" r="0.85" fill={secondaryHex} fillOpacity="0.86" />
     </pattern>
+  );
+}
+
+/** Renders the selected tie knot geometry (width, symmetry, and decorative pleats) cleanly at the collar */
+function SvgTieKnotShape({
+  knot,
+  fill,
+  stroke,
+  detail,
+  strokeWidth,
+  showDimple = false,
+}: {
+  knot: TieKnotType;
+  fill: string;
+  stroke: string;
+  detail: string;
+  strokeWidth: number;
+  showDimple?: boolean;
+}) {
+  if (knot === 'four-in-hand') {
+    return (
+      <>
+        {/* Slim, slightly tapered & subtly asymmetrical Four-in-Hand */}
+        <path
+          d="M136.3 36.8 L144.3 37.4 L142.8 47.4 L137.4 46.9 Z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        {showDimple && (
+          <line x1="140.2" y1="47.6" x2="139.8" y2="54.8" stroke={detail} strokeWidth="0.9" />
+        )}
+      </>
+    );
+  }
+
+  if (knot === 'full-windsor') {
+    return (
+      <>
+        {/* Wide, authoritative symmetrical triangle (Full Windsor) */}
+        <path
+          d="M132.1 36.2 L147.9 36.2 L143.9 47.2 L136.1 47.2 Z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        {/* Subtle full-knot crown contour */}
+        <path
+          d="M134.5 38.4 Q140 40.4 145.5 38.4"
+          fill="none"
+          stroke={detail}
+          strokeWidth="0.7"
+          strokeOpacity="0.65"
+        />
+        {showDimple && (
+          <path
+            d="M138.8 47.6 Q140 52 140 56 M141.2 47.6 Q140 52 140 56"
+            fill="none"
+            stroke={detail}
+            strokeWidth="0.85"
+          />
+        )}
+      </>
+    );
+  }
+
+  if (knot === 'pratt') {
+    return (
+      <>
+        {/* Compact, neat symmetrical inverted triangle (Pratt / Shelby) */}
+        <path
+          d="M134.8 36.9 L145.2 36.9 L142.7 45.9 L137.3 45.9 Z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        {showDimple && (
+          <line x1="140" y1="46.4" x2="140" y2="53.6" stroke={detail} strokeWidth="0.9" />
+        )}
+      </>
+    );
+  }
+
+  if (knot === 'eldredge') {
+    return (
+      <>
+        {/* Sculpted layered multi-fold decorative Eldredge / Trinity knot */}
+        <path
+          d="M132.6 36.3 L147.4 36.3 L144.3 47.4 L140 49.4 L135.7 47.4 Z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M134.4 39.2 L140 43.0 L145.6 39.2 M135.8 43.2 L140 46.6 L144.2 43.2"
+          fill="none"
+          stroke={detail}
+          strokeWidth="0.95"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {showDimple && (
+          <line x1="140" y1="49.5" x2="140" y2="55.5" stroke={detail} strokeWidth="0.85" />
+        )}
+      </>
+    );
+  }
+
+  // Half-Windsor (balanced medium symmetrical triangle)
+  return (
+    <>
+      <path
+        d="M134.1 36.6 L145.9 36.6 L143.3 46.9 L136.7 46.9 Z"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+      />
+      {showDimple && (
+        <line x1="140" y1="47.4" x2="140" y2="55.2" stroke={detail} strokeWidth="0.95" />
+      )}
+    </>
   );
 }
 
@@ -1517,16 +1645,15 @@ export function OutfitSilhouette({
                   ))}
                 </>
               )}
-              {/* Four-in-hand Tie Knot anchored right at the shirt collar */}
-              <path
-                d="M135 37 L145 37 L143.3 46.8 L136.7 46.8 Z"
+              {/* Selected Tie Knot anchored right at the shirt collar */}
+              <SvgTieKnotShape
+                knot={acc.neckwear.knot}
                 fill={neckFill}
                 stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                detail={neckShade.detail}
                 strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
-                strokeLinejoin="round"
+                showDimple
               />
-              {/* Subtle dimple line under knot */}
-              <line x1="140" y1="47.5" x2="140" y2="55" stroke={neckShade.detail} strokeWidth="0.9" />
             </g>
           )}
 
@@ -1943,12 +2070,12 @@ export function OutfitSilhouette({
           types.midType !== 'mock-neck' &&
           types.midType !== 'hoodie' && (
             <g onClick={() => handleClickAccessory('neckwear')} className={accCursor}>
-              <path
-                d="M135.2 37.2 L144.8 37.2 L143.2 46.6 L136.8 46.6 Z"
+              <SvgTieKnotShape
+                knot={acc.neckwear.knot}
                 fill={neckFill}
                 stroke={isAccActive('neckwear') ? '#1A1A19' : neckShade.stroke}
+                detail={neckShade.detail}
                 strokeWidth={isAccActive('neckwear') ? 1.8 : 1.05}
-                strokeLinejoin="round"
               />
             </g>
           )}
@@ -2885,7 +3012,13 @@ export function OutfitSilhouette({
               <SlotTag
                 x={26}
                 y={hasMid ? 166 : 128}
-                label={getNeckwearMeta(acc.neckwear.type).shortLabel}
+                label={
+                  acc.neckwear.type === 'necktie' || acc.neckwear.type === 'knit-tie'
+                    ? `${getNeckwearMeta(acc.neckwear.type).shortLabel} · ${
+                        getTieKnotMeta(acc.neckwear.knot).shortLabel
+                      }`
+                    : getNeckwearMeta(acc.neckwear.type).shortLabel
+                }
                 colorName={neckColor.shortName}
                 active={isAccActive('neckwear')}
                 align="right"

@@ -140,6 +140,7 @@ interface SandboxTabProps {
   onSetEditingOutfitId?: (id: string | null) => void;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
+  onOpenTieKnotsGuide?: () => void;
   onOpenFormalwearGuide?: () => void;
   onOpenFitGuide?: () => void;
 }
@@ -338,6 +339,7 @@ export function SandboxTab({
   onSetEditingOutfitId,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
+  onOpenTieKnotsGuide,
   onOpenFormalwearGuide,
   onOpenFitGuide,
 }: SandboxTabProps) {
@@ -1040,6 +1042,19 @@ export function SandboxTab({
             neckwear: {
               ...acc.neckwear,
               color: swap.toColorId,
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'tie-knot-fix' && swap.toKnot) {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            neckwear: {
+              ...acc.neckwear,
+              knot: swap.toKnot,
             },
           },
         });
@@ -1930,6 +1945,7 @@ export function SandboxTab({
                   onChangeOutfit(next);
                 }}
                 onOpenAccessoryGuide={onOpenAccessoryGuide}
+                onOpenTieKnotsGuide={onOpenTieKnotsGuide}
                 lockedAccessories={lockedAccessories}
                 onToggleLockAccessory={toggleLockAccessory}
                 onAddAccessoryToCloset={handleAddAccessoryToCloset}

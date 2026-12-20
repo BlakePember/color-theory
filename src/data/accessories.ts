@@ -3,6 +3,12 @@ import { isTailoredTrouser } from './garments';
 
 export type NeckwearType = 'none' | 'necktie' | 'knit-tie' | 'bow-tie' | 'scarf';
 export type NeckwearPatternType = 'solid' | 'repp-stripes' | 'micro-dot' | 'plaid';
+export type TieKnotType =
+  | 'four-in-hand'
+  | 'half-windsor'
+  | 'full-windsor'
+  | 'pratt'
+  | 'eldredge';
 
 export type BeltStyleType = 'none' | 'dress-leather' | 'casual-leather' | 'braided';
 
@@ -34,6 +40,7 @@ export interface OutfitAccessories {
     color: string;
     pattern: NeckwearPatternType;
     patternColor: string;
+    knot?: TieKnotType;
   };
   beltStyle?: BeltStyleType;
   beltMetal?: MetalFinish;
@@ -61,6 +68,7 @@ export interface ResolvedAccessories {
     color: string;
     pattern: NeckwearPatternType;
     patternColor: string;
+    knot: TieKnotType;
   };
   beltStyle: BeltStyleType;
   beltMetal: MetalFinish;
@@ -131,6 +139,84 @@ export const NECKWEAR_PATTERNS: {
   { id: 'micro-dot', label: 'Micro-Dot', shortLabel: 'Micro-Dot', scale: 'micro' },
   { id: 'plaid', label: 'Plaid', shortLabel: 'Plaid', scale: 'bold' },
 ];
+
+export interface TieKnotMeta {
+  id: TieKnotType;
+  label: string;
+  shortLabel: string;
+  sizeTag: string;
+  symmetry: 'asymmetric' | 'symmetrical' | 'decorative';
+  formality: number;
+  note: string;
+  bestFor: string;
+}
+
+export const TIE_KNOTS: TieKnotMeta[] = [
+  {
+    id: 'four-in-hand',
+    label: 'Four-in-Hand',
+    shortLabel: 'Four-in-Hand',
+    sizeTag: 'Slim · Asymmetric',
+    symmetry: 'asymmetric',
+    formality: 3.3,
+    note: 'Slim, slightly asymmetrical — versatile everyday staple & ideal for button-downs or knit ties',
+    bestFor: 'Oxford button-downs, narrow collars, knit ties & blazers',
+  },
+  {
+    id: 'half-windsor',
+    label: 'Half-Windsor',
+    shortLabel: 'Half-Windsor',
+    sizeTag: 'Medium · Symmetrical',
+    symmetry: 'symmetrical',
+    formality: 4.2,
+    note: 'Medium, symmetrical triangle — balanced workhorse for business & smart-casual tailoring',
+    bestFor: 'Standard or semi-spread dress collars, suits & interviews',
+  },
+  {
+    id: 'full-windsor',
+    label: 'Full Windsor',
+    shortLabel: 'Full Windsor',
+    sizeTag: 'Wide · Symmetrical',
+    symmetry: 'symmetrical',
+    formality: 4.8,
+    note: 'Wide, bold, symmetrical triangle — authoritative finish for formal & wide-spread collars',
+    bestFor: 'Wide-spread / cutaway dress collars, Black Tie Optional & power suits',
+  },
+  {
+    id: 'pratt',
+    label: 'Pratt / Shelby',
+    shortLabel: 'Pratt / Shelby',
+    sizeTag: 'Medium-Neat · Symmetrical',
+    symmetry: 'symmetrical',
+    formality: 4.0,
+    note: 'Medium-neat, self-releasing — crisp, tidy symmetrical business alternative',
+    bestFor: 'Point or semi-spread collars & daily business suiting',
+  },
+  {
+    id: 'eldredge',
+    label: 'Eldredge / Trinity',
+    shortLabel: 'Eldredge / Trinity',
+    sizeTag: 'Decorative · Statement',
+    symmetry: 'decorative',
+    formality: 2.3,
+    note: 'Sculpted multi-layered novelty weave — creative / casual-formal statement only',
+    bestFor: 'Creative events & festive smart-casual with solid shirts (avoid conservative business)',
+  },
+];
+
+export function getTieKnotMeta(knot?: TieKnotType): TieKnotMeta {
+  return TIE_KNOTS.find((k) => k.id === knot) ?? TIE_KNOTS[0];
+}
+
+export function isValidTieKnot(val: unknown): val is TieKnotType {
+  return (
+    val === 'four-in-hand' ||
+    val === 'half-windsor' ||
+    val === 'full-windsor' ||
+    val === 'pratt' ||
+    val === 'eldredge'
+  );
+}
 
 export const BELT_STYLES: {
   id: BeltStyleType;
@@ -530,12 +616,22 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
   const beltMetal: MetalFinish = raw?.beltMetal ?? inferredHardware;
 
   const neckRaw = raw?.neckwear;
+  const neckType: NeckwearType = neckRaw?.type ?? 'none';
   const neckColor = neckRaw?.color ?? 'burgundy';
   const neckPattern = neckRaw?.pattern ?? 'solid';
   const neckPatternColor =
     neckRaw?.patternColor && neckRaw.patternColor !== neckColor
       ? neckRaw.patternColor
       : getDefaultNeckwearPatternColor(neckColor);
+  const inferredDefaultKnot: TieKnotType =
+    neckType === 'knit-tie'
+      ? 'four-in-hand'
+      : outfit.outerType === 'suit-jacket' || outfit.outerType === 'double-breasted'
+      ? 'half-windsor'
+      : 'four-in-hand';
+  const neckKnot: TieKnotType = isValidTieKnot(neckRaw?.knot)
+    ? neckRaw.knot
+    : inferredDefaultKnot;
 
   const watchRaw = raw?.watch;
   const watchType: WatchType = watchRaw?.type ?? 'none';
@@ -558,10 +654,11 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
 
   return {
     neckwear: {
-      type: neckRaw?.type ?? 'none',
+      type: neckType,
       color: neckColor,
       pattern: neckPattern,
       patternColor: neckPatternColor,
+      knot: neckKnot,
     },
     beltStyle,
     beltMetal,
