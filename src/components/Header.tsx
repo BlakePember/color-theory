@@ -80,37 +80,45 @@ export function Header({ activeTab, onSelectTab, quizStreak }: HeaderProps) {
           )}
         </div>
 
-        {/* 5-Tab Structured Editorial Navigation */}
-        <nav
-          aria-label="Primary sections"
-          className="grid grid-cols-5 gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1 lg:flex lg:items-center"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSelectTab(tab.id)}
-                className={`relative flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-all lg:px-3 lg:text-[13px] ${
-                  isActive
-                    ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                    : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                <span className="hidden md:inline">{tab.label}</span>
-                <span className="md:hidden">{tab.shortLabel}</span>
-                {tab.id === 'quiz' && quizStreak > 0 && (
-                  <span className="ml-0.5 hidden rounded-full bg-[#1A1A19] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#F5F4F0] lg:inline">
-                    {quizStreak}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        {/* 5-Tab Structured Editorial Navigation (generous mobile padding + smooth horizontal scroll) */}
+        <div className="relative w-full min-w-0 lg:w-auto">
+          <nav
+            aria-label="Primary sections"
+            className="scrollbar-none flex min-h-[48px] flex-row flex-nowrap items-center gap-1.5 overflow-x-auto snap-x snap-mandatory whitespace-nowrap rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 px-2.5 py-1.5 sm:justify-between md:gap-2 lg:overflow-visible lg:px-1.5 lg:py-1.5 after:w-4 after:shrink-0 after:content-[''] sm:after:hidden"
+          >
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onSelectTab(tab.id)}
+                  className={`relative inline-flex min-h-[36px] shrink-0 snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium leading-normal transition-colors md:gap-2 lg:px-3.5 lg:text-[13px] ${
+                    isActive
+                      ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                      : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  <span className="hidden leading-normal md:inline">{tab.label}</span>
+                  <span className="leading-normal md:hidden">{tab.shortLabel}</span>
+                  {tab.id === 'quiz' && quizStreak > 0 && (
+                    <span className="ml-0.5 hidden rounded-full bg-[#1A1A19] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#F5F4F0] lg:inline">
+                      {quizStreak}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Subtle right-edge fade hint on narrow mobile viewports so scrolled tabs never look clipped */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-px right-px bottom-px w-5 rounded-r-xl bg-gradient-to-l from-[#ECEAE4] to-transparent sm:hidden"
+          />
+        </div>
       </div>
     </header>
   );

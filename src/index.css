@@ -34,6 +34,16 @@
   background-size: 24px 24px;
 }
 
+/* Hide scrollbar smoothly on horizontally scrollable mobile tab bars */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Subtle paper grain & clean scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
