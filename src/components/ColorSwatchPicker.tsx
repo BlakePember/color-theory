@@ -105,14 +105,14 @@ function SwatchButton({
       onFocus={() => onHover(color)}
       onBlur={() => onHover(null)}
       title={`${color.name} · ${capitalize(color.undertone)} undertone · ${familyLabel} (${color.hex})`}
-      className={`group relative flex flex-col items-start rounded-xl border p-1.5 text-left transition-all ${
+      className={`group relative flex flex-col items-start rounded-xl border p-1.5 text-left transition-[border-color,box-shadow,background-color] duration-150 ${
         isSelected
           ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
-          : 'border-[#E6E4DD] bg-white hover:z-10 hover:border-[#9A968B]'
+          : 'border-[#E6E4DD] bg-white hover:border-[#9A968B] hover:shadow-[0_1px_3px_rgba(26,26,25,0.08)]'
       }`}
     >
       <div
-        className="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-lg border border-black/10 transition-transform group-hover:scale-[1.02]"
+        className="relative flex h-8 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/10 transition-transform will-change-transform group-hover:scale-[1.02]"
         style={{
           backgroundColor: color.hex,
           backgroundImage: twillOverlay,
@@ -130,7 +130,7 @@ function SwatchButton({
           </span>
         )}
 
-        {/* Undertone pill revealed on hover */}
+        {/* Undertone pill revealed on hover (positioned absolutely — zero layout shift) */}
         <span
           className={`pointer-events-none absolute right-1 top-1 rounded px-1 py-[1px] font-mono text-[8px] font-semibold uppercase tracking-[0.04em] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${
             color.undertone === 'warm'
@@ -144,7 +144,7 @@ function SwatchButton({
         </span>
       </div>
 
-      <span className="mt-1 line-clamp-1 w-full px-0.5 text-[10.5px] font-medium text-[#2A2A28]">
+      <span className="mt-1 block w-full truncate whitespace-nowrap px-0.5 text-[10.5px] leading-tight font-medium text-[#2A2A28]">
         {color.shortName}
       </span>
     </button>
@@ -268,7 +268,7 @@ export function ColorSwatchPicker({
   const scrollHeight = compact ? 'max-h-[250px]' : 'max-h-[340px]';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" style={{ overflowAnchor: 'none' }}>
       {/* Compact Shade Search + Custom Color Wheel Toggle */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[190px] flex-1">
@@ -442,7 +442,10 @@ export function ColorSwatchPicker({
           )}
 
           {searchResults.length > 0 ? (
-            <div className={`${scrollHeight} overflow-y-auto pr-1`}>
+            <div
+              className={`${scrollHeight} overflow-y-auto pr-1 [overflow-anchor:none]`}
+              style={{ overflowAnchor: 'none' }}
+            >
               <div className={`grid gap-1.5 ${gridCols}`}>
                 {searchResults.map((color) => (
                   <SwatchButton
@@ -477,7 +480,10 @@ export function ColorSwatchPicker({
       ) : activeTab === 'saved' ? (
         /* Saved Custom Swatches Tab */
         savedColors.length > 0 ? (
-          <div className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3">
+          <div
+            className={`${scrollHeight} overflow-y-auto rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3 [overflow-anchor:none]`}
+            style={{ overflowAnchor: 'none' }}
+          >
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.09em] text-[#66645E]">
                 <Bookmark className="h-3 w-3 text-[#7A7770]" />
@@ -567,7 +573,10 @@ export function ColorSwatchPicker({
         )
       ) : activeTab === 'denim' ? (
         /* Complete Denim Washes Collection (Indigo & Blue Washes + Neutral & Colored Denim) */
-        <div className={`${scrollHeight} space-y-3.5 overflow-y-auto pr-1`}>
+        <div
+          className={`${scrollHeight} space-y-3.5 overflow-y-auto pr-1 [overflow-anchor:none]`}
+          style={{ overflowAnchor: 'none' }}
+        >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[9.5px] uppercase tracking-[0.11em] text-[#536478]">
@@ -646,7 +655,10 @@ export function ColorSwatchPicker({
             })}
           </div>
 
-          <div className={`${scrollHeight} space-y-3.5 overflow-y-auto pr-1`}>
+          <div
+            className={`${scrollHeight} space-y-3.5 overflow-y-auto pr-1 [overflow-anchor:none]`}
+            style={{ overflowAnchor: 'none' }}
+          >
             {visibleFamilies.map((fam) => {
               const colors = GARMENT_COLORS.filter((c) => c.fashionFamily === fam.id);
               return (
@@ -684,7 +696,10 @@ export function ColorSwatchPicker({
             </span>
             <span className="text-[#9A978E]">{tabColors.length} shades</span>
           </div>
-          <div className={`${scrollHeight} overflow-y-auto pr-1`}>
+          <div
+            className={`${scrollHeight} overflow-y-auto pr-1 [overflow-anchor:none]`}
+            style={{ overflowAnchor: 'none' }}
+          >
             <div className={`grid gap-1.5 ${gridCols}`}>
               {tabColors.map((color) => (
                 <SwatchButton
@@ -700,41 +715,53 @@ export function ColorSwatchPicker({
         </div>
       )}
 
-      {/* Live Tactile Shade & Undertone Readout (updates instantaneously on hover OR shows active shade) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAE8E1] bg-[#FAF9F6] px-3 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Locked Fixed-Height Shade Info / Hover Preview Bar (zero layout shift on hover) */}
+      <div
+        title={`${inspectedSaved ? inspectedSaved.name : inspectedColor.name} · ${capitalize(
+          inspectedColor.undertone
+        )} undertone · ${inspectedFamily.singularLabel} (${inspectedColor.hex}) — ${
+          inspectedColor.fabricExample
+        }`}
+        className="flex h-11 shrink-0 items-center justify-between gap-3 overflow-hidden whitespace-nowrap rounded-lg border border-[#EAE8E1] bg-[#FAF9F6] px-3 text-xs"
+        style={{ overflowAnchor: 'none' }}
+      >
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
           <span
             className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
             style={{ backgroundColor: inspectedColor.hex }}
           />
-          {hoveredColor && (
-            <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#8A8780]">
-              Preview
-            </span>
-          )}
-          <span className="font-medium text-[#1A1A19]">
+          <span
+            className={`inline-block w-[50px] shrink-0 rounded px-1 py-[1px] text-center font-mono text-[8.5px] font-medium uppercase tracking-[0.07em] ${
+              hoveredColor
+                ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                : 'bg-[#ECEAE4] text-[#66645E]'
+            }`}
+          >
+            {hoveredColor ? 'Preview' : 'Active'}
+          </span>
+          <span className="min-w-0 truncate whitespace-nowrap font-medium text-[#1A1A19]">
             {inspectedSaved ? inspectedSaved.name : inspectedColor.name}
           </span>
           <span
-            className={`rounded-full border px-1.5 py-[1px] font-mono text-[9px] font-medium uppercase tracking-[0.05em] ${undertoneBadgeClasses(
+            className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-[1px] font-mono text-[9px] font-medium uppercase tracking-[0.05em] ${undertoneBadgeClasses(
               inspectedColor.undertone
             )}`}
           >
             {inspectedColor.undertone}
           </span>
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#7A7770]">
+          <span className="hidden shrink-0 whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#7A7770] sm:inline">
             {inspectedFamily.singularLabel}
           </span>
-          <span className="font-mono text-[10px] text-[#9A978E]">
+          <span className="hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-[#9A978E] xl:inline">
             {inspectedColor.hex}
           </span>
           {inspectedColor.isCustom && (
-            <span className="rounded-full bg-[#ECEAE4] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#5E5C56]">
-              {inspectedSaved ? 'Saved Custom' : 'Custom HSL'}
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#ECEAE4] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#5E5C56]">
+              {inspectedSaved ? 'Saved' : 'Custom'}
             </span>
           )}
         </div>
-        <span className="text-[11px] text-[#66645E]">
+        <span className="hidden min-w-0 max-w-[40%] shrink truncate whitespace-nowrap text-right text-[11px] text-[#66645E] md:block">
           {inspectedColor.fabricExample}
         </span>
       </div>
