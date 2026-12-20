@@ -3,8 +3,11 @@ import {
   ArrowUpRight,
   Bookmark,
   Check,
+  Lock,
   Palette,
+  Plus,
   Sparkles,
+  Unlock,
   Watch,
   X,
 } from 'lucide-react';
@@ -57,6 +60,9 @@ interface AccessoriesPanelProps {
   onSelectFocus: (focus: AccessoryFocus) => void;
   onChangeOutfit: (next: OutfitState) => void;
   onOpenAccessoryGuide?: () => void;
+  lockedAccessories?: Set<AccessoryFocus>;
+  onToggleLockAccessory?: (focus: AccessoryFocus) => void;
+  onAddAccessoryToCloset?: (focus: 'belt' | 'neckwear' | 'headwear') => void;
 }
 
 export function AccessoriesPanel({
@@ -65,6 +71,9 @@ export function AccessoriesPanel({
   onSelectFocus,
   onChangeOutfit,
   onOpenAccessoryGuide,
+  lockedAccessories,
+  onToggleLockAccessory,
+  onAddAccessoryToCloset,
 }: AccessoriesPanelProps) {
   const acc = resolveAccessories(outfit);
   const types = resolveGarmentTypes(outfit);
@@ -424,49 +433,100 @@ export function AccessoriesPanel({
         )}
       </div>
 
-      {/* 5 Accessory Selector Cards */}
+      {/* 5 Accessory Selector Cards with Lock/Unlock Controls */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {cards.map((card) => {
           const selected = activeFocus === card.id;
+          const isLocked = Boolean(lockedAccessories?.has(card.id));
           return (
-            <button
+            <div
               key={card.id}
-              type="button"
-              onClick={() => onSelectFocus(card.id)}
-              className={`relative flex flex-col rounded-xl border p-2.5 text-left transition ${
+              className={`relative flex flex-col rounded-xl border p-2.5 transition ${
                 selected
                   ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
                   : card.isOff
-                  ? 'border-dashed border-[#DFDDD5] bg-[#FAF9F6]/70 opacity-80 hover:border-[#BDB9AE] hover:opacity-100'
+                  ? 'border-dashed border-[#DFDDD5] bg-[#FAF9F6]/70 opacity-85 hover:border-[#BDB9AE] hover:opacity-100'
                   : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
               }`}
             >
-              <div className="flex w-full items-center justify-between gap-1">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
-                  {card.label}
-                </span>
-                {card.badge && (
-                  <span className="rounded-full bg-[#E9EFE7] px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#28472D]">
-                    {card.badge}
-                  </span>
+              <div className="flex items-start justify-between gap-1">
+                <button
+                  type="button"
+                  onClick={() => onSelectFocus(card.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      {card.label}
+                    </span>
+                    {card.badge && (
+                      <span className="rounded-full bg-[#E9EFE7] px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-[#28472D]">
+                        {card.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      style={{ backgroundColor: card.swatchHex ?? 'transparent' }}
+                    />
+                    <span className="truncate text-xs font-semibold text-[#1A1A19]">
+                      {card.activeTitle}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate pl-5 text-[11px] text-[#66645E]">
+                    {card.subtitle}
+                  </div>
+                </button>
+
+                {onToggleLockAccessory && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleLockAccessory(card.id);
+                    }}
+                    title={
+                      isLocked
+                        ? `Unlock ${card.label}`
+                        : `Lock ${card.label} when randomizing unlocked pieces`
+                    }
+                    aria-label={isLocked ? `Unlock ${card.label}` : `Lock ${card.label}`}
+                    className={`rounded-md p-1 transition ${
+                      isLocked
+                        ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                        : 'text-[#A09C93] hover:bg-[#ECEAE4] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    {isLocked ? (
+                      <Lock className="h-3 w-3" />
+                    ) : (
+                      <Unlock className="h-3 w-3" />
+                    )}
+                  </button>
                 )}
               </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
-                  style={{ backgroundColor: card.swatchHex ?? 'transparent' }}
-                />
-                <span className="truncate text-xs font-semibold text-[#1A1A19]">
-                  {card.activeTitle}
-                </span>
-              </div>
-              <div className="mt-0.5 truncate pl-5 text-[11px] text-[#66645E]">
-                {card.subtitle}
-              </div>
-            </button>
+            </div>
           );
         })}
       </div>
+
+      {/* Quick "+ Add Active Accessory to Closet" Row */}
+      {onAddAccessoryToCloset &&
+        ((activeFocus === 'neckwear' && acc.neckwear.type !== 'none') ||
+          (activeFocus === 'belt' && acc.beltStyle !== 'none') ||
+          (activeFocus === 'headwear' && acc.headwear.type !== 'none')) && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => onAddAccessoryToCloset(activeFocus)}
+              className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-3 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+            >
+              <Plus className="h-3 w-3" />
+              <span>Add Current {cards.find((c) => c.id === activeFocus)?.label} to Closet</span>
+            </button>
+          </div>
+        )}
 
       {/* Focused Accessory Detail Editor */}
       <div className="space-y-4 border-t border-[#ECEAE4] pt-4">

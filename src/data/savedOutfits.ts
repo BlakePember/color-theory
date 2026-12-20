@@ -7,6 +7,7 @@ import {
   getDefaultBeltColor,
   getDefaultMidColor,
   resolveGarmentTypes,
+  resolveOutfitFits,
 } from './colors';
 import { resolveAccessories } from './accessories';
 import {
@@ -77,6 +78,9 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
     }
   }
 
+  const fits = resolveOutfitFits(outfit);
+  const clonedFabrics = outfit.fabrics ? { ...outfit.fabrics } : {};
+
   return {
     hasJacket: Boolean(outfit.hasJacket && types.outerType !== 'none'),
     jacket: outfit.jacket,
@@ -93,6 +97,8 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
     shoes: outfit.shoes,
     shoesType: types.shoesType,
     patterns: clonedPatterns,
+    fits: { top: fits.top, bottoms: fits.bottoms },
+    fabrics: clonedFabrics,
     accessories: {
       neckwear: { ...acc.neckwear },
       beltStyle: acc.beltStyle,

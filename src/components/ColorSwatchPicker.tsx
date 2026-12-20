@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Bookmark, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
-  ColorCategory,
   GARMENT_COLORS,
   GarmentColor,
   GarmentSlot,
+  SWATCH_GROUPS,
+  SwatchGroup,
   getColor,
 } from '../data/colors';
-import {
-  deleteSavedColor,
-  useSavedColors,
-} from '../data/savedColors';
+import { deleteSavedColor, useSavedColors } from '../data/savedColors';
 import { CustomColorWheel } from './CustomColorWheel';
 
 interface ColorSwatchPickerProps {
@@ -20,29 +18,58 @@ interface ColorSwatchPickerProps {
   compact?: boolean;
 }
 
-type FilterOption = 'all' | 'neutrals' | 'earth' | 'cool';
+type FilterOption = 'all' | SwatchGroup;
 
 const FILTERS: { id: FilterOption; label: string }[] = [
   { id: 'all', label: `All (${GARMENT_COLORS.length})` },
-  { id: 'neutrals', label: 'Neutrals' },
-  { id: 'earth', label: 'Earth & Warm' },
-  { id: 'cool', label: 'Denim & Cool' },
+  ...SWATCH_GROUPS.map((g) => ({
+    id: g.id as FilterOption,
+    label: g.label,
+  })),
 ];
 
-function matchesFilter(color: GarmentColor, filter: FilterOption): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'neutrals') {
-    return color.category === 'core-neutral' || color.neutralTier === 'true';
-  }
-  if (filter === 'earth') {
-    const earthCats: ColorCategory[] = ['warm-neutral', 'earth-accent'];
-    return earthCats.includes(color.category) || color.id === 'cream' || color.id === 'oatmeal';
-  }
-  if (filter === 'cool') {
-    const coolCats: ColorCategory[] = ['denim', 'cool-accent'];
-    return coolCats.includes(color.category) || color.id === 'navy' || color.id === 'charcoal';
-  }
-  return true;
+function SwatchButton({
+  color,
+  isSelected,
+  onSelect,
+}: {
+  color: GarmentColor;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const isLight = color.value >= 72;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(color.id)}
+      title={`${color.name} (${color.hex}) — ${color.fabricExample}`}
+      className={`group flex flex-col items-start rounded-xl border p-1.5 text-left transition-all ${
+        isSelected
+          ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
+          : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
+      }`}
+    >
+      <div
+        className="relative flex h-8 w-full items-center justify-center rounded-lg border border-black/10 transition-transform group-hover:scale-[1.02]"
+        style={{ backgroundColor: color.hex }}
+      >
+        {isSelected && (
+          <span
+            className={`flex h-4.5 w-4.5 items-center justify-center rounded-full ${
+              isLight
+                ? 'bg-[#1A1A19]/85 text-white'
+                : 'bg-white/90 text-[#1A1A19]'
+            }`}
+          >
+            <Check className="h-3 w-3" strokeWidth={2.6} />
+          </span>
+        )}
+      </div>
+      <span className="mt-1 line-clamp-1 w-full px-0.5 text-[10.5px] font-medium text-[#2A2A28]">
+        {color.shortName}
+      </span>
+    </button>
+  );
 }
 
 export function ColorSwatchPicker({
@@ -56,13 +83,13 @@ export function ColorSwatchPicker({
   const savedColors = useSavedColors();
   const selected = getColor(selectedColorId);
   const matchedSaved = savedColors.find((s) => s.hex === selected.hex);
-  const visibleColors = GARMENT_COLORS.filter((c) => matchesFilter(c, filter));
 
   const isWheelOpen = showCustomWheel;
+  const gridCols = compact ? 'grid-cols-6 sm:grid-cols-8' : 'grid-cols-4 sm:grid-cols-6';
 
   return (
     <div className="space-y-3">
-      {/* Filter pills, Custom Color toggle & selected metadata */}
+      {/* Filter pills (Neutrals, Earth Tones, Blues & Greens, Accents), Custom Color toggle & metadata */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {FILTERS.map((f) => {
@@ -130,7 +157,7 @@ export function ColorSwatchPicker({
         />
       )}
 
-      {/* Saved Custom Swatches Row (persisted across sessions & shared by all slots) */}
+      {/* Saved Custom Swatches Row */}
       {savedColors.length > 0 && (
         <div className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -138,9 +165,7 @@ export function ColorSwatchPicker({
               <Bookmark className="h-3 w-3 text-[#7A7770]" />
               <span>Saved Swatches ({savedColors.length})</span>
             </span>
-            <span className="text-[10.5px] text-[#8A8780]">
-              Hover to remove
-            </span>
+            <span className="text-[10.5px] text-[#8A8780]">Hover to remove</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {savedColors.map((saved) => {
@@ -198,51 +223,47 @@ export function ColorSwatchPicker({
         </div>
       )}
 
-      {/* Curated Swatch Grid */}
-      <div
-        className={`grid gap-2 ${
-          compact ? 'grid-cols-6 sm:grid-cols-8' : 'grid-cols-4 sm:grid-cols-6'
-        }`}
-      >
-        {visibleColors.map((color) => {
-          const isSelected = color.id === selectedColorId;
-          const isLight = color.value >= 72;
-
-          return (
-            <button
-              key={color.id}
-              type="button"
-              onClick={() => onSelect(color.id)}
-              title={`${color.name} — ${color.fabricExample}`}
-              className={`group flex flex-col items-start rounded-xl border p-1.5 text-left transition-all ${
-                isSelected
-                  ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
-                  : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
-              }`}
-            >
-              <div
-                className="relative flex h-9 w-full items-center justify-center rounded-lg border border-black/10 transition-transform group-hover:scale-[1.02]"
-                style={{ backgroundColor: color.hex }}
-              >
-                {isSelected && (
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                      isLight
-                        ? 'bg-[#1A1A19]/85 text-white'
-                        : 'bg-white/90 text-[#1A1A19]'
-                    }`}
-                  >
-                    <Check className="h-3 w-3" strokeWidth={2.6} />
+      {/* Curated Swatches — Grouped Cleanly when Viewing All, Focused Grid per Group */}
+      {filter === 'all' ? (
+        <div className="space-y-3.5">
+          {SWATCH_GROUPS.map((group) => {
+            const colors = GARMENT_COLORS.filter((c) => c.swatchGroup === group.id);
+            return (
+              <div key={group.id} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.11em] text-[#7A7770]">
+                    {group.label}
                   </span>
-                )}
+                  <span className="font-mono text-[9px] text-[#9A978E]">
+                    {colors.length}
+                  </span>
+                </div>
+                <div className={`grid gap-1.5 ${gridCols}`}>
+                  {colors.map((color) => (
+                    <SwatchButton
+                      key={color.id}
+                      color={color}
+                      isSelected={color.id === selectedColorId}
+                      onSelect={onSelect}
+                    />
+                  ))}
+                </div>
               </div>
-              <span className="mt-1.5 line-clamp-1 w-full px-0.5 text-[11px] font-medium text-[#2A2A28]">
-                {color.shortName}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={`grid gap-2 ${gridCols}`}>
+          {GARMENT_COLORS.filter((c) => c.swatchGroup === filter).map((color) => (
+            <SwatchButton
+              key={color.id}
+              color={color}
+              isSelected={color.id === selectedColorId}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Tactile fabric callout for active color */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAE8E1] bg-[#FAF9F6] px-3 py-2 text-xs">
@@ -254,6 +275,7 @@ export function ColorSwatchPicker({
           <span className="font-medium text-[#1A1A19]">
             {matchedSaved ? matchedSaved.name : selected.name}
           </span>
+          <span className="font-mono text-[10px] text-[#8A8780]">{selected.hex}</span>
           {selected.isCustom && (
             <span className="rounded-full bg-[#ECEAE4] px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-[#5E5C56]">
               {matchedSaved ? 'Saved Custom' : 'Custom HSL'}

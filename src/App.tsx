@@ -6,6 +6,7 @@ import {
   resolveGarmentTypes,
 } from './data/colors';
 import { cloneOutfitState } from './data/savedOutfits';
+import { readSharedOutfitFromLocation } from './data/outfitShare';
 import { TOTAL_GARMENT_SILHOUETTES } from './data/garments';
 import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
 import { BrandLogo } from './components/BrandLogo';
@@ -89,8 +90,15 @@ function loadQuizStats(): QuizStats {
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('sandbox');
   const [guideSection, setGuideSection] = useState<GuideSection>('color');
-  const [outfit, setOutfit] = useState<OutfitState>(DEFAULT_SANDBOX_OUTFIT);
-  const [loadedLabel, setLoadedLabel] = useState<string | null>(null);
+  const [initialShared] = useState<OutfitState | null>(() =>
+    readSharedOutfitFromLocation()
+  );
+  const [outfit, setOutfit] = useState<OutfitState>(
+    () => initialShared ?? DEFAULT_SANDBOX_OUTFIT
+  );
+  const [loadedLabel, setLoadedLabel] = useState<string | null>(
+    () => (initialShared ? 'Shared Outfit Link' : null)
+  );
   const [quizStats, setQuizStats] = useState<QuizStats>(loadQuizStats);
 
   useEffect(() => {
@@ -179,6 +187,11 @@ export function App() {
             }}
             onOpenFormalwearGuide={() => {
               setGuideSection('formalwear');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenFitGuide={() => {
+              setGuideSection('fits');
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}

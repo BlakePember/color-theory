@@ -12,9 +12,13 @@ import {
   getDefaultBeltColor,
   getDefaultMidColor,
   getSlotColorId,
+  getSlotFabric,
   getSlotPattern,
   resolveGarmentTypes,
+  resolveOutfitFits,
 } from '../data/colors';
+import { getFabricMeta } from '../data/fitsAndFabrics';
+import { PersonalStyleProfile } from '../data/personalProfile';
 import {
   classifySaturation,
   colorPerceptualDistance,
@@ -83,6 +87,14 @@ export interface ProportionSegment {
   percent: number;
 }
 
+export interface PersonalFitInsight {
+  status: 'great' | 'good' | 'tip';
+  headline: string;
+  contrastNote: string;
+  undertoneNote: string;
+  outfitContrastLevel: 'High' | 'Medium' | 'Low';
+}
+
 export interface MatchAnalysis {
   score: number;
   verdict: string;
@@ -93,6 +105,7 @@ export interface MatchAnalysis {
   swaps: QuickSwap[];
   proportions: ProportionSegment[];
   dominantShare: number;
+  personalFit?: PersonalFitInsight;
 }
 
 interface ActivePiece {
@@ -2553,6 +2566,132 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  // =========================================================================
+  // 9. SILHOUETTE BALANCE (FITS) & FABRIC / TEXTURE SEASONALITY HARMONY
+  // =========================================================================
+  const outfitFits = resolveOutfitFits(outfit);
+  if (outfitFits.top === 'relaxed' && outfitFits.bottoms === 'slim') {
+    score -= 6;
+    insights.push({
+      id: 'fit-balance',
+      label: 'Top-Heavy Silhouette',
+      status: 'warn',
+      detail:
+        'A boxy Relaxed upper half over Slim tapered bottoms can look top-heavy. Balance proportions with Straight/Relaxed bottoms or a trimmer top fit.',
+    });
+  } else if (outfitFits.top === 'relaxed' && outfitFits.bottoms === 'relaxed') {
+    score -= 5;
+    insights.push({
+      id: 'fit-balance',
+      label: 'Baggy-on-Baggy Volume',
+      status: 'warn',
+      detail:
+        'Pairing a Relaxed top with Relaxed bottoms can swallow your frame unless deliberately styled—switching to a Slim or Straight top adds sharp structure.',
+    });
+  } else if (
+    outfitFits.top === 'slim' &&
+    (outfitFits.bottoms === 'regular' || outfitFits.bottoms === 'relaxed')
+  ) {
+    score += 2;
+    insights.push({
+      id: 'fit-balance',
+      label: 'Balanced Silhouette Contrast',
+      status: 'pass',
+      detail: `A Slim upper fit paired with ${
+        outfitFits.bottoms === 'relaxed' ? 'Relaxed' : 'Straight'
+      } bottoms frames your shoulders cleanly while keeping the lower half grounded and modern.`,
+    });
+  } else if (outfitFits.top === 'regular' && outfitFits.bottoms === 'relaxed') {
+    score += 1;
+    insights.push({
+      id: 'fit-balance',
+      label: 'Contemporary Relaxed Drape',
+      status: 'pass',
+      detail:
+        'A Straight/Regular top over Relaxed bottoms creates effortless, well-proportioned drape without looking oversized.',
+    });
+  } else if (outfitFits.top === 'slim' && outfitFits.bottoms === 'slim') {
+    insights.push({
+      id: 'fit-balance',
+      label: 'Trim Tailored Proportions',
+      status: 'pass',
+      detail:
+        'Slim top and Slim bottoms create a clean, streamlined vertical silhouette—keep trouser hems at No Break for maximum polish.',
+    });
+  }
+
+  // Fabric & Texture Seasonality Check
+  const activeFabricSlots: GarmentSlot[] = [
+    ...(outerType !== 'none' ? (['jacket'] as GarmentSlot[]) : []),
+    ...(midType !== 'none' ? (['midLayer'] as GarmentSlot[]) : []),
+    'top',
+    'bottoms',
+    'shoes',
+  ];
+  const slotFabrics = activeFabricSlots.map((s) => ({
+    slot: s,
+    fabric: getSlotFabric(outfit, s),
+  }));
+  const winterTextureSlots = slotFabrics.filter(
+    (f) => f.fabric === 'wool-tweed' || f.fabric === 'corduroy'
+  );
+  const linenSlots = slotFabrics.filter((f) => f.fabric === 'linen');
+  const denimSlots = slotFabrics.filter((f) => f.fabric === 'denim');
+  const knitSlots = slotFabrics.filter((f) => f.fabric === 'knit');
+  const suedeShoe = getSlotFabric(outfit, 'shoes') === 'suede';
+  const bottomsFabric = getSlotFabric(outfit, 'bottoms');
+  const hasExplicitFabrics = Boolean(
+    outfit.fabrics && Object.keys(outfit.fabrics).length > 0
+  );
+
+  const hasWinterSummerTextureClash =
+    winterTextureSlots.length > 0 &&
+    (linenSlots.length > 0 ||
+      isShortsType(bottomsType) ||
+      shoesType === 'sandals');
+
+  if (hasWinterSummerTextureClash) {
+    score -= 9;
+    const winterLabel = getFabricMeta(winterTextureSlots[0].fabric).label;
+    const summerCue =
+      linenSlots.length > 0
+        ? 'airy Linen'
+        : isShortsType(bottomsType)
+        ? 'summer shorts'
+        : 'open sandals';
+    insights.push({
+      id: 'texture-season',
+      label: 'Texture & Seasonality Clash',
+      status: 'warn',
+      detail: `Heavy cool-weather ${winterLabel} clashes seasonally with ${summerCue}. Keep textures aligned to the same climate.`,
+    });
+  } else if (hasExplicitFabrics || suedeShoe || (denimSlots.length > 0 && knitSlots.length > 0)) {
+    if (suedeShoe && (bottomsFabric === 'cotton' || bottomsFabric === 'denim')) {
+      insights.push({
+        id: 'texture-harmony',
+        label: 'Tactile Suede Pairing',
+        status: 'pass',
+        detail: `Suede footwear brings rich matte contrast against ${getFabricMeta(bottomsFabric).label} bottoms for effortless smart-casual texture.`,
+      });
+    } else if (denimSlots.length > 0 && (knitSlots.length > 0 || winterTextureSlots.some((w) => w.fabric === 'corduroy'))) {
+      insights.push({
+        id: 'texture-harmony',
+        label: 'Heritage Texture Contrast',
+        status: 'pass',
+        detail:
+          'Pairing structured Denim with soft Knitwear or Corduroy adds tactile depth even inside a simple neutral palette.',
+      });
+    } else if (linenSlots.length > 0 && winterTextureSlots.length === 0) {
+      insights.push({
+        id: 'texture-harmony',
+        label: 'Warm-Weather Texture Cohesion',
+        status: 'pass',
+        detail:
+          'Breathable Linen pairs naturally with crisp Cotton or supple Suede for clean warm-weather polish.',
+      });
+    }
+  }
+
   // Clamp score
   score = Math.max(15, Math.min(98, Math.round(score)));
 
@@ -2695,7 +2834,120 @@ function describeSwapReason(
   return `Swapping to ${toColor.shortName} improves overall harmony and proportion balance (+${after.score - before.score} pts).`;
 }
 
-export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
+function evaluatePersonalFit(
+  outfit: OutfitState,
+  profile: PersonalStyleProfile
+): PersonalFitInsight {
+  const faceSlots: GarmentColor[] = [getColor(outfit.top)];
+  if (outfit.hasMidLayer && outfit.midType !== 'none') {
+    faceSlots.push(getColor(outfit.midLayer ?? getDefaultMidColor(outfit)));
+  }
+  if (outfit.hasJacket && outfit.outerType !== 'none') {
+    faceSlots.push(getColor(outfit.jacket));
+  }
+
+  const allValues = [
+    ...faceSlots.map((c) => c.value),
+    getColor(outfit.bottoms).value,
+  ];
+  const valueSpan = Math.max(...allValues) - Math.min(...allValues);
+  const upperValues = faceSlots.map((c) => c.value);
+  const upperSpan =
+    upperValues.length >= 2
+      ? Math.max(...upperValues) - Math.min(...upperValues)
+      : valueSpan;
+  const effectiveContrast = Math.max(valueSpan, upperSpan);
+
+  const outfitContrastLevel: 'High' | 'Medium' | 'Low' =
+    effectiveContrast >= 60 ? 'High' : effectiveContrast >= 36 ? 'Medium' : 'Low';
+
+  // Undertone score near the face
+  let warmCount = 0;
+  let coolCount = 0;
+  for (const c of faceSlots) {
+    if (c.undertone === 'warm') warmCount++;
+    else if (c.undertone === 'cool') coolCount++;
+  }
+
+  let contrastMatches = true;
+  let contrastNote = '';
+  if (profile.contrast === 'high') {
+    if (effectiveContrast >= 56) {
+      contrastNote = `Strong light-to-dark separation (${effectiveContrast}pt spread) mirrors your High hair-to-skin contrast cleanly.`;
+    } else {
+      contrastMatches = false;
+      contrastNote = `This tonal palette has softer contrast (${effectiveContrast}pt). For High contrast features, try pairing crisp Pure White or Sky Blue near your face against dark Navy, Charcoal, or Black.`;
+    }
+  } else if (profile.contrast === 'low') {
+    if (effectiveContrast <= 58) {
+      contrastNote = `Soft tonal value steps (${effectiveContrast}pt spread) harmonize naturally with your Low contrast features without overpowering your face.`;
+    } else {
+      contrastMatches = false;
+      contrastNote = `High black-and-white contrast (${effectiveContrast}pt) can visually overpower Low contrast features—soften Pure White to Cream/Oatmeal or swap Black for Charcoal, Stone, or Olive.`;
+    }
+  } else {
+    if (effectiveContrast >= 32 && effectiveContrast <= 74) {
+      contrastNote = `Balanced mid-range contrast (${effectiveContrast}pt spread) hits the sweet spot for your Medium contrast profile.`;
+    } else if (effectiveContrast < 32) {
+      contrastMatches = false;
+      contrastNote = `Very flat tonal values (${effectiveContrast}pt) can read muted on Medium contrast—add a brighter shirt or darker outer frame for subtle definition.`;
+    } else {
+      contrastNote = `Crisp high contrast (${effectiveContrast}pt) reads sharp on Medium contrast—if it feels stark, step optic White down to Ecru or Cream.`;
+    }
+  }
+
+  let undertoneMatches = true;
+  let undertoneNote = '';
+  if (profile.undertone === 'warm') {
+    if (warmCount > 0 || coolCount === 0) {
+      undertoneNote =
+        'Warm earth tones and balanced neutrals near your neckline bring out healthy golden warmth in Warm skin.';
+    } else {
+      undertoneMatches = false;
+      undertoneNote =
+        'Your upper layers lean icy cool—swap the base shirt or knit to Cream, Ecru, Camel, or Olive to flatter Warm skin undertones.';
+    }
+  } else if (profile.undertone === 'cool') {
+    if (coolCount > 0 || warmCount === 0) {
+      undertoneNote =
+        'Crisp cool shades (Navy, Charcoal, Steel Blue, Burgundy, or Pure White) near your face brighten Cool undertones cleanly.';
+    } else {
+      undertoneMatches = false;
+      undertoneNote =
+        'Heavy golden/earth hues near your face can dull Cool undertones—anchor your neckline with Pure White, Charcoal, Navy, or Burgundy.';
+    }
+  } else {
+    undertoneNote =
+      'Neutral skin undertones give you maximum flexibility—both warm earth tones and crisp cool shades flatter your complexion cleanly.';
+  }
+
+  const status: 'great' | 'good' | 'tip' =
+    contrastMatches && undertoneMatches
+      ? 'great'
+      : contrastMatches || undertoneMatches
+      ? 'good'
+      : 'tip';
+
+  const headline =
+    status === 'great'
+      ? `Tailored to Your ${profile.contrast[0].toUpperCase() + profile.contrast.slice(1)}-Contrast ${profile.undertone[0].toUpperCase() + profile.undertone.slice(1)} Profile`
+      : status === 'good'
+      ? `Works Well — One Tweak for Your Profile`
+      : `Adjust Contrast & Undertone for Your Profile`;
+
+  return {
+    status,
+    headline,
+    contrastNote,
+    undertoneNote,
+    outfitContrastLevel,
+  };
+}
+
+export function analyzeOutfit(
+  outfit: OutfitState,
+  profile?: PersonalStyleProfile | null
+): MatchAnalysis {
   const core = evaluateCore(outfit);
   const swaps: QuickSwap[] = [];
 
@@ -2941,5 +3193,6 @@ export function analyzeOutfit(outfit: OutfitState): MatchAnalysis {
     swaps,
     proportions: core.proportions,
     dominantShare: core.dominantShare,
+    personalFit: profile?.enabled ? evaluatePersonalFit(outfit, profile) : undefined,
   };
 }

@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { RefObject, useId } from 'react';
 import {
+  FabricType,
   GarmentSlot,
   OutfitState,
   PatternSlot,
@@ -8,8 +9,10 @@ import {
   getDefaultMidColor,
   getGarmentShading,
   getSlotColorId,
+  getSlotFabric,
   getSlotPattern,
   resolveGarmentTypes,
+  resolveOutfitFits,
 } from '../data/colors';
 import {
   AccessoryFocus,
@@ -48,6 +51,104 @@ interface OutfitSilhouetteProps {
   onSelectAccessory?: (accessory: AccessoryFocus) => void;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showLabels?: boolean;
+  svgRef?: RefObject<SVGSVGElement | null>;
+}
+
+const TEXTURE_SLOTS: GarmentSlot[] = ['jacket', 'midLayer', 'top', 'bottoms', 'shoes'];
+
+function SvgFabricTextureDef({
+  id,
+  fabric,
+  baseHex,
+  value,
+}: {
+  id: string;
+  fabric: FabricType;
+  baseHex: string;
+  value: number;
+}) {
+  if (fabric === 'cotton') return null;
+
+  const isDark = value <= 38;
+  const lightInk = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.28)';
+  const darkInk = isDark ? 'rgba(0,0,0,0.28)' : 'rgba(26,26,25,0.11)';
+
+  if (fabric === 'corduroy') {
+    return (
+      <pattern id={id} width="4.4" height="8" patternUnits="userSpaceOnUse">
+        <rect width="4.4" height="8" fill={baseHex} />
+        <line x1="1.1" y1="0" x2="1.1" y2="8" stroke={darkInk} strokeWidth="1.15" />
+        <line x1="2.4" y1="0" x2="2.4" y2="8" stroke={lightInk} strokeWidth="0.7" />
+      </pattern>
+    );
+  }
+
+  if (fabric === 'denim') {
+    return (
+      <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill={baseHex} />
+        <path d="M-1 5 L5 -1 M1 7 L7 1" stroke={lightInk} strokeWidth="0.75" />
+        <path d="M0 3 L3 0 M3 6 L6 3" stroke={darkInk} strokeWidth="0.65" />
+      </pattern>
+    );
+  }
+
+  if (fabric === 'linen') {
+    return (
+      <pattern id={id} width="12" height="10" patternUnits="userSpaceOnUse">
+        <rect width="12" height="10" fill={baseHex} />
+        <line x1="0" y1="2.5" x2="7.5" y2="2.5" stroke={darkInk} strokeWidth="0.65" />
+        <line x1="4" y1="7" x2="11.5" y2="7" stroke={lightInk} strokeWidth="0.75" />
+        <line x1="3" y1="0" x2="3" y2="5.5" stroke={lightInk} strokeWidth="0.55" />
+        <line x1="9" y1="4.5" x2="9" y2="10" stroke={darkInk} strokeWidth="0.55" />
+      </pattern>
+    );
+  }
+
+  if (fabric === 'wool-tweed') {
+    return (
+      <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="8" height="8" fill={baseHex} />
+        <path d="M0 4 L4 0 L8 4 M0 8 L4 4 L8 8" fill="none" stroke={darkInk} strokeWidth="0.6" />
+        <circle cx="2" cy="2" r="0.65" fill={lightInk} />
+        <circle cx="6" cy="5.5" r="0.6" fill={darkInk} />
+        <circle cx="5" cy="1.8" r="0.45" fill={lightInk} />
+      </pattern>
+    );
+  }
+
+  if (fabric === 'knit') {
+    return (
+      <pattern id={id} width="6.5" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6.5" height="6" fill={baseHex} />
+        <path d="M0.8 1.2 L3.25 4.2 L5.7 1.2" fill="none" stroke={darkInk} strokeWidth="0.85" strokeLinecap="round" />
+        <path d="M0.8 4.4 L3.25 1.8 L5.7 4.4" fill="none" stroke={lightInk} strokeWidth="0.55" strokeLinecap="round" />
+      </pattern>
+    );
+  }
+
+  if (fabric === 'suede') {
+    return (
+      <pattern id={id} width="7" height="7" patternUnits="userSpaceOnUse">
+        <rect width="7" height="7" fill={baseHex} />
+        <circle cx="1.4" cy="1.6" r="0.65" fill={darkInk} />
+        <circle cx="4.8" cy="2.1" r="0.55" fill={lightInk} />
+        <circle cx="2.7" cy="4.9" r="0.6" fill={lightInk} />
+        <circle cx="5.9" cy="5.7" r="0.65" fill={darkInk} />
+      </pattern>
+    );
+  }
+
+  // smooth-leather: sleek subtle sheen gradient
+  return (
+    <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stopColor={baseHex} />
+      <stop offset="42%" stopColor={baseHex} />
+      <stop offset="56%" stopColor="#FFFFFF" stopOpacity={isDark ? '0.16' : '0.22'} />
+      <stop offset="70%" stopColor={baseHex} />
+      <stop offset="100%" stopColor={baseHex} />
+    </linearGradient>
+  );
 }
 
 function SvgGarmentPatternDef({
@@ -258,10 +359,26 @@ export function OutfitSilhouette({
   onSelectAccessory,
   size = 'lg',
   showLabels = false,
+  svgRef,
 }: OutfitSilhouetteProps) {
   const uid = useId().replace(/:/g, '');
   const types = resolveGarmentTypes(outfit);
   const acc = resolveAccessories(outfit);
+  const fits = resolveOutfitFits(outfit);
+
+  const topFitTransform =
+    fits.top === 'slim'
+      ? 'translate(140 96) scale(0.925 1) translate(-140 -96)'
+      : fits.top === 'relaxed'
+      ? 'translate(140 96) scale(1.085 1.018) translate(-140 -96)'
+      : undefined;
+
+  const bottomsFitTransform =
+    fits.bottoms === 'slim'
+      ? 'translate(140 198) scale(0.905 1) translate(-140 -198)'
+      : fits.bottoms === 'relaxed'
+      ? 'translate(140 198) scale(1.115 1) translate(-140 -198)'
+      : undefined;
 
   const hasOuter = types.outerType !== 'none';
   const hasMid = types.midType !== 'none';
@@ -327,6 +444,7 @@ export function OutfitSilhouette({
   const missingStroke = '#9D998E';
 
   const patIdFor = (slot: PatternSlot) => `msb-pat-${uid}-${slot}`;
+  const texIdFor = (slot: GarmentSlot) => `msb-tex-${uid}-${slot}`;
   const neckPatId = `msb-neck-${uid}`;
   const psPatId = `msb-ps-${uid}`;
   const braidPatId = `msb-braid-${uid}`;
@@ -339,6 +457,12 @@ export function OutfitSilhouette({
     if (isPatternSlot(slot)) {
       const p = getSlotPattern(outfit, slot);
       if (p.type !== 'solid') return `url(#${patIdFor(slot)})`;
+    }
+    if (TEXTURE_SLOTS.includes(slot)) {
+      const fab = getSlotFabric(outfit, slot);
+      if (fab !== 'cotton' && fab !== 'smooth-leather') {
+        return `url(#${texIdFor(slot)})`;
+      }
     }
     return hex;
   };
@@ -396,6 +520,7 @@ export function OutfitSilhouette({
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <svg
+        ref={svgRef}
         viewBox={hasHat || isAccMissing('headwear') ? '0 -58 280 490' : '0 0 280 432'}
         className={`${widthClass} h-auto overflow-visible`}
         role="img"
@@ -460,6 +585,22 @@ export function OutfitSilhouette({
                 type={p.type}
                 primaryHex={getColor(getSlotColorId(outfit, slot)).hex}
                 secondaryHex={getColor(p.color).hex}
+              />
+            );
+          })}
+
+          {/* Subtle Fabric / Texture Definitions */}
+          {TEXTURE_SLOTS.map((slot) => {
+            const fab = getSlotFabric(outfit, slot);
+            if (fab === 'cotton' || fab === 'smooth-leather') return null;
+            const col = getColor(getSlotColorId(outfit, slot));
+            return (
+              <SvgFabricTextureDef
+                key={`tex-${slot}`}
+                id={texIdFor(slot)}
+                fabric={fab}
+                baseHex={col.hex}
+                value={col.value}
               />
             );
           })}
@@ -731,8 +872,9 @@ export function OutfitSilhouette({
         )}
 
         {/* ============================================================
-            1. BOTTOMS (Jeans | Chinos | Wool Trousers | 6 Shorts Styles)
+            1. BOTTOMS + 2. BELT (Wrapped in Bottoms Fit Proportion Transform)
            ============================================================ */}
+        <g transform={bottomsFitTransform}>
         <g
           onClick={() => onSelectSlot?.('bottoms')}
           className={`${slotCursor} transition-opacity`}
@@ -1096,10 +1238,12 @@ export function OutfitSilhouette({
             })()}
           </g>
         )}
+        </g>
 
         {/* ============================================================
-            3. BASE TOP (T-Shirt | Polo | Oxford | Henley | Hawaiian Camp Collar)
+            3. BASE TOP through 5C. SCARF (Wrapped in Upper Fit Proportion Transform)
            ============================================================ */}
+        <g transform={topFitTransform}>
         <g
           onClick={() => onSelectSlot?.('top')}
           className={`${slotCursor} transition-opacity`}
@@ -2134,6 +2278,7 @@ export function OutfitSilhouette({
             ))}
           </g>
         )}
+        </g>
 
         {/* ============================================================
             6. SHOES (10 Menswear Silhouettes)

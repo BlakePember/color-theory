@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,15 +7,23 @@ import {
   BookmarkPlus,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Grid2x2,
   Info,
+  Layers,
   Link2,
   Lock,
+  Plus,
   RotateCcw,
+  Ruler,
+  Share2,
   Shirt,
   Shuffle,
   Sparkles,
   Unlock,
+  UserCheck,
   Watch,
   XCircle,
 } from 'lucide-react';
@@ -28,7 +36,9 @@ import { AccessoriesPanel } from './AccessoriesPanel';
 import {
   BaseGarmentType,
   BottomsGarmentType,
+  FabricType,
   GARMENT_COLORS,
+  GarmentFitType,
   GarmentPatternType,
   GarmentSlot,
   MidGarmentType,
@@ -41,9 +51,30 @@ import {
   getDefaultBeltColor,
   getDefaultMidColor,
   getSlotColorId,
+  getSlotFabric,
   getSlotPattern,
   resolveGarmentTypes,
+  resolveOutfitFits,
 } from '../data/colors';
+import {
+  GARMENT_FABRICS,
+  GARMENT_FITS,
+  getFabricMeta,
+} from '../data/fitsAndFabrics';
+import {
+  CONTRAST_LEVELS,
+  SKIN_UNDERTONES,
+  updatePersonalProfile,
+  usePersonalProfile,
+} from '../data/personalProfile';
+import {
+  ClosetItem,
+  addClosetItem,
+  addSandboxSlotToCloset,
+  applyClosetItemToOutfit,
+  useClosetItems,
+} from '../data/closet';
+import { buildShareableOutfitUrl } from '../data/outfitShare';
 import {
   BASE_GARMENT_TYPES,
   BOTTOMS_GARMENT_TYPES,
@@ -73,9 +104,13 @@ import {
   analyzeOutfit,
 } from '../engine/matchAnalyzer';
 import {
+  ClosetOutfitResult,
+  buildOutfitsFromCloset,
+} from '../engine/closetBuilder';
+import {
   OutfitSuggestion,
   generateMatchingSuggestions,
-  generateRandomOutfit,
+  randomizeUnlockedOutfit,
 } from '../engine/recommender';
 import {
   OutfitOccasion,
@@ -85,6 +120,8 @@ import {
   saveOutfitToWardrobe,
   useSavedOutfits,
 } from '../data/savedOutfits';
+import { exportOutfitFitCardPng } from '../utils/exportFitCard';
+import { ClosetPanel } from './ClosetPanel';
 import { ColorSwatchPicker } from './ColorSwatchPicker';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { SaveOutfitModal, SavedOutfitsPanel } from './SavedOutfitsPanel';
@@ -98,6 +135,7 @@ interface SandboxTabProps {
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
   onOpenFormalwearGuide?: () => void;
+  onOpenFitGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -293,20 +331,40 @@ export function SandboxTab({
   onOpenPatternGuide,
   onOpenAccessoryGuide,
   onOpenFormalwearGuide,
+  onOpenFitGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
+  const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
   const savedOutfits = useSavedOutfits();
-  const [sandboxView, setSandboxView] = useState<'builder' | 'saved'>('builder');
+  const closetItems = useClosetItems();
+  const personalProfile = usePersonalProfile();
+  const silhouetteSvgRef = useRef<SVGSVGElement | null>(null);
+
+  const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet'>('builder');
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
-  const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [actionToast, setActionToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const [exportingPng, setExportingPng] = useState(false);
   const [editorMode, setEditorMode] = useState<'garments' | 'accessories'>('garments');
   const [activeSlot, setActiveSlot] = useState<GarmentSlot>(
     types.outerType !== 'none' ? 'jacket' : 'top'
   );
   const [activeAccessory, setActiveAccessory] = useState<AccessoryFocus>('neckwear');
   const [lockedSlots, setLockedSlots] = useState<Set<GarmentSlot>>(() => new Set());
+  const [lockedAccessories, setLockedAccessories] = useState<Set<AccessoryFocus>>(
+    () => new Set()
+  );
   const [matchSuit, setMatchSuit] = useState<boolean>(true);
   const [showAllPatternColors, setShowAllPatternColors] = useState(false);
+  const [closetBuildCache, setClosetBuildCache] = useState<{
+    key: string;
+    index: number;
+    results: ClosetOutfitResult[];
+  } | null>(null);
   const [suggestionBanner, setSuggestionBanner] = useState<{
     anchorSummary: string;
     index: number;
@@ -327,31 +385,246 @@ export function SandboxTab({
     [outfit]
   );
 
-  const analysis = useMemo(() => analyzeOutfit(outfit), [outfit]);
+  const analysis = useMemo(
+    () => analyzeOutfit(outfit, personalProfile),
+    [outfit, personalProfile]
+  );
   const vStyle = verdictStyles(analysis.verdictTone);
 
   const clearSuggestions = () => {
     onClearLoadedLabel();
     setSuggestionBanner(null);
     setCachedSuggestions(null);
-    setSavedBanner(null);
+    setActionToast(null);
   };
 
   const handleSaveCurrentOutfit = (name: string, occasion?: OutfitOccasion) => {
     const entry = saveOutfitToWardrobe(outfit, name, occasion);
     setIsSaveModalOpen(false);
-    setSavedBanner(entry.name);
+    setActionToast({
+      message: `Saved "${entry.name}" to your wardrobe.`,
+      actionLabel: 'View Saved Outfits',
+      onAction: () => {
+        setActionToast(null);
+        setSandboxView('saved');
+      },
+    });
   };
 
   const handleLoadSavedOutfit = (entry: SavedOutfit) => {
     setSuggestionBanner(null);
     setCachedSuggestions(null);
-    setSavedBanner(null);
+    setActionToast(null);
     onChangeOutfit(cloneOutfitState(entry.outfit));
     onSetLoadedLabel?.(entry.name);
     setSandboxView('builder');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const toggleLockAccessory = (focus: AccessoryFocus) => {
+    setLockedAccessories((prev) => {
+      const next = new Set(prev);
+      if (next.has(focus)) next.delete(focus);
+      else next.add(focus);
+      return next;
+    });
+  };
+
+  const handleSetFit = (part: 'top' | 'bottoms', fit: GarmentFitType) => {
+    clearSuggestions();
+    onChangeOutfit({
+      ...outfit,
+      fits: {
+        ...fits,
+        [part]: fit,
+      },
+    });
+  };
+
+  const handleSetFabric = (slot: GarmentSlot, fabric: FabricType) => {
+    clearSuggestions();
+    onChangeOutfit({
+      ...outfit,
+      fabrics: {
+        ...(outfit.fabrics ?? {}),
+        [slot]: fabric,
+      },
+    });
+  };
+
+  const handleAddActiveSlotToCloset = () => {
+    const res = addSandboxSlotToCloset(outfit, activeSlot);
+    if (!res) return;
+    setActionToast({
+      message: res.alreadyExisted
+        ? `"${res.item.nickname}" is already logged in My Closet.`
+        : `Added "${res.item.nickname}" to My Closet.`,
+      actionLabel: 'Open My Closet',
+      onAction: () => {
+        setActionToast(null);
+        setSandboxView('closet');
+      },
+    });
+  };
+
+  const handleAddAccessoryToCloset = (focus: 'belt' | 'neckwear' | 'headwear') => {
+    const acc = resolveAccessories(outfit);
+    if (focus === 'belt') {
+      const res = addSandboxSlotToCloset(outfit, 'belt');
+      if (res) {
+        setActionToast({
+          message: res.alreadyExisted
+            ? `"${res.item.nickname}" is already in My Closet.`
+            : `Added "${res.item.nickname}" to My Closet.`,
+          actionLabel: 'Open My Closet',
+          onAction: () => {
+            setActionToast(null);
+            setSandboxView('closet');
+          },
+        });
+      }
+      return;
+    }
+    if (focus === 'neckwear' && acc.neckwear.type !== 'none') {
+      const res = addClosetItem({
+        slot: 'neckwear',
+        garmentType: acc.neckwear.type,
+        color: acc.neckwear.color,
+        pattern: acc.neckwear.pattern,
+        patternColor:
+          acc.neckwear.pattern !== 'solid' ? acc.neckwear.patternColor : undefined,
+      });
+      setActionToast({
+        message: res.alreadyExisted
+          ? `"${res.item.nickname}" is already in My Closet.`
+          : `Added "${res.item.nickname}" to My Closet.`,
+        actionLabel: 'Open My Closet',
+        onAction: () => {
+          setActionToast(null);
+          setSandboxView('closet');
+        },
+      });
+      return;
+    }
+    if (focus === 'headwear' && acc.headwear.type !== 'none') {
+      const res = addClosetItem({
+        slot: 'headwear',
+        garmentType: acc.headwear.type,
+        color: acc.headwear.color,
+      });
+      setActionToast({
+        message: res.alreadyExisted
+          ? `"${res.item.nickname}" is already in My Closet.`
+          : `Added "${res.item.nickname}" to My Closet.`,
+        actionLabel: 'Open My Closet',
+        onAction: () => {
+          setActionToast(null);
+          setSandboxView('closet');
+        },
+      });
+    }
+  };
+
+  const handleBuildFromCloset = () => {
+    const cacheKey = closetItems.map((i) => i.id).join('|');
+    if (
+      closetBuildCache &&
+      closetBuildCache.key === cacheKey &&
+      closetBuildCache.results.length > 0
+    ) {
+      const nextIdx = (closetBuildCache.index + 1) % closetBuildCache.results.length;
+      const pick = closetBuildCache.results[nextIdx];
+      onChangeOutfit(pick.outfit);
+      onClearLoadedLabel();
+      setSuggestionBanner(null);
+      setSandboxView('builder');
+      setClosetBuildCache({ ...closetBuildCache, index: nextIdx });
+      setActionToast({
+        message: `My Closet Fit (${nextIdx + 1}/${closetBuildCache.results.length}, Score ${
+          pick.score
+        }): ${pick.pieceNames.join(' + ')}`,
+      });
+      return;
+    }
+
+    const built = buildOutfitsFromCloset(closetItems, personalProfile);
+    if (built.missingCoreSlots.length > 0) {
+      setActionToast({
+        message: `Add at least 1 ${built.missingCoreSlots.join(', ')} to My Closet to build owned outfits.`,
+        actionLabel: 'Open My Closet',
+        onAction: () => {
+          setActionToast(null);
+          setSandboxView('closet');
+        },
+      });
+      return;
+    }
+
+    if (built.outfits.length === 0) return;
+    const first = built.outfits[0];
+    setClosetBuildCache({ key: cacheKey, index: 0, results: built.outfits });
+    onChangeOutfit(first.outfit);
+    onClearLoadedLabel();
+    setSuggestionBanner(null);
+    setSandboxView('builder');
+    setActionToast({
+      message: `My Closet Fit (1/${built.outfits.length}, Score ${first.score}): ${first.pieceNames.join(
+        ' + '
+      )}`,
+    });
+  };
+
+  const handleWearClosetItem = (item: ClosetItem) => {
+    onChangeOutfit(applyClosetItemToOutfit(outfit, item));
+    setSandboxView('builder');
+    setActionToast({ message: `Wearing "${item.nickname}" from My Closet.` });
+  };
+
+  const handleCopyShareLink = async () => {
+    const url = buildShareableOutfitUrl(outfit);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      if (typeof window !== 'undefined' && window.history?.replaceState) {
+        window.history.replaceState(null, '', url);
+      }
+      setActionToast({
+        message: 'Share link copied to clipboard! Anyone opening it loads this exact fit.',
+      });
+    } catch {
+      setActionToast({ message: `Share URL ready: ${url}` });
+    }
+  };
+
+  const handleExportFitCard = async () => {
+    if (!silhouetteSvgRef.current || exportingPng) return;
+    try {
+      setExportingPng(true);
+      await exportOutfitFitCardPng(
+        silhouetteSvgRef.current,
+        outfit,
+        analysis,
+        loadedLabel ?? undefined
+      );
+      setActionToast({
+        message: 'Exported editorial Fit Card PNG with live silhouette, hex swatches & verdict.',
+      });
+    } catch {
+      setActionToast({
+        message: 'Could not export Fit Card in this browser—please try again.',
+      });
+    } finally {
+      setExportingPng(false);
     }
   };
 
@@ -734,18 +1007,31 @@ export function SandboxTab({
   };
 
   const handleRandomize = () => {
-    const rand = generateRandomOutfit(outfit);
-    const merged: OutfitState = { ...rand };
-    lockedSlots.forEach((slot) => {
-      merged[slot] = getSlotColorId(outfit, slot);
+    const spun = randomizeUnlockedOutfit(
+      outfit,
+      lockedSlots,
+      lockedAccessories,
+      personalProfile
+    );
+    onChangeOutfit(spun.outfit);
+    onClearLoadedLabel();
+    setSuggestionBanner(null);
+    setCachedSuggestions(null);
+    const totalLocks = lockedCount + lockedAccessories.size;
+    setActionToast({
+      message:
+        totalLocks > 0
+          ? `Spun unlocked pieces around ${totalLocks} locked ${
+              totalLocks === 1 ? 'slot' : 'slots'
+            } (${spun.label} · ${spun.score}/100).`
+          : `Generated cohesive outfit (${spun.label} · ${spun.score}/100).`,
     });
-    onChangeOutfit(merged);
-    clearSuggestions();
   };
 
   const handleReset = () => {
     onChangeOutfit(DEFAULT_SANDBOX_OUTFIT);
     setLockedSlots(new Set());
+    setLockedAccessories(new Set());
     clearSuggestions();
   };
 
@@ -808,16 +1094,38 @@ export function SandboxTab({
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {sandboxView === 'builder' && (
-            <button
-              type="button"
-              onClick={handleSuggestMatch}
-              className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>
-                {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleSuggestMatch}
+                className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>
+                  {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRandomize}
+                title="Keep locked garments & accessories fixed and spin cohesive matches for the rest"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>Randomize Unlocked</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleBuildFromCloset}
+                title="Generate analyzer-approved outfits using only pieces in My Closet"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Build from My Closet</span>
+              </button>
+            </>
           )}
 
           <button
@@ -841,7 +1149,7 @@ export function SandboxTab({
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" />
-            <span>Saved Outfits</span>
+            <span>Saved</span>
             <span
               className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
                 sandboxView === 'saved'
@@ -853,51 +1161,194 @@ export function SandboxTab({
             </span>
           </button>
 
-          {sandboxView === 'builder' && (
-            <>
-              <button
-                type="button"
-                onClick={handleRandomize}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#AEAAA0]"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-                <span>Shuffle</span>
-              </button>
+          <button
+            type="button"
+            onClick={() =>
+              setSandboxView((v) => (v === 'closet' ? 'builder' : 'closet'))
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+              sandboxView === 'closet'
+                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+            }`}
+          >
+            <Shirt className="h-3.5 w-3.5" />
+            <span>My Closet</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                sandboxView === 'closet'
+                  ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                  : 'bg-[#ECEAE4] text-[#1A1A19]'
+              }`}
+            >
+              {closetItems.length}
+            </span>
+          </button>
 
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
-                title="Reset to default outfit"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Reset</span>
-              </button>
-            </>
+          {sandboxView === 'builder' && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
+              title="Reset to default outfit"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
           )}
         </div>
       </div>
 
-      {/* Status toast for saved outfit, loaded palette, or suggestion */}
-      {(savedBanner || loadedLabel || suggestionBanner) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-white px-4 py-2.5 text-xs text-[#3D3C38]">
-          {savedBanner ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#3B6241]" />
-              <span>
-                Saved <strong className="font-semibold text-[#1A1A19]">{savedBanner}</strong>{' '}
-                to your wardrobe.
+      {/* Compact Optional "Personalize" Skin Tone & Hair Contrast Profile Bar */}
+      {sandboxView === 'builder' && (
+        <div className="rounded-xl border border-[#DFDDD5] bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(26,26,25,0.02)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <UserCheck
+                className={`h-4 w-4 ${
+                  personalProfile.enabled ? 'text-[#3B6241]' : 'text-[#8A8780]'
+                }`}
+              />
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                Personalize
               </span>
-              {sandboxView === 'builder' && (
+              {personalProfile.enabled ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[11px] font-medium text-[#28472D]">
+                  <span>
+                    {personalProfile.undertone[0].toUpperCase() +
+                      personalProfile.undertone.slice(1)}{' '}
+                    Undertone ·{' '}
+                    {personalProfile.contrast[0].toUpperCase() +
+                      personalProfile.contrast.slice(1)}{' '}
+                    Contrast
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs text-[#66645E]">
+                  Set your skin undertone &amp; hair-to-skin contrast for tailored advice
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {personalProfile.enabled && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSavedBanner(null);
-                    setSandboxView('saved');
-                  }}
+                  onClick={() =>
+                    updatePersonalProfile({ enabled: false })
+                  }
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8A8780] hover:text-[#1A1A19]"
+                >
+                  Turn Off
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPersonalizeOpen((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-3 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+              >
+                <span>
+                  {personalizeOpen
+                    ? 'Hide'
+                    : personalProfile.enabled
+                    ? 'Edit Profile'
+                    : 'Set Up'}
+                </span>
+                {personalizeOpen ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {personalizeOpen && (
+            <div className="mt-3 grid grid-cols-1 gap-4 border-t border-[#ECEAE4] pt-3 sm:grid-cols-2">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                    Skin Undertone
+                  </span>
+                  <span className="text-[10.5px] text-[#75726B]">
+                    {SKIN_UNDERTONES.find((u) => u.id === personalProfile.undertone)?.hint}
+                  </span>
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  {SKIN_UNDERTONES.map((u) => {
+                    const active =
+                      personalProfile.enabled && personalProfile.undertone === u.id;
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          updatePersonalProfile({ enabled: true, undertone: u.id })
+                        }
+                        className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {u.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                    Hair-to-Skin Contrast
+                  </span>
+                  <span className="truncate text-[10.5px] text-[#75726B]">
+                    {CONTRAST_LEVELS.find((c) => c.id === personalProfile.contrast)?.hint}
+                  </span>
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  {CONTRAST_LEVELS.map((c) => {
+                    const active =
+                      personalProfile.enabled && personalProfile.contrast === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() =>
+                          updatePersonalProfile({ enabled: true, contrast: c.id })
+                        }
+                        className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Status toast for action confirmations, loaded palette, or suggestion */}
+      {(actionToast || loadedLabel || suggestionBanner) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DFDDD5] bg-white px-4 py-2.5 text-xs text-[#3D3C38]">
+          {actionToast ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#3B6241]" />
+              <span>{actionToast.message}</span>
+              {actionToast.actionLabel && actionToast.onAction && (
+                <button
+                  type="button"
+                  onClick={actionToast.onAction}
                   className="inline-flex items-center gap-0.5 font-medium text-[#1A1A19] underline decoration-[#BDB9AE] underline-offset-2 hover:decoration-[#1A1A19]"
                 >
-                  <span>View Saved Outfits</span>
+                  <span>{actionToast.actionLabel}</span>
                   <ArrowUpRight className="h-3 w-3" />
                 </button>
               )}
@@ -907,7 +1358,7 @@ export function SandboxTab({
               <span className="h-2 w-2 rounded-full bg-[#1A1A19]" />
               <span>
                 Loaded <strong className="font-semibold text-[#1A1A19]">{loadedLabel}</strong> into
-                the Sandbox. Customize any silhouette, pattern, or color below.
+                the Sandbox. Customize any silhouette, fit, fabric, pattern, or color below.
               </span>
             </div>
           ) : suggestionBanner ? (
@@ -931,7 +1382,7 @@ export function SandboxTab({
             onClick={() => {
               onClearLoadedLabel();
               setSuggestionBanner(null);
-              setSavedBanner(null);
+              setActionToast(null);
             }}
             className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770] hover:text-[#1A1A19]"
           >
@@ -947,6 +1398,14 @@ export function SandboxTab({
           onDeleteOutfit={deleteSavedOutfit}
           onBackToBuilder={() => setSandboxView('builder')}
           onOpenSaveCurrent={() => setIsSaveModalOpen(true)}
+        />
+      ) : sandboxView === 'closet' ? (
+        <ClosetPanel
+          items={closetItems}
+          currentOutfit={outfit}
+          onWearItem={handleWearClosetItem}
+          onBuildFromCloset={handleBuildFromCloset}
+          onBackToBuilder={() => setSandboxView('builder')}
         />
       ) : (
         /* Main 12-col editorial grid */
@@ -1013,13 +1472,37 @@ export function SandboxTab({
               </div>
             </div>
 
-            {/* Neutral Blueprint Studio Backdrop with subtle corner ticks */}
+            {/* Neutral Blueprint Studio Backdrop with Share/Export Utility Strip */}
             <div className="blueprint-grid relative mt-4 flex flex-col items-center justify-center rounded-xl border border-[#DFDDD5] px-4 py-6 sm:px-10">
               <span className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-[#C7C4B9]" />
               <span className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-[#C7C4B9]" />
               <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-[#C7C4B9]" />
               <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 border-b border-r border-[#C7C4B9]" />
+
+              <div className="mb-2 flex w-full flex-wrap items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  title="Copy a shareable link to this exact outfit"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white/95 px-2.5 py-1 text-[10.5px] font-medium text-[#464540] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
+                >
+                  <Share2 className="h-3 w-3" />
+                  <span>Copy Share Link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportFitCard}
+                  disabled={exportingPng}
+                  title="Download a clean editorial PNG Fit Card"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white/95 px-2.5 py-1 text-[10.5px] font-medium text-[#464540] transition hover:border-[#1A1A19] hover:text-[#1A1A19] disabled:opacity-50"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>{exportingPng ? 'Exporting…' : 'Export Fit Card'}</span>
+                </button>
+              </div>
+
               <OutfitSilhouette
+                svgRef={silhouetteSvgRef}
                 outfit={outfit}
                 activeSlot={editorMode === 'garments' ? activeSlot : null}
                 activeAccessory={editorMode === 'accessories' ? activeAccessory : null}
@@ -1040,6 +1523,73 @@ export function SandboxTab({
                 size="lg"
                 showLabels
               />
+            </div>
+
+            {/* Live Fit & Proportions Toggle Strip (Tops/Outerwear & Bottoms) */}
+            <div className="mt-4 rounded-xl border border-[#EAE8E1] bg-[#FAF9F6] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                  <Ruler className="h-3 w-3" />
+                  <span>Silhouette Fit &amp; Proportions</span>
+                </span>
+                {onOpenFitGuide && (
+                  <button
+                    type="button"
+                    onClick={onOpenFitGuide}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#5E5C56] hover:text-[#1A1A19]"
+                  >
+                    <span>Fits &amp; Proportions Guide</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                    Tops / Outer
+                  </span>
+                  <div className="flex gap-1">
+                    {GARMENT_FITS.map((f) => (
+                      <button
+                        key={`top-fit-${f.id}`}
+                        type="button"
+                        onClick={() => handleSetFit('top', f.id)}
+                        title={f.topNote}
+                        className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                          fits.top === f.id
+                            ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'text-[#5E5C56] hover:bg-[#ECEAE4] hover:text-[#1A1A19]'
+                        }`}
+                      >
+                        {f.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5">
+                  <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                    Bottoms
+                  </span>
+                  <div className="flex gap-1">
+                    {GARMENT_FITS.map((f) => (
+                      <button
+                        key={`bot-fit-${f.id}`}
+                        type="button"
+                        onClick={() => handleSetFit('bottoms', f.id)}
+                        title={f.bottomsNote}
+                        className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                          fits.bottoms === f.id
+                            ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'text-[#5E5C56] hover:bg-[#ECEAE4] hover:text-[#1A1A19]'
+                        }`}
+                      >
+                        {f.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Live 60-30-10 Visual Proportion Strip */}
@@ -1144,6 +1694,9 @@ export function SandboxTab({
                   onChangeOutfit(next);
                 }}
                 onOpenAccessoryGuide={onOpenAccessoryGuide}
+                lockedAccessories={lockedAccessories}
+                onToggleLockAccessory={toggleLockAccessory}
+                onAddAccessoryToCloset={handleAddAccessoryToCloset}
               />
             ) : (
               <>
@@ -1240,12 +1793,25 @@ export function SandboxTab({
 
             {/* Active Slot: Garment Type + Pattern + Color Controls */}
             <div className="space-y-4 border-t border-[#ECEAE4] pt-4">
-              {/* Garment Type Pills */}
+              {/* Garment Type Pills + Fast "+ Add to Closet" */}
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[#1A1A19]">
-                    {SLOT_LABELS[activeSlot]} Style
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-semibold text-[#1A1A19]">
+                      {SLOT_LABELS[activeSlot]} Style
+                    </h2>
+                    {!isSlotDisabled(activeSlot) && (
+                      <button
+                        type="button"
+                        onClick={handleAddActiveSlotToCloset}
+                        title={`Add current ${SLOT_LABELS[activeSlot]} to My Closet`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-2.5 py-0.5 text-[10.5px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Add Current Piece to Closet</span>
+                      </button>
+                    )}
+                  </div>
                   <span className="text-[11px] text-[#66645E]">
                     {activeSlot === 'jacket' && getOuterMeta(types.outerType).note}
                     {activeSlot === 'midLayer' && getMidMeta(types.midType).note}
@@ -1613,6 +2179,46 @@ export function SandboxTab({
                 </div>
               )}
 
+              {/* Fabric & Texture Selector */}
+              {!isSlotDisabled(activeSlot) && (
+                <div className="space-y-2 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5 text-[#7A7770]" />
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                        Fabric &amp; Texture
+                      </h3>
+                      <span className="font-mono text-[10px] text-[#8A8780]">
+                        • {getFabricMeta(getSlotFabric(outfit, activeSlot)).label}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-[#66645E]">
+                      {getFabricMeta(getSlotFabric(outfit, activeSlot)).note}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {GARMENT_FABRICS.map((fab) => {
+                      const activeFab = getSlotFabric(outfit, activeSlot) === fab.id;
+                      return (
+                        <button
+                          key={fab.id}
+                          type="button"
+                          onClick={() => handleSetFabric(activeSlot, fab.id)}
+                          title={fab.note}
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                            activeFab
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                          }`}
+                        >
+                          {fab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Primary Color Swatches */}
               {!isSlotDisabled(activeSlot) ? (
                 <div className="border-t border-[#ECEAE4] pt-4">
@@ -1681,10 +2287,42 @@ export function SandboxTab({
               />
             </div>
 
-            {/* Practical Fashion, Pattern & Formality Rules Breakdown */}
+            {/* Dedicated Personal Fit Analysis Card (when Skin/Contrast profile is active) */}
+            {analysis.personalFit && (
+              <div
+                className={`mt-5 rounded-xl border p-3.5 ${
+                  analysis.personalFit.status === 'great'
+                    ? 'border-[#C9D8C5] bg-[#F3F8F2]'
+                    : analysis.personalFit.status === 'good'
+                    ? 'border-[#CBD7E1] bg-[#F4F7FA]'
+                    : 'border-[#EAD8BF] bg-[#FDF9F3]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#464540]">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    <span>Personal Fit</span>
+                  </span>
+                  <span className="rounded-full bg-white/85 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#57554F]">
+                    Outfit Contrast: {analysis.personalFit.outfitContrastLevel}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-xs font-semibold text-[#1A1A19]">
+                  {analysis.personalFit.headline}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#464540]">
+                  {analysis.personalFit.contrastNote}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#57554F]">
+                  {analysis.personalFit.undertoneNote}
+                </p>
+              </div>
+            )}
+
+            {/* Practical Fashion, Fit, Texture, Pattern & Formality Rules Breakdown */}
             <div className="mt-6 space-y-2.5">
               <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7A7770]">
-                Color, Pattern &amp; Formality Analysis
+                Color, Fit, Texture &amp; Formality Analysis
               </h3>
               <div className="space-y-2">
                 {analysis.insights.map((insight) => (

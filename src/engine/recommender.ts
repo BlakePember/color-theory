@@ -6,7 +6,15 @@ import {
   getColor,
   getDefaultBeltColor,
   getSlotColorId,
+  resolveGarmentTypes,
 } from '../data/colors';
+import {
+  AccessoryFocus,
+  getLeatherFamily,
+  resolveAccessories,
+} from '../data/accessories';
+import { isLeatherShoeType, isTailoredJacket } from '../data/garments';
+import { PersonalStyleProfile } from '../data/personalProfile';
 import { analyzeOutfit } from './matchAnalyzer';
 
 export interface OutfitSuggestion {
@@ -300,4 +308,151 @@ export function generateRandomOutfit(
   const shoes = pick(GARMENT_COLORS.filter((c) => c.commonSlots.includes('shoes'))).id;
 
   return { ...current, jacket, midLayer, top, belt, bottoms, shoes };
+}
+
+/**
+ * "Spin the Rest" — Randomize Unlocked:
+ * Keeps every locked garment slot and locked accessory completely fixed while
+ * spinning cohesive, analyzer-approved combinations across all unlocked slots.
+ */
+export function randomizeUnlockedOutfit(
+  current: OutfitState,
+  lockedSlots: Set<GarmentSlot>,
+  lockedAccessories: Set<AccessoryFocus>,
+  profile?: PersonalStyleProfile | null
+): { outfit: OutfitState; score: number; label: string } {
+  const types = resolveGarmentTypes(current);
+  const acc = resolveAccessories(current);
+  const hasOuter = types.outerType !== 'none';
+  const hasMid = types.midType !== 'none';
+  const hasBelt = Boolean(current.hasBelt && acc.beltStyle !== 'none');
+
+  const beltLocked = lockedSlots.has('belt') || lockedAccessories.has('belt');
+  const neckLocked = lockedAccessories.has('neckwear');
+  const watchLocked = lockedAccessories.has('watch');
+  const psLocked = lockedAccessories.has('pocketSquare');
+  const hatLocked = lockedAccessories.has('headwear');
+
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+  const currentSig = outfitSignature(current);
+
+  const jacketPool = SLOT_CANDIDATE_POOLS.jacket;
+  const midPool = SLOT_CANDIDATE_POOLS.midLayer;
+  const topPool = SLOT_CANDIDATE_POOLS.top;
+  const bottomsPool = SLOT_CANDIDATE_POOLS.bottoms;
+  const shoesPool = SLOT_CANDIDATE_POOLS.shoes;
+  const tieColorPool = ['burgundy', 'navy', 'forest-green', 'charcoal', 'rust', 'teal', 'plum'];
+  const hatColorPool = ['navy', 'charcoal', 'olive', 'cream', 'stone', 'camel', 'black'];
+
+  const approved: { outfit: OutfitState; score: number; label: string }[] = [];
+  let bestFallback: { outfit: OutfitState; score: number; label: string } | null = null;
+
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const jacket =
+      hasOuter && !lockedSlots.has('jacket') ? pick(jacketPool) : current.jacket;
+    const midLayer =
+      hasMid && !lockedSlots.has('midLayer')
+        ? pick(midPool)
+        : getSlotColorId(current, 'midLayer');
+    const top = !lockedSlots.has('top') ? pick(topPool) : current.top;
+    const bottoms = !lockedSlots.has('bottoms') ? pick(bottomsPool) : current.bottoms;
+    const shoes = !lockedSlots.has('shoes') ? pick(shoesPool) : current.shoes;
+
+    // Sync unlocked belt cleanly with footwear/bottoms
+    const belt =
+      hasBelt && !beltLocked
+        ? getDefaultBeltColor({ ...current, bottoms, shoes })
+        : getSlotColorId(current, 'belt');
+
+    // Sync unlocked active accessories harmoniously
+    const nextAcc = {
+      ...acc,
+      neckwear: { ...acc.neckwear },
+      watch: { ...acc.watch },
+      pocketSquare: { ...acc.pocketSquare },
+      headwear: { ...acc.headwear },
+    };
+
+    const targetMetal =
+      watchLocked && acc.watch.type !== 'none'
+        ? acc.watch.metal
+        : beltLocked && hasBelt
+        ? acc.beltMetal
+        : getColor(belt).undertone === 'warm'
+        ? 'gold'
+        : 'silver';
+
+    if (!beltLocked && hasBelt) {
+      nextAcc.beltMetal = targetMetal;
+      nextAcc.hardwareFinish = targetMetal;
+    }
+
+    if (!watchLocked && nextAcc.watch.type !== 'none') {
+      nextAcc.watch.metal = targetMetal;
+      if (nextAcc.watch.type === 'leather-strap') {
+        const shoeFam = getLeatherFamily(shoes);
+        nextAcc.watch.strapColor =
+          isLeatherShoeType(types.shoesType) && shoeFam !== 'non-leather'
+            ? shoes
+            : belt;
+      }
+    }
+
+    if (!neckLocked && nextAcc.neckwear.type !== 'none') {
+      const topVal = getColor(top).value;
+      const darkerTies = tieColorPool.filter((id) => getColor(id).value < topVal - 10);
+      nextAcc.neckwear.color = pick(darkerTies.length > 0 ? darkerTies : tieColorPool);
+    }
+
+    if (!psLocked && nextAcc.pocketSquare.enabled && isTailoredJacket(types.outerType)) {
+      nextAcc.pocketSquare.color = 'white';
+      nextAcc.pocketSquare.pattern = 'bordered';
+      nextAcc.pocketSquare.patternColor =
+        nextAcc.neckwear.type !== 'none' ? nextAcc.neckwear.color : jacket;
+    }
+
+    if (!hatLocked && nextAcc.headwear.type !== 'none') {
+      nextAcc.headwear.color =
+        nextAcc.headwear.type === 'panama-hat' ? 'cream' : pick(hatColorPool);
+    }
+
+    const candidate: OutfitState = {
+      ...current,
+      jacket,
+      midLayer,
+      top,
+      belt,
+      bottoms,
+      shoes,
+      accessories: nextAcc,
+    };
+
+    if (outfitSignature(candidate) === currentSig && attempt < 70) continue;
+
+    const analysis = analyzeOutfit(candidate, profile);
+    const entry = {
+      outfit: candidate,
+      score: analysis.score,
+      label: analysis.harmonyType,
+    };
+
+    if (!bestFallback || entry.score > bestFallback.score) {
+      bestFallback = entry;
+    }
+    if (analysis.score >= 82) {
+      approved.push(entry);
+      if (approved.length >= 12) break;
+    }
+  }
+
+  if (approved.length > 0) {
+    return pick(approved);
+  }
+  return (
+    bestFallback ?? {
+      outfit: current,
+      score: analyzeOutfit(current, profile).score,
+      label: 'Locked Configuration',
+    }
+  );
 }

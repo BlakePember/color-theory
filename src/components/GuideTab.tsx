@@ -6,12 +6,14 @@ import {
   Check,
   Grid2x2,
   Link2,
+  Ruler,
   Sparkles,
   Watch,
   X,
 } from 'lucide-react';
 import { OutfitState, SLOT_LABELS, getColor } from '../data/colors';
 import { ACCESSORY_GUIDE_CARDS } from '../data/accessoryGuide';
+import { FIT_GUIDE_CARDS } from '../data/fitGuide';
 import { FORMALWEAR_GUIDE_CARDS } from '../data/formalwearGuide';
 import { GUIDE_RULES } from '../data/guideRules';
 import {
@@ -22,7 +24,7 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { OutfitSilhouette } from './OutfitSilhouette';
 
-export type GuideSection = 'color' | 'patterns' | 'accessories' | 'formalwear';
+export type GuideSection = 'color' | 'patterns' | 'accessories' | 'formalwear' | 'fits';
 
 interface GuideTabProps {
   section: GuideSection;
@@ -65,6 +67,14 @@ export function GuideTab({
     Record<string, number>
   >({});
 
+  // Fits & Proportions state
+  const [selectedFitCardId, setSelectedFitCardId] = useState<string>(
+    FIT_GUIDE_CARDS[0].id
+  );
+  const [exampleIdxByFitCard, setExampleIdxByFitCard] = useState<
+    Record<string, number>
+  >({});
+
   const activeRule =
     GUIDE_RULES.find((r) => r.id === selectedRuleId) ?? GUIDE_RULES[0];
   const activeExampleIdx = exampleIdxByRule[activeRule.id] ?? 0;
@@ -93,6 +103,12 @@ export function GuideTab({
   const activeFormalExample =
     activeFormalCard.examples[activeFormalExIdx] ?? activeFormalCard.examples[0];
 
+  const activeFitCard =
+    FIT_GUIDE_CARDS.find((c) => c.id === selectedFitCardId) ?? FIT_GUIDE_CARDS[0];
+  const activeFitExIdx = exampleIdxByFitCard[activeFitCard.id] ?? 0;
+  const activeFitExample =
+    activeFitCard.examples[activeFitExIdx] ?? activeFitCard.examples[0];
+
   const liveColorAnalysis = useMemo(
     () => analyzeOutfit(activeExample.outfit),
     [activeExample]
@@ -113,6 +129,11 @@ export function GuideTab({
     [activeFormalExample]
   );
 
+  const liveFitAnalysis = useMemo(
+    () => analyzeOutfit(activeFitExample.outfit),
+    [activeFitExample]
+  );
+
   return (
     <div className="space-y-6">
       {/* Header + Sub-Section Switcher (Color Rules, Patterns, Accessories, Suits & Tuxedos) */}
@@ -126,6 +147,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101'
               : section === 'accessories'
               ? 'Accessories 101'
+              : section === 'fits'
+              ? 'Fits & Proportions'
               : 'Formalwear & Dress Codes'}
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
@@ -135,6 +158,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
               : section === 'accessories'
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
+              : section === 'fits'
+              ? 'Fits & Proportions: Rule of Thirds, breaks & silhouette balance.'
               : 'Suits & Tuxedos: formalwear, dress codes & tailoring fit.'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
@@ -144,29 +169,44 @@ export function GuideTab({
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
               : section === 'accessories'
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
+              : section === 'fits'
+              ? 'See how proportion transforms any outfit—from 1/3 vs. 2/3 leg elongation and trouser breaks to pairing slim vs. relaxed volumes and nailing jacket sleeve length.'
               : 'Know the exact difference between a suit and a tuxedo, choose the right core suit color, decode Black Tie to Business Formal, and load any tailored look into the Sandbox.'}
           </p>
         </div>
 
-        {/* Crisp 4-Section Editorial Switcher */}
+        {/* Crisp 5-Section Editorial Switcher */}
         <div className="inline-flex shrink-0 flex-wrap rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
           <button
             type="button"
             onClick={() => setSection('color')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'color'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>Color Rules (5)</span>
+            <span>Color (5)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('fits')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'fits'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Ruler className="h-3.5 w-3.5" />
+            <span>Fits &amp; Proportions (4)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSection('patterns')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'patterns'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -179,7 +219,7 @@ export function GuideTab({
           <button
             type="button"
             onClick={() => setSection('accessories')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'accessories'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -192,7 +232,7 @@ export function GuideTab({
           <button
             type="button"
             onClick={() => setSection('formalwear')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'formalwear'
                 ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                 : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -1231,6 +1271,233 @@ export function GuideTab({
                   onLoadInSandbox(
                     activeFormalExample.outfit,
                     `${activeFormalCard.title}: ${activeFormalExample.label}`
+                  )
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Load in Sandbox</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          SECTION E: FITS & PROPORTIONS (4)
+         ================================================================ */}
+      {section === 'fits' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-7">
+            {FIT_GUIDE_CARDS.map((card) => {
+              const isSelected = card.id === activeFitCard.id;
+              return (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedFitCardId(card.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedFitCardId(card.id);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                    isSelected
+                      ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
+                      : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`font-mono text-[11px] tracking-[0.12em] ${
+                            isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
+                          }`}
+                        >
+                          PROPORTION {card.number}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#F5F4F0]">
+                            Previewing
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-serif text-2xl text-[#1A1A19]">{card.title}</h2>
+                      <p className="text-xs font-medium text-[#5E5C56]">
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <span className="rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] text-[#66645E]">
+                      {card.examples.length} {card.examples.length === 1 ? 'Preset' : 'Presets'}
+                    </span>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-4 space-y-3 border-t border-[#ECEAE4] pt-4">
+                      <p className="text-sm leading-relaxed text-[#3F3E3A]">
+                        {card.summary}
+                      </p>
+                      <ul className="space-y-1.5">
+                        {card.keyTakeaways.map((tip, i) => {
+                          const isDont = tip.startsWith('Avoid');
+                          return (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2 text-xs leading-relaxed text-[#57554F]"
+                            >
+                              {isDont ? (
+                                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A13B43]" />
+                              ) : (
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
+                              )}
+                              <span>{tip}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      {card.visualRows && card.visualRows.length > 0 && (
+                        <div className="mt-3 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3.5">
+                          <div className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                            {card.visualTableTitle}
+                          </div>
+                          <div className="space-y-2">
+                            {card.visualRows.map((row) => (
+                              <div
+                                key={row.title}
+                                className="flex flex-col justify-between gap-1 rounded-lg border border-[#ECEAE4] bg-white px-3 py-2 sm:flex-row sm:items-center"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold text-[#1A1A19]">
+                                      {row.title}
+                                    </span>
+                                    {row.recommended && (
+                                      <span className="rounded-full bg-[#E9EFE7] px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#28472D]">
+                                        Recommended
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 text-[11px] text-[#66645E]">
+                                    {row.detail}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[#1A1A19]">
+                                  {row.ratioOrSpec}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sticky Live Proportion Studio */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
+                  <Ruler className="h-3.5 w-3.5" />
+                  <span>Live Fit Studio</span>
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    activeFitExample.verdict === 'dont'
+                      ? 'border-[#E4C3C6] bg-[#F6E8E8] text-[#7D2B32]'
+                      : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  }`}
+                >
+                  {activeFitExample.badge} • {liveFitAnalysis.score}
+                </span>
+              </div>
+
+              <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
+                {activeFitCard.title}
+              </h3>
+
+              {activeFitCard.examples.length > 1 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {activeFitCard.examples.map((ex, idx) => {
+                    const active = idx === activeFitExIdx;
+                    return (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        onClick={() =>
+                          setExampleIdxByFitCard((prev) => ({
+                            ...prev,
+                            [activeFitCard.id]: idx,
+                          }))
+                        }
+                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border border-[#E2E0D8] bg-[#FAF9F6] text-[#5E5C56] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                        }`}
+                      >
+                        {ex.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+                <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+                <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+                <OutfitSilhouette outfit={activeFitExample.outfit} size="md" />
+              </div>
+
+              <p className="mt-3.5 text-xs leading-relaxed text-[#464540]">
+                {activeFitExample.caption}
+              </p>
+
+              <div className="mt-4 space-y-2 border-t border-[#ECEAE4] pt-4">
+                {activeFitExample.specs.map((row, idx) => {
+                  const col = getColor(row.colorId);
+                  return (
+                    <div
+                      key={`${row.slot}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                          {row.slot}
+                        </span>
+                        <span className="truncate font-medium text-[#1A1A19]">
+                          {row.detail}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-right text-[11px] text-[#5E5C56]">
+                        {row.note}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadInSandbox(
+                    activeFitExample.outfit,
+                    `${activeFitCard.title}: ${activeFitExample.label}`
                   )
                 }
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"

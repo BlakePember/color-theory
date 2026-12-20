@@ -448,7 +448,7 @@ export type LeatherFamily = 'black' | 'dark-brown' | 'tan-cognac' | 'oxblood' | 
 export function getLeatherFamily(colorId: string): LeatherFamily {
   if (colorId === 'black' || colorId === 'charcoal') return 'black';
   if (colorId === 'chocolate' || colorId === 'walnut') return 'dark-brown';
-  if (colorId === 'cognac' || colorId === 'camel' || colorId === 'rust') return 'tan-cognac';
+  if (colorId === 'cognac' || colorId === 'camel' || colorId === 'tan' || colorId === 'rust') return 'tan-cognac';
   if (colorId === 'burgundy') return 'oxblood';
   // Dynamically infer leather family for custom hex shades
   if (colorId.startsWith('#')) {
