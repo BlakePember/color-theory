@@ -99,6 +99,7 @@ export function App() {
     () => (initialShared ? 'Shared Outfit Link' : null)
   );
   const [editingOutfitId, setEditingOutfitId] = useState<string | null>(null);
+  const [openPersonalizeOnMount, setOpenPersonalizeOnMount] = useState(false);
   const [quizStats, setQuizStats] = useState<QuizStats>(loadQuizStats);
 
   // Hydrate Sandbox if user navigates via browser history to a shared ?fit= URL
@@ -194,6 +195,7 @@ export function App() {
             onClearLoadedLabel={() => setLoadedLabel(null)}
             editingOutfitId={editingOutfitId}
             onSetEditingOutfitId={setEditingOutfitId}
+            initialPersonalizeOpen={openPersonalizeOnMount}
             onOpenPatternGuide={() => {
               setGuideSection('patterns');
               setActiveTab('guide');
@@ -231,6 +233,11 @@ export function App() {
             section={guideSection}
             onChangeSection={setGuideSection}
             onLoadInSandbox={handleLoadInSandbox}
+            onOpenPersonalizeInSandbox={() => {
+              setOpenPersonalizeOnMount(true);
+              setActiveTab('sandbox');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 

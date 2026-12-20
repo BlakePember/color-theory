@@ -9,6 +9,7 @@ import {
   Link2,
   Ruler,
   Sparkles,
+  Sun,
   Watch,
   X,
 } from 'lucide-react';
@@ -26,9 +27,11 @@ import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
+import { UndertonesGuide } from './UndertonesGuide';
 
 export type GuideSection =
   | 'color'
+  | 'undertones'
   | 'layering'
   | 'patterns'
   | 'accessories'
@@ -40,12 +43,14 @@ interface GuideTabProps {
   section: GuideSection;
   onChangeSection: (next: GuideSection) => void;
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
+  onOpenPersonalizeInSandbox?: () => void;
 }
 
 export function GuideTab({
   section,
   onChangeSection,
   onLoadInSandbox,
+  onOpenPersonalizeInSandbox,
 }: GuideTabProps) {
   const setSection = onChangeSection;
 
@@ -153,6 +158,8 @@ export function GuideTab({
             03 / Style Guide —{' '}
             {section === 'color'
               ? 'Color Theory'
+              : section === 'undertones'
+              ? 'Undertones & Skin Tone'
               : section === 'layering'
               ? 'Layering Theory'
               : section === 'patterns'
@@ -168,6 +175,8 @@ export function GuideTab({
           <h1 className="mt-1 font-serif text-3xl leading-[1.12] tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             {section === 'color'
               ? 'Five practical rules behind every effortless outfit.'
+              : section === 'undertones'
+              ? 'Undertones: warm vs. cool neutrals, matching & skin tone.'
               : section === 'layering'
               ? 'How to stack texture, collars, and lightness values.'
               : section === 'patterns'
@@ -183,6 +192,8 @@ export function GuideTab({
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
             {section === 'color'
               ? 'Click any color principle below to inspect its live garment palette, compare harmonious versus clashing combinations, and open any example in the Sandbox.'
+              : section === 'undertones'
+              ? 'See how hidden warm and cool temperatures live inside everyday neutrals, learn when to align vs. contrast undertones, and find the shades & metals that flatter your skin.'
               : section === 'layering'
               ? 'Explore the four mechanics behind cohesive layered outfits—from value framing and the 3-layer formula to collar dos & don’ts—then load any exact formula straight into the Sandbox.'
               : section === 'patterns'
@@ -197,7 +208,7 @@ export function GuideTab({
           </p>
         </div>
 
-        {/* Crisp 7-Section Editorial Switcher */}
+        {/* Crisp 8-Section Editorial Switcher */}
         <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
           <button
             type="button"
@@ -210,6 +221,19 @@ export function GuideTab({
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Color (5)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('undertones')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'undertones'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" />
+            <span>Undertones</span>
           </button>
 
           <button
@@ -291,6 +315,16 @@ export function GuideTab({
           </button>
         </div>
       </div>
+
+      {/* ================================================================
+          SECTION U: UNDERTONES & SKIN TONE GUIDE
+         ================================================================ */}
+      {section === 'undertones' && (
+        <UndertonesGuide
+          onLoadInSandbox={onLoadInSandbox}
+          onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
+        />
+      )}
 
       {/* ================================================================
           SECTION L: LAYERING THEORY (4 MODULES)

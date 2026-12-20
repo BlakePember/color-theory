@@ -138,6 +138,7 @@ interface SandboxTabProps {
   onClearLoadedLabel: () => void;
   editingOutfitId?: string | null;
   onSetEditingOutfitId?: (id: string | null) => void;
+  initialPersonalizeOpen?: boolean;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
   onOpenTieKnotsGuide?: () => void;
@@ -337,6 +338,7 @@ export function SandboxTab({
   onClearLoadedLabel,
   editingOutfitId: controlledEditingOutfitId,
   onSetEditingOutfitId,
+  initialPersonalizeOpen = false,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
   onOpenTieKnotsGuide,
@@ -372,7 +374,7 @@ export function SandboxTab({
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [saveModalMode, setSaveModalMode] = useState<'new' | 'save-as-new'>('new');
   const [shareCopied, setShareCopied] = useState(false);
-  const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [personalizeOpen, setPersonalizeOpen] = useState(initialPersonalizeOpen);
   const [actionToast, setActionToast] = useState<{
     message: string;
     actionLabel?: string;

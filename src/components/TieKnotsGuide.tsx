@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
 import { OutfitState } from '../data/colors';
 import {
@@ -12,220 +12,635 @@ interface TieKnotsGuideProps {
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
 }
 
-/** Crisp minimalist inline SVG diagrams illustrating each tie-folding step */
+/**
+ * High-contrast, textbook-clear 180x200 SVG instructional diagram for every tie-folding step.
+ * - Wide End: Rich Navy (#1E3A5F) with crisp dark outline (#0F2138, strokeWidth=2)
+ * - Narrow End: Warm Tan (#D6C7B2) with subtle diagonal hatch pattern & crisp border
+ * - Strict Z-Order with white halo gaps (stroke="#FFFFFF") so over vs. under is unmistakable
+ * - Bold Terracotta/Amber (#D97706) motion arrows: SOLID = front/over move, DASHED = behind/under move
+ */
 function TieStepDiagram({ kind }: { kind: TieStepDiagramKind }) {
-  const wide = '#5A252E'; // Rich Burgundy wide blade
-  const wideLight = '#7A3842';
-  const narrow = '#D7D2C6'; // Muted warm narrow blade
-  const collar = '#9E9A8F';
-  const arrow = '#1A1A19';
+  const uid = useId().replace(/:/g, '');
+  const hatchId = `narrow-hatch-${uid}`;
+  const arrowId = `arrow-amber-${uid}`;
+
+  const wideFill = '#1E3A5F';
+  const wideStroke = '#0F2138';
+  const wideInsideFill = '#4E6B8F';
+  const narrowFill = `url(#${hatchId})`;
+  const narrowStroke = '#6E6252';
+  const arrowColor = '#D97706';
+
+  /** Renders a tie segment with a white depth halo underneath so overlapping passes clearly show over vs. under */
+  const renderPass = (
+    d: string,
+    fill: string,
+    stroke: string,
+    opts?: { dashArray?: string; haloWidth?: number }
+  ) => (
+    <>
+      <path
+        d={d}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={opts?.haloWidth ?? 6}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <path
+        d={d}
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeDasharray={opts?.dashArray}
+      />
+    </>
+  );
+
+  /** Renders a bold directional arrow (solid = front/over, dashed = behind/under) with a white readability casing */
+  const renderArrow = (d: string, behind = false) => (
+    <>
+      <path
+        d={d}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeOpacity="0.9"
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke={arrowColor}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={behind ? '7 5' : undefined}
+        markerEnd={`url(#${arrowId})`}
+      />
+    </>
+  );
 
   return (
     <svg
-      viewBox="0 0 80 80"
-      className="h-16 w-16 shrink-0 rounded-xl border border-[#E6E4DD] bg-white p-1"
-      aria-hidden="true"
+      viewBox="0 0 180 200"
+      className="mx-auto block h-auto w-full max-w-[184px] rounded-xl border border-[#E6E4DD] bg-white"
+      role="img"
+      aria-label={`Diagram illustrating ${kind.replace(/-/g, ' ')}`}
     >
-      {/* Subtle Shirt Collar Reference */}
-      <path
-        d="M14 14 Q40 24 66 14 L58 28 L40 22 L22 28 Z"
-        fill="#FAF9F6"
-        stroke={collar}
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
+      <defs>
+        {/* Diagonal hatch pattern for Narrow End so Wide vs. Narrow is instantly clear */}
+        <pattern
+          id={hatchId}
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="8" height="8" fill="#D6C7B2" />
+          <line
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="8"
+            stroke="#BCA98E"
+            strokeWidth="2.2"
+          />
+        </pattern>
 
+        {/* Bold Amber Arrowhead Marker */}
+        <marker
+          id={arrowId}
+          viewBox="0 0 12 12"
+          refX="8.5"
+          refY="6"
+          markerWidth="6.5"
+          markerHeight="6.5"
+          orient="auto-start-reverse"
+        >
+          <path
+            d="M 1.5 1.5 L 10.5 6 L 1.5 10.5 L 3.8 6 Z"
+            fill={arrowColor}
+          />
+        </marker>
+      </defs>
+
+      {/* Subtle blueprint card framing dots */}
+      <rect x="0" y="0" width="180" height="200" fill="#FFFFFF" />
+
+      {/* Clean White Shirt Collar Reference at Top */}
+      <g>
+        {/* Soft collar neck opening shadow */}
+        <path
+          d="M 52 24 Q 90 36 128 24 L 122 44 Q 90 52 58 44 Z"
+          fill="#F1F5F9"
+          stroke="#CBD5E1"
+          strokeWidth="1.2"
+        />
+        {/* Left & Right White Collar Wings */}
+        <path
+          d="M 32 18 Q 58 28 84 44 L 44 62 L 22 34 Z"
+          fill="#FFFFFF"
+          stroke="#64748B"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 148 18 Q 122 28 96 44 L 136 62 L 158 34 Z"
+          fill="#FFFFFF"
+          stroke="#64748B"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        {/* Neckband arc */}
+        <path
+          d="M 46 22 Q 90 34 134 22"
+          fill="none"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+        />
+        {/* Shirt top button anchor */}
+        <circle cx="90" cy="46" r="3" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
+      </g>
+
+      {/* ================= STEP 1: START RIGHT OVER LEFT ================= */}
       {kind === 'start-right-over-left' && (
         <>
-          {/* Narrow end descending left-to-right */}
-          <path d="M35 22 L52 62 L46 66 L31 24 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          {/* Wide end crossing over to left */}
-          <path d="M46 22 L27 65 L20 60 L39 21 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          {/* Arrow showing right -> left cross */}
-          <path d="M55 38 Q42 32 28 40" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M32 36 L27 40.5 L33 43" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* UNDER: Narrow end hanging left-to-right */}
+          {renderPass(
+            'M 75 43 L 87 43 L 122 152 L 111 163 L 101 151 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* OVER: Wide end crossing boldly right-to-left */}
+          {renderPass(
+            'M 94 42 L 112 45 L 70 175 L 54 186 L 44 169 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Front/over motion arrow (right -> left) */}
+          {renderArrow('M 134 86 Q 98 76 62 100', false)}
+          <text x="128" y="176" fontSize="9.5" fill="#6E6252" fontFamily="monospace" fontWeight="600">NARROW</text>
+          <text x="16" y="190" fontSize="9.5" fill="#1E3A5F" fontFamily="monospace" fontWeight="700">WIDE</text>
         </>
       )}
 
+      {/* ================= STEP 1 (PRATT): INSIDE-OUT UNDER NARROW ================= */}
       {kind === 'start-inside-out' && (
         <>
-          {/* Wide end seam-side out (dashed seam) passing UNDER narrow */}
-          <path d="M46 22 L26 64 L19 59 L39 21 Z" fill={wideLight} stroke="#361319" strokeWidth="0.9" strokeDasharray="2 1.5" />
-          {/* Narrow end over top */}
-          <path d="M35 22 L53 62 L47 66 L31 24 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          <text x="17" y="75" fontSize="6.5" fill="#66645E" fontFamily="monospace">SEAM OUT</text>
+          {/* UNDER: Wide end (seam-side out!) passing behind narrow to left */}
+          {renderPass(
+            'M 93 42 L 112 46 L 69 175 L 53 186 L 43 169 Z',
+            wideInsideFill,
+            wideStroke
+          )}
+          {/* Visible dashed seam running down inside-out wide blade */}
+          <path
+            d="M 101 48 L 57 177"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.6"
+            strokeDasharray="4 4"
+          />
+          {/* OVER: Narrow end sitting cleanly on top */}
+          {renderPass(
+            'M 74 43 L 88 43 L 122 152 L 111 163 L 100 151 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Behind/under motion arrow */}
+          {renderArrow('M 134 86 Q 98 106 58 108', true)}
+          <rect x="14" y="168" width="66" height="17" rx="4" fill="#FAF9F6" stroke="#CBD5E1" strokeWidth="1" />
+          <text x="20" y="180" fontSize="8.5" fill="#1E3A5F" fontFamily="monospace" fontWeight="700">SEAM OUT</text>
         </>
       )}
 
+      {/* ================= WRAP BEHIND TO RIGHT ================= */}
       {kind === 'wrap-behind-right' && (
         <>
-          {/* Knot center */}
-          <path d="M35 23 L45 23 L43 34 L37 34 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          {/* Narrow hanging center */}
-          <path d="M38 34 L42 34 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          {/* Wide emerging behind to right */}
-          <path d="M42 29 L62 46 L56 54 L41 35 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          <path d="M26 42 Q40 48 56 42" fill="none" stroke={arrow} strokeWidth="1.5" strokeDasharray="2.5 2" strokeLinecap="round" />
-          <path d="M52 38 L57 42 L52 46" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* BEHIND: Wide end emerging from behind narrow toward the right */}
+          {renderPass(
+            'M 76 74 L 94 74 L 146 138 L 136 156 L 118 148 L 80 96 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* MIDDLE: Narrow end hanging straight down center */}
+          {renderPass(
+            'M 83 54 L 97 54 L 102 174 L 90 185 L 78 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* FRONT: Base crossover at collar */}
+          {renderPass(
+            'M 75 43 L 105 43 L 99 74 L 81 74 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Dashed BEHIND arrow wrapping left -> behind -> right */}
+          {renderArrow('M 42 104 Q 88 122 142 106', true)}
         </>
       )}
 
+      {/* ================= UP & DOWN LEFT NECK LOOP ================= */}
       {kind === 'up-left-loop' && (
         <>
-          <path d="M38 28 L42 28 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          <path d="M34 22 L44 22 L41 34 L34 33 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          {/* Wide end looping up & down on left */}
-          <path d="M36 22 Q24 26 22 56 L29 58 Q31 36 39 27 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          <path d="M37 32 Q29 14 23 36" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M20 32 L23 37 L27 33" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Narrow end hanging straight down center */}
+          {renderPass(
+            'M 84 62 L 96 62 L 101 174 L 90 185 L 79 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Collar knot base */}
+          {renderPass(
+            'M 76 44 L 104 44 L 99 72 L 81 72 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Wide end looping up through neck opening and draping down left */}
+          {renderPass(
+            'M 82 44 C 52 46 38 78 36 146 L 54 156 L 64 140 C 64 94 72 70 88 60 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Solid front arrow curving up over collar and down left */}
+          {renderArrow('M 84 62 C 74 22 46 28 46 92', false)}
         </>
       )}
 
+      {/* ================= UP & DOWN RIGHT NECK LOOP ================= */}
       {kind === 'down-right-loop' && (
         <>
-          <path d="M38 32 L42 32 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          <path d="M33 22 L47 22 L43 34 L37 34 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          {/* Wide end coming down right side */}
-          <path d="M44 22 Q56 27 58 56 L51 58 Q49 36 42 28 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          <path d="M43 30 Q51 14 57 36" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M53 33 L57 37 L60 32" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Narrow end hanging straight down center */}
+          {renderPass(
+            'M 84 64 L 96 64 L 101 174 L 90 185 L 79 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Collar knot triangle base */}
+          {renderPass(
+            'M 72 44 L 108 44 L 99 74 L 81 74 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Wide end looping over collar and dropping down right side */}
+          {renderPass(
+            'M 98 44 C 128 46 142 78 144 146 L 126 156 L 116 140 C 116 94 108 70 92 60 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Solid front arrow curving up over collar and down right */}
+          {renderArrow('M 96 62 C 106 22 134 28 134 92', false)}
         </>
       )}
 
+      {/* ================= WRAP ACROSS FRONT (RIGHT -> LEFT) ================= */}
       {kind === 'cross-front-left' && (
         <>
-          <path d="M38 32 L42 32 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          {/* Horizontal front band crossing R -> L */}
-          <path d="M56 26 L22 31 L24 41 L54 35 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M57 46 L25 46" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M30 42 L24 46 L30 50" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* UNDER: Narrow end straight down center */}
+          {renderPass(
+            'M 84 62 L 96 62 L 101 174 L 90 185 L 79 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Collar base */}
+          {renderPass(
+            'M 74 44 L 106 44 L 100 68 L 80 68 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* OVER: Wide horizontal front wrap sweeping right -> left */}
+          {renderPass(
+            'M 122 58 L 54 64 L 38 142 L 56 154 L 74 86 L 124 80 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7.5 }
+          )}
+          {/* Bold solid front arrow right -> left */}
+          {renderArrow('M 142 106 L 58 106', false)}
         </>
       )}
 
+      {/* ================= WRAP ACROSS FRONT (LEFT -> RIGHT) ================= */}
       {kind === 'cross-front-right' && (
         <>
-          <path d="M38 32 L42 32 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          {/* Horizontal front band crossing L -> R */}
-          <path d="M24 26 L58 31 L56 41 L26 35 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M23 46 L55 46" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M50 42 L56 46 L50 50" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* UNDER: Narrow end straight down center */}
+          {renderPass(
+            'M 84 62 L 96 62 L 101 174 L 90 185 L 79 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Collar base */}
+          {renderPass(
+            'M 74 44 L 106 44 L 100 68 L 80 68 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* OVER: Wide horizontal front wrap sweeping left -> right */}
+          {renderPass(
+            'M 58 58 L 126 64 L 142 142 L 124 154 L 106 86 L 56 80 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7.5 }
+          )}
+          {/* Bold solid front arrow left -> right */}
+          {renderArrow('M 38 106 L 122 106', false)}
         </>
       )}
 
+      {/* ================= PULL UP THROUGH NECK LOOP FROM BEHIND ================= */}
       {kind === 'up-center-behind' && (
         <>
-          <path d="M38 34 L42 34 L44 68 L40 72 L36 68 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          {/* Wide end emerging straight up above neck loop */}
-          <path d="M35 6 L45 6 L43 26 L37 26 Z" fill={wideLight} stroke="#361319" strokeWidth="0.9" />
-          {/* Front loop band */}
-          <path d="M31 24 L49 24 L46 36 L34 36 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M40 52 L40 12" fill="none" stroke={arrow} strokeWidth="1.5" strokeDasharray="2.5 1.8" strokeLinecap="round" />
-          <path d="M36 16 L40 10 L44 16" fill="none" stroke={arrow} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* UNDER: Narrow end center */}
+          {renderPass(
+            'M 84 78 L 96 78 L 101 174 L 90 185 L 79 174 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Wide end emerging straight UP behind the knot through collar opening */}
+          {renderPass(
+            'M 77 10 L 103 10 L 98 54 L 82 54 Z',
+            wideInsideFill,
+            wideStroke
+          )}
+          {/* OVER: Horizontal front knot wrap (wide end passes BEHIND this!) */}
+          {renderPass(
+            'M 68 48 L 112 48 L 104 82 L 76 82 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7.5 }
+          )}
+          {/* Dashed behind arrow rising straight up behind knot */}
+          {renderArrow('M 90 132 L 90 18', true)}
         </>
       )}
 
+      {/* ================= TUCK DOWN THROUGH FRONT LOOP ================= */}
       {kind === 'tuck-down-front' && (
         <>
-          <path d="M33 23 L47 23 L44 35 L36 35 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          {/* Blade threading down through loop */}
-          <path d="M36 35 L44 35 L47 64 L40 72 L33 64 Z" fill={wideLight} stroke="#361319" strokeWidth="0.9" />
-          <path d="M40 20 L40 58" fill="none" stroke={arrow} strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M36 53 L40 59 L44 53" fill="none" stroke={arrow} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          {/* UNDER: Narrow end tucked neatly behind */}
+          {renderPass(
+            'M 85 84 L 95 84 L 99 172 L 90 182 L 81 172 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Top emerging bend dropping into front loop */}
+          {renderPass(
+            'M 78 36 Q 90 22 102 36 L 99 54 L 81 54 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Front horizontal knot band */}
+          {renderPass(
+            'M 68 50 L 112 50 L 104 80 L 76 80 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          {/* Wide blade emerging downward out of bottom of knot loop */}
+          {renderPass(
+            'M 78 80 L 102 80 L 109 162 L 90 179 L 71 162 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Solid downward tuck arrow */}
+          {renderArrow('M 90 46 L 90 140', false)}
         </>
       )}
 
+      {/* ================= FINISH: SLIM FOUR-IN-HAND ================= */}
       {kind === 'tighten-slim' && (
         <>
-          <path d="M36.5 36 L43.5 36 L46 66 L40 74 L34 66 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          {/* Slim slightly asymmetric Four-in-Hand */}
-          <path d="M35.5 22 L45.2 22.8 L43.2 37.5 L36.8 36.8 Z" fill={wide} stroke="#361319" strokeWidth="1" strokeLinejoin="round" />
-          <line x1="40" y1="38" x2="40" y2="48" stroke="#FAF9F6" strokeWidth="1.1" strokeOpacity="0.85" />
+          {/* Wide hanging blade */}
+          {renderPass(
+            'M 81 80 L 99 80 L 108 172 L 90 190 L 72 172 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Slim, slightly asymmetrical Four-in-Hand knot */}
+          {renderPass(
+            'M 77 44 L 105 46 L 99 84 L 82 82 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          {/* Crisp dimple fold */}
+          <path d="M 90 85 L 90 112" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.8" />
+          {/* Gentle tighten upward arrow on knot */}
+          {renderArrow('M 128 112 L 128 60', false)}
+          <text x="115" y="130" fontSize="8.5" fill="#D97706" fontFamily="monospace" fontWeight="700">SLIDE UP</text>
         </>
       )}
 
+      {/* ================= FINISH: MEDIUM HALF-WINDSOR ================= */}
       {kind === 'tighten-medium' && (
         <>
-          <path d="M36 36 L44 36 L47 66 L40 74 L33 66 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          {/* Symmetrical Half-Windsor */}
-          <path d="M32 22 L48 22 L43.8 37 L36.2 37 Z" fill={wide} stroke="#361319" strokeWidth="1" strokeLinejoin="round" />
-          <line x1="40" y1="38" x2="40" y2="48" stroke="#FAF9F6" strokeWidth="1.2" strokeOpacity="0.85" />
+          {renderPass(
+            'M 80 80 L 100 80 L 109 172 L 90 190 L 71 172 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Balanced symmetrical Half-Windsor triangle */}
+          {renderPass(
+            'M 69 44 L 111 44 L 101 83 L 79 83 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          <path d="M 90 84 L 90 112" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeOpacity="0.85" />
+          {renderArrow('M 132 112 L 132 60', false)}
+          <text x="117" y="130" fontSize="8.5" fill="#D97706" fontFamily="monospace" fontWeight="700">CENTER</text>
         </>
       )}
 
+      {/* ================= FINISH: WIDE FULL WINDSOR ================= */}
       {kind === 'tighten-wide' && (
         <>
-          <path d="M35.5 37 L44.5 37 L47.5 66 L40 74 L32.5 66 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          {/* Wide symmetrical Full Windsor */}
-          <path d="M28 21.5 L52 21.5 L44.5 37.5 L35.5 37.5 Z" fill={wide} stroke="#361319" strokeWidth="1.05" strokeLinejoin="round" />
-          <path d="M38.5 38.5 Q40 45 40 50 M41.5 38.5 Q40 45 40 50" fill="none" stroke="#FAF9F6" strokeWidth="1" strokeOpacity="0.85" />
+          {renderPass(
+            'M 79 82 L 101 82 L 110 172 L 90 190 L 70 172 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Wide authoritative symmetrical Full Windsor triangle */}
+          {renderPass(
+            'M 58 43 L 122 43 L 103 84 L 77 84 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7.5 }
+          )}
+          {/* Deep twin dimple highlight */}
+          <path
+            d="M 86 85 Q 90 98 90 114 M 94 85 Q 90 98 90 114"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeOpacity="0.85"
+          />
+          {renderArrow('M 138 112 L 138 60', false)}
+          <text x="124" y="130" fontSize="8.5" fill="#D97706" fontFamily="monospace" fontWeight="700">CINCH</text>
         </>
       )}
 
+      {/* ================= FINISH: NEAT PRATT / SHELBY ================= */}
       {kind === 'tighten-neat' && (
         <>
-          <path d="M36.5 35 L43.5 35 L46.5 66 L40 74 L33.5 66 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          {/* Compact neat Pratt / Shelby */}
-          <path d="M33 22.5 L47 22.5 L43 35.5 L37 35.5 Z" fill={wide} stroke="#361319" strokeWidth="1" strokeLinejoin="round" />
-          <line x1="40" y1="36.5" x2="40" y2="46" stroke="#FAF9F6" strokeWidth="1.15" strokeOpacity="0.85" />
+          {renderPass(
+            'M 81 78 L 99 78 L 108 172 L 90 190 L 72 172 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Compact tidy Pratt triangle */}
+          {renderPass(
+            'M 71 45 L 109 45 L 99 79 L 81 79 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          <path d="M 90 80 L 90 108" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeOpacity="0.85" />
+          {renderArrow('M 132 110 L 132 60', false)}
+          <text x="116" y="128" fontSize="8.5" fill="#D97706" fontFamily="monospace" fontWeight="700">SNUG</text>
         </>
       )}
 
+      {/* ================= BOW TIE STEP 1: DRAPE +1.5" LONGER ================= */}
       {kind === 'bow-drape' && (
         <>
           {/* Left shorter end */}
-          <path d="M28 22 L33 22 L34 52 Q30 56 26 52 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
+          {renderPass(
+            'M 62 46 L 75 46 L 77 124 Q 68 134 58 124 Z',
+            narrowFill,
+            narrowStroke
+          )}
           {/* Right 1.5" longer end */}
-          <path d="M47 22 L52 22 L54 64 Q50 69 46 64 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <text x="45" y="75" fontSize="6.5" fill="#1A1A19" fontFamily="monospace">+1.5"</text>
+          {renderPass(
+            'M 105 46 L 118 46 L 122 154 Q 112 166 102 154 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Reference measurement bracket */}
+          <path d="M 132 128 L 140 128 L 140 158 L 132 158" fill="none" stroke={arrowColor} strokeWidth="2.2" />
+          <text x="143" y="147" fontSize="9.5" fill={arrowColor} fontFamily="monospace" fontWeight="700">+1.5&quot;</text>
         </>
       )}
 
+      {/* ================= BOW TIE STEP 2: OVERHAND BASE KNOT ================= */}
       {kind === 'bow-overhand' && (
         <>
-          <path d="M35 26 L45 26 L43 35 L37 35 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          <path d="M36 35 L42 35 L36 62 L29 59 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.9" />
-          <path d="M41 25 L54 11 L60 15 L45 30 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M46 32 Q55 24 58 17" fill="none" stroke={arrow} strokeWidth="1.4" strokeLinecap="round" />
+          {/* Shorter end dropping left */}
+          {renderPass(
+            'M 80 62 L 94 62 L 76 150 Q 65 156 58 144 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Long end crossing over and looping UP over right shoulder */}
+          {renderPass(
+            'M 78 52 L 102 52 L 138 22 L 152 34 L 106 72 L 80 70 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          {renderArrow('M 104 78 Q 130 62 142 36', false)}
         </>
       )}
 
+      {/* ================= BOW TIE STEP 3: FOLD FRONT BOW WING ================= */}
       {kind === 'bow-first-fold' && (
         <>
-          {/* Front horizontal bow wing folded */}
-          <path d="M21 34 Q18 40 21 46 L40 42 L59 46 Q62 40 59 34 L40 38 Z" fill={narrow} stroke="#8A867C" strokeWidth="1" />
-          {/* Long end still resting up */}
-          <path d="M38 22 L43 22 L45 36 L37 36 Z" fill={wide} stroke="#361319" strokeWidth="0.9" />
-          <circle cx="40" cy="40" r="2.2" fill={arrow} />
+          {/* Long end still resting upward */}
+          {renderPass(
+            'M 83 24 L 97 24 L 100 68 L 80 68 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Shorter end folded horizontally into first bow silhouette */}
+          {renderPass(
+            'M 42 74 Q 34 88 42 102 L 90 92 L 138 102 Q 146 88 138 74 L 90 84 Z',
+            narrowFill,
+            narrowStroke,
+            { haloWidth: 7 }
+          )}
+          {/* Pinch center dot & folding arrow */}
+          <circle cx="90" cy="88" r="5" fill={arrowColor} stroke="#FFFFFF" strokeWidth="1.8" />
+          {renderArrow('M 52 132 Q 62 112 78 100', false)}
         </>
       )}
 
+      {/* ================= BOW TIE STEP 4: DROP LONG END OVER CENTER ================= */}
       {kind === 'bow-drop-front' && (
         <>
-          <path d="M20 33 Q17 39 20 45 L40 41 L60 45 Q63 39 60 33 L40 37 Z" fill={narrow} stroke="#8A867C" strokeWidth="1" />
-          {/* Center drop strap */}
-          <path d="M36.5 23 L43.5 23 L44 62 Q40 66 36 62 Z" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M40 44 L40 59" fill="none" stroke="#FAF9F6" strokeWidth="1.4" strokeLinecap="round" />
-          <path d="M37 55 L40 59.5 L43 55" fill="none" stroke="#FAF9F6" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Front horizontal folded wing */}
+          {renderPass(
+            'M 40 72 Q 32 88 40 104 L 90 93 L 140 104 Q 148 88 140 72 L 90 83 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Long end dropping straight down over center band */}
+          {renderPass(
+            'M 80 48 L 100 48 L 102 152 Q 90 164 78 152 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7.5 }
+          )}
+          {renderArrow('M 90 58 L 90 136', false)}
         </>
       )}
 
+      {/* ================= BOW TIE STEP 5: FOLD & TUCK THROUGH BACK LOOP ================= */}
       {kind === 'bow-tuck-loop' && (
         <>
-          <path d="M20 33 Q17 39 20 45 L38 41 L38 37 Z" fill={narrow} stroke="#8A867C" strokeWidth="0.95" />
-          <path d="M60 33 Q63 39 60 45 L42 41 L42 37 Z" fill={wideLight} stroke="#361319" strokeWidth="0.95" />
-          <rect x="36.5" y="34" width="7" height="10" rx="1.8" fill={wide} stroke="#361319" strokeWidth="0.95" />
-          <path d="M44 57 Q53 54 50 43" fill="none" stroke={arrow} strokeWidth="1.5" strokeDasharray="2.2 1.8" strokeLinecap="round" />
-          <path d="M47 46 L50 42 L53 46" fill="none" stroke={arrow} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Left wing */}
+          {renderPass(
+            'M 36 72 Q 28 88 36 104 L 84 93 L 84 83 Z',
+            narrowFill,
+            narrowStroke
+          )}
+          {/* Right folded loop being pushed behind center knot */}
+          {renderPass(
+            'M 144 72 Q 152 88 144 104 L 96 93 L 96 83 Z',
+            wideInsideFill,
+            wideStroke
+          )}
+          {/* Center knot band on top */}
+          {renderPass(
+            'M 81 72 L 99 72 Q 102 88 99 104 L 81 104 Q 78 88 81 72 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 7 }
+          )}
+          {/* Dashed behind arrow pushing folded end through back loop */}
+          {renderArrow('M 96 146 Q 130 138 118 98', true)}
         </>
       )}
 
+      {/* ================= BOW TIE STEP 6: FINISH & LEVEL WINGS ================= */}
       {kind === 'bow-finish' && (
         <>
-          {/* Crisp finished self-tie bow tie */}
-          <path d="M36 37 L18 30 Q14 35 14 41 Q14 47 18 52 L36 45 Z" fill={wide} stroke="#361319" strokeWidth="1.05" strokeLinejoin="round" />
-          <path d="M44 37 L62 30 Q66 35 66 41 Q66 47 62 52 L44 45 Z" fill={wide} stroke="#361319" strokeWidth="1.05" strokeLinejoin="round" />
-          <rect x="35.5" y="34.5" width="9" height="13" rx="2" fill={wideLight} stroke="#361319" strokeWidth="1.05" />
-          <path d="M18 41 L31 41 M49 41 L62 41" stroke="#FAF9F6" strokeWidth="0.9" strokeOpacity="0.6" />
+          {/* Crisp symmetrical finished butterfly bow tie */}
+          {renderPass(
+            'M 81 80 L 36 62 Q 26 74 26 88 Q 26 102 36 114 L 81 96 Z',
+            wideFill,
+            wideStroke
+          )}
+          {renderPass(
+            'M 99 80 L 144 62 Q 154 74 154 88 Q 154 102 144 114 L 99 96 Z',
+            wideFill,
+            wideStroke
+          )}
+          {/* Center band */}
+          {renderPass(
+            'M 80 73 L 100 73 Q 103 88 100 103 L 80 103 Q 77 88 80 73 Z',
+            wideFill,
+            wideStroke,
+            { haloWidth: 6.5 }
+          )}
+          {/* Subtle wing crease details */}
+          <path d="M 38 88 L 68 88 M 112 88 L 142 88" stroke="#FFFFFF" strokeWidth="1.6" strokeOpacity="0.55" strokeLinecap="round" />
+          {/* Opposite tug arrows */}
+          {renderArrow('M 64 136 L 30 136', false)}
+          {renderArrow('M 116 136 L 150 136', false)}
+          <text x="58" y="160" fontSize="8.5" fill="#D97706" fontFamily="monospace" fontWeight="700">TUG LOOPS</text>
         </>
       )}
     </svg>
@@ -255,187 +670,170 @@ export function TieKnotsGuide({ onLoadInSandbox }: TieKnotsGuideProps) {
   );
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* LEFT (7 cols): Expandable Knot Cards with Numbered Step-by-Step SVG Diagrams */}
-      <div className="space-y-3 lg:col-span-7">
+    <div className="space-y-6">
+      {/* 5-Knot Selector Bar across top so step diagrams get generous full-width room */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         {TIE_KNOT_GUIDES.map((knot) => {
           const isSelected = knot.id === activeKnot.id;
           return (
-            <div
+            <button
               key={knot.id}
-              role="button"
-              tabIndex={0}
+              type="button"
               onClick={() => setSelectedId(knot.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setSelectedId(knot.id);
-                }
-              }}
-              className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+              className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all ${
                 isSelected
-                  ? 'border-[#1A1A19] bg-white shadow-[0_4px_16px_rgba(26,26,25,0.06)]'
-                  : 'border-[#E2E0D8] bg-white/75 hover:border-[#BDB9AE] hover:bg-white'
+                  ? 'border-[#1A1A19] bg-white ring-1 ring-[#1A1A19] shadow-[0_4px_14px_rgba(26,26,25,0.06)]'
+                  : 'border-[#E2E0D8] bg-white/80 hover:border-[#BDB9AE] hover:bg-white'
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`font-mono text-[11px] tracking-[0.12em] ${
-                        isSelected ? 'font-semibold text-[#1A1A19]' : 'text-[#8A8780]'
-                      }`}
-                    >
-                      KNOT {knot.number}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] ${difficultyBadgeClass(
-                        knot.difficulty
-                      )}`}
-                    >
-                      {knot.difficulty}
-                    </span>
-                    <span className="rounded-full border border-[#E2E0D8] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-[#5E5C56]">
-                      {knot.sizeSymmetry}
-                    </span>
-                  </div>
-                  <h2 className="font-serif text-2xl text-[#1A1A19]">{knot.title}</h2>
-                  <p className="text-xs font-medium text-[#5E5C56]">{knot.subtitle}</p>
-                </div>
-
-                <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.09em] text-[#7A7770]">
-                  {knot.steps.length} steps
+              <div className="flex w-full items-center justify-between gap-1.5">
+                <span className="font-mono text-[10px] tracking-[0.11em] text-[#7A7770]">
+                  {knot.number}
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] ${difficultyBadgeClass(
+                    knot.difficulty
+                  )}`}
+                >
+                  {knot.difficulty}
                 </span>
               </div>
-
-              {isSelected && (
-                <div className="mt-4 space-y-4 border-t border-[#ECEAE4] pt-4">
-                  <p className="text-sm leading-relaxed text-[#3F3E3A]">
-                    {knot.summary}
-                  </p>
-
-                  {/* Collar & Occasion Specs */}
-                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3 text-xs sm:grid-cols-2">
-                    <div>
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
-                        Best Collar Pairing
-                      </span>
-                      <p className="mt-0.5 font-medium text-[#1A1A19]">
-                        {knot.bestCollars}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
-                        Best Occasion
-                      </span>
-                      <p className="mt-0.5 font-medium text-[#1A1A19]">
-                        {knot.bestOccasions}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Step-by-Step Illustrated Tying Instructions */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.11em] text-[#7A7770]">
-                        Step-by-Step Tying Guide
-                      </span>
-                      <span className="inline-flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.06em] text-[#7A7770]">
-                        <span className="inline-flex items-center gap-1">
-                          <span className="h-2 w-2 rounded-full bg-[#5A252E]" />
-                          Wide End
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <span className="h-2 w-2 rounded-full bg-[#D7D2C6] border border-[#8A867C]" />
-                          Narrow End
-                        </span>
-                      </span>
-                    </div>
-
-                    <ol className="space-y-2">
-                      {knot.steps.map((step) => (
-                        <li
-                          key={step.stepNumber}
-                          className="flex items-start gap-3 rounded-xl border border-[#ECEAE4] bg-[#FAF9F6]/70 p-3"
-                        >
-                          <TieStepDiagram kind={step.diagram} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1A1A19] font-mono text-[10px] font-semibold text-[#F5F4F0]">
-                                {step.stepNumber}
-                              </span>
-                              <h3 className="text-xs font-semibold text-[#1A1A19]">
-                                {step.title}
-                              </h3>
-                            </div>
-                            <p className="mt-1 text-xs leading-relaxed text-[#55534D]">
-                              {step.instruction}
-                            </p>
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-
-                  {/* Pro Stylist Dimple / Length Tip */}
-                  <div className="flex items-start gap-2 rounded-xl border border-[#DCE5DA] bg-[#F4F8F3] px-3.5 py-2.5 text-xs text-[#28472D]">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3B6241]" />
-                    <span>
-                      <strong className="font-semibold">Tailor&apos;s Tip:</strong>{' '}
-                      {knot.proTip}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
+              <span className="mt-1.5 font-serif text-lg leading-snug text-[#1A1A19]">
+                {knot.title}
+              </span>
+              <span className="mt-0.5 font-mono text-[9.5px] text-[#66645E]">
+                {knot.sizeSymmetry}
+              </span>
+            </button>
           );
         })}
       </div>
 
-      {/* RIGHT (5 cols): Sticky Live Tie Knot Studio + "Try in Sandbox" */}
-      <div className="lg:col-span-5">
-        <div className="sticky top-24 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Live Knot Preview</span>
-            </span>
-            <span className="rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[11px] font-medium text-[#28472D]">
-              {liveAnalysis.verdict} · {liveAnalysis.score}
-            </span>
-          </div>
-
-          <h3 className="mt-2 font-serif text-2xl text-[#1A1A19]">
-            {activeKnot.title}
-          </h3>
-          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.09em] text-[#7A7770]">
-            {activeKnot.difficulty} · {activeKnot.sizeSymmetry}
-          </p>
-
-          {/* Live Outfit Preview with Active Tie Knot Geometry */}
-          <div className="blueprint-grid relative mt-4 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
-            <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
-            <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
-            <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
-            <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
-            <OutfitSilhouette outfit={activeKnot.outfit} size="md" />
-          </div>
-
-          <div className="mt-4 space-y-2 rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] p-3.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
-                Collar Match
+      {/* Visual Diagram Legend + Generous Step-by-Step Cards Grid (2-3 cols desktop, 1-2 mobile) */}
+      <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#ECEAE4] pb-4 md:flex-row md:items-end">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#7A7770]">
+                KNOT {activeKnot.number} · {activeKnot.steps.length} STEPS
               </span>
-              <span className="text-right font-medium text-[#1A1A19]">
-                {activeKnot.bestCollars}
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] ${difficultyBadgeClass(
+                  activeKnot.difficulty
+                )}`}
+              >
+                {activeKnot.difficulty}
+              </span>
+              <span className="rounded-full border border-[#E2E0D8] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-[#5E5C56]">
+                {activeKnot.sizeSymmetry}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-[#EAE8E1] pt-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A7770]">
-                Occasion
-              </span>
-              <span className="text-right font-medium text-[#1A1A19]">
-                {activeKnot.bestOccasions}
+            <h2 className="mt-1.5 font-serif text-3xl text-[#1A1A19]">
+              How to Tie a {activeKnot.title}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#55534D]">
+              {activeKnot.summary}
+            </p>
+          </div>
+
+          {/* 4-Item Diagram Color & Motion Legend */}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3.5 py-2.5 text-[11px] font-medium text-[#3F3E3A]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-[4px] border-2 border-[#0F2138] bg-[#1E3A5F]" />
+              <span>Wide End</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-3.5 w-3.5 rounded-[4px] border border-[#6E6252]"
+                style={{
+                  backgroundColor: '#D6C7B2',
+                  backgroundImage:
+                    'repeating-linear-gradient(135deg, #BCA98E 0px, #BCA98E 1.5px, transparent 1.5px, transparent 4px)',
+                }}
+              />
+              <span>Narrow End</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <svg viewBox="0 0 22 10" className="h-2.5 w-5" aria-hidden="true">
+                <line x1="1" y1="5" x2="16" y2="5" stroke="#D97706" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M13 1.5 L20 5 L13 8.5 Z" fill="#D97706" />
+              </svg>
+              <span>Front Move</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <svg viewBox="0 0 22 10" className="h-2.5 w-5" aria-hidden="true">
+                <line x1="1" y1="5" x2="15" y2="5" stroke="#D97706" strokeWidth="2.4" strokeDasharray="3.5 2.5" strokeLinecap="round" />
+                <path d="M13 1.5 L20 5 L13 8.5 Z" fill="#D97706" />
+              </svg>
+              <span>Behind Move</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Responsive Large Step Cards Grid (1 col mobile, 2 cols tablet, 3 cols desktop) */}
+        <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {activeKnot.steps.map((step) => (
+            <li
+              key={step.stepNumber}
+              className="flex flex-col rounded-2xl border border-[#E6E4DD] bg-[#FAF9F6]/70 p-4 transition hover:border-[#BDB9AE] hover:bg-[#FAF9F6]"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1A1A19]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1A1A19] text-[10px] text-[#F5F4F0]">
+                    {step.stepNumber}
+                  </span>
+                  <span>Step {step.stepNumber}</span>
+                </span>
+              </div>
+
+              <TieStepDiagram kind={step.diagram} />
+
+              <h3 className="mt-3.5 text-sm font-semibold text-[#1A1A19]">
+                {step.title}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#55534D]">
+                {step.instruction}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {/* Bottom Pairing Specs + Live Outfit Preview & "Try in Sandbox" */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6 lg:col-span-7">
+          <div className="space-y-4">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#7A7770]">
+              Collar, Fabric &amp; Occasion Pairing
+            </span>
+            <h3 className="font-serif text-2xl text-[#1A1A19]">
+              When to wear the {activeKnot.title}
+            </h3>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3.5">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                  Best Collar Pairing
+                </span>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#1A1A19]">
+                  {activeKnot.bestCollars}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3.5">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                  Best Occasions
+                </span>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#1A1A19]">
+                  {activeKnot.bestOccasions}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#DCE5DA] bg-[#F4F8F3] px-4 py-3 text-xs leading-relaxed text-[#28472D]">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3B6241]" />
+              <span>
+                <strong className="font-semibold">Tailor&apos;s Tip:</strong>{' '}
+                {activeKnot.proTip}
               </span>
             </div>
           </div>
@@ -443,11 +841,31 @@ export function TieKnotsGuide({ onLoadInSandbox }: TieKnotsGuideProps) {
           <button
             type="button"
             onClick={() => onLoadInSandbox(activeKnot.outfit, activeKnot.sandboxLabel)}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-2.5 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A1A19] px-4 py-3 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
           >
-            <span>Try in Sandbox</span>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Try {activeKnot.title} in Sandbox</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
+        </div>
+
+        <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#7A7770]">
+              Live Knot Preview
+            </span>
+            <span className="rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[11px] font-medium text-[#28472D]">
+              {liveAnalysis.verdict} · {liveAnalysis.score}
+            </span>
+          </div>
+
+          <div className="blueprint-grid relative mt-3 flex flex-col items-center rounded-xl border border-[#DFDDD5] px-4 py-5">
+            <span className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l border-[#C7C4B9]" />
+            <span className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r border-[#C7C4B9]" />
+            <span className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l border-[#C7C4B9]" />
+            <span className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 border-b border-r border-[#C7C4B9]" />
+            <OutfitSilhouette outfit={activeKnot.outfit} size="md" />
+          </div>
         </div>
       </div>
     </div>
