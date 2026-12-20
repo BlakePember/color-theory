@@ -11,6 +11,7 @@ import {
   Ruler,
   Sparkles,
   Sun,
+  Tag,
   Watch,
   X,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import {
 import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { EyeColorGuide } from './EyeColorGuide';
+import { FabricsGuide } from './FabricsGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
@@ -37,6 +39,7 @@ export type GuideSection =
   | 'eyewear'
   | 'layering'
   | 'patterns'
+  | 'fabrics'
   | 'accessories'
   | 'knots'
   | 'formalwear'
@@ -169,6 +172,8 @@ export function GuideTab({
               ? 'Layering Theory'
               : section === 'patterns'
               ? 'Pattern Mixing 101'
+              : section === 'fabrics'
+              ? 'Fabrics & Materials'
               : section === 'accessories'
               ? 'Accessories 101'
               : section === 'knots'
@@ -188,6 +193,8 @@ export function GuideTab({
               ? 'How to stack texture, collars, and lightness values.'
               : section === 'patterns'
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
+              : section === 'fabrics'
+              ? 'Fabrics & Materials: natural fibers, synthetics & reading tags.'
               : section === 'accessories'
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
               : section === 'knots'
@@ -207,6 +214,8 @@ export function GuideTab({
               ? 'Explore the four mechanics behind cohesive layered outfits—from value framing and the 3-layer formula to collar dos & don’ts—then load any exact formula straight into the Sandbox.'
               : section === 'patterns'
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
+              : section === 'fabrics'
+              ? 'Learn how cotton, linen, wool, cashmere, silk, leather, and performance synthetics behave across seasons—decode blend ratios on clothing tags, compare performance, and load texture-balanced fits.'
               : section === 'accessories'
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
               : section === 'knots'
@@ -286,6 +295,19 @@ export function GuideTab({
 
           <button
             type="button"
+            onClick={() => setSection('fabrics')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'fabrics'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5" />
+            <span>Fabrics &amp; Materials</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSection('accessories')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'accessories'
@@ -356,6 +378,13 @@ export function GuideTab({
           onLoadInSandbox={onLoadInSandbox}
           onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
         />
+      )}
+
+      {/* ================================================================
+          SECTION F: FABRICS & MATERIALS GUIDE
+         ================================================================ */}
+      {section === 'fabrics' && (
+        <FabricsGuide onLoadInSandbox={onLoadInSandbox} />
       )}
 
       {/* ================================================================

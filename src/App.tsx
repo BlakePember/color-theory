@@ -226,6 +226,11 @@ export function App() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenFabricsGuide={() => {
+              setGuideSection('fabrics');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 

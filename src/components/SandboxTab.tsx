@@ -163,6 +163,7 @@ interface SandboxTabProps {
   onOpenFormalwearGuide?: () => void;
   onOpenFitGuide?: () => void;
   onOpenEyewearGuide?: () => void;
+  onOpenFabricsGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -364,6 +365,7 @@ export function SandboxTab({
   onOpenFormalwearGuide,
   onOpenFitGuide,
   onOpenEyewearGuide,
+  onOpenFabricsGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
@@ -2944,9 +2946,21 @@ export function SandboxTab({
                         • {getFabricMeta(getSlotFabric(outfit, activeSlot)).label}
                       </span>
                     </div>
-                    <span className="text-[11px] text-[#66645E]">
-                      {getFabricMeta(getSlotFabric(outfit, activeSlot)).note}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-[#66645E]">
+                        {getFabricMeta(getSlotFabric(outfit, activeSlot)).note}
+                      </span>
+                      {onOpenFabricsGuide && (
+                        <button
+                          type="button"
+                          onClick={onOpenFabricsGuide}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#5E5C56] transition hover:text-[#1A1A19]"
+                        >
+                          <span>Fabrics Guide</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {GARMENT_FABRICS.map((fab) => {
