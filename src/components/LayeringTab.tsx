@@ -7,9 +7,14 @@ import { OutfitSilhouette } from './OutfitSilhouette';
 
 interface LayeringTabProps {
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
+  /** When embedded inside Style Guide, hides the standalone page header */
+  embedded?: boolean;
 }
 
-export function LayeringTab({ onLoadInSandbox }: LayeringTabProps) {
+export function LayeringTab({
+  onLoadInSandbox,
+  embedded = false,
+}: LayeringTabProps) {
   const [selectedModuleId, setSelectedModuleId] = useState<string>(
     LAYERING_MODULES[0].id
   );
@@ -45,20 +50,22 @@ export function LayeringTab({ onLoadInSandbox }: LayeringTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* Editorial Header */}
-      <div className="border-b border-[#E2E0D8] pb-5">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
-          04 / Layering Theory Guide
-        </p>
-        <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
-          How to stack texture, collars, and lightness values.
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
-          Explore the four mechanics behind cohesive layered outfits—from value framing and
-          the 3-layer formula to collar dos &amp; don&apos;ts—then load any exact formula
-          straight into the Sandbox.
-        </p>
-      </div>
+      {/* Standalone Editorial Header (hidden when embedded inside Style Guide) */}
+      {!embedded && (
+        <div className="border-b border-[#E2E0D8] pb-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
+            03 / Style Guide — Layering Theory
+          </p>
+          <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
+            How to stack texture, collars, and lightness values.
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
+            Explore the four mechanics behind cohesive layered outfits—from value framing and
+            the 3-layer formula to collar dos &amp; don&apos;ts—then load any exact formula
+            straight into the Sandbox.
+          </p>
+        </div>
+      )}
 
       {/* Main Interactive Split: 4 Module Cards (Left) + Live Layering Studio (Right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

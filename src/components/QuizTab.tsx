@@ -583,7 +583,7 @@ export function QuizTab({
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
-              06 / Train Your Eye
+              05 / Train Your Eye
             </p>
             <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
               Sharpen your eye across every menswear rule.

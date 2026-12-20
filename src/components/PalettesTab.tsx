@@ -21,7 +21,7 @@ export function PalettesTab({ onLoadInSandbox }: PalettesTabProps) {
       <div className="flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 md:flex-row md:items-end">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7A7770]">
-            05 / Style &amp; Vibe Palettes
+            04 / Style &amp; Vibe Palettes
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
             Ready-to-wear outfit color formulas.

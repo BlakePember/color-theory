@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bookmark,
+  BookmarkCheck,
   BookmarkPlus,
   Check,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   Layers,
   Link2,
   Lock,
+  Pencil,
   Plus,
   RotateCcw,
   Ruler,
@@ -25,6 +27,7 @@ import {
   Unlock,
   UserCheck,
   Watch,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -118,6 +121,7 @@ import {
   cloneOutfitState,
   deleteSavedOutfit,
   saveOutfitToWardrobe,
+  updateSavedOutfit,
   useSavedOutfits,
 } from '../data/savedOutfits';
 import { exportOutfitFitCardPng } from '../utils/exportFitCard';
@@ -132,6 +136,8 @@ interface SandboxTabProps {
   loadedLabel: string | null;
   onSetLoadedLabel?: (label: string) => void;
   onClearLoadedLabel: () => void;
+  editingOutfitId?: string | null;
+  onSetEditingOutfitId?: (id: string | null) => void;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
   onOpenFormalwearGuide?: () => void;
@@ -328,6 +334,8 @@ export function SandboxTab({
   loadedLabel,
   onSetLoadedLabel,
   onClearLoadedLabel,
+  editingOutfitId: controlledEditingOutfitId,
+  onSetEditingOutfitId,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
   onOpenFormalwearGuide,
@@ -340,8 +348,28 @@ export function SandboxTab({
   const personalProfile = usePersonalProfile();
   const silhouetteSvgRef = useRef<SVGSVGElement | null>(null);
 
+  const [localEditingOutfitId, setLocalEditingOutfitId] = useState<string | null>(null);
+  const editingOutfitId =
+    controlledEditingOutfitId !== undefined
+      ? controlledEditingOutfitId
+      : localEditingOutfitId;
+  const setEditingOutfitId = (nextId: string | null) => {
+    if (onSetEditingOutfitId) onSetEditingOutfitId(nextId);
+    else setLocalEditingOutfitId(nextId);
+  };
+
+  const editingOutfit = useMemo(
+    () =>
+      editingOutfitId
+        ? savedOutfits.find((item) => item.id === editingOutfitId) ?? null
+        : null,
+    [editingOutfitId, savedOutfits]
+  );
+
   const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet'>('builder');
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [saveModalMode, setSaveModalMode] = useState<'new' | 'save-as-new'>('new');
+  const [shareCopied, setShareCopied] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [actionToast, setActionToast] = useState<{
     message: string;
@@ -401,6 +429,7 @@ export function SandboxTab({
   const handleSaveCurrentOutfit = (name: string, occasion?: OutfitOccasion) => {
     const entry = saveOutfitToWardrobe(outfit, name, occasion);
     setIsSaveModalOpen(false);
+    setEditingOutfitId(null);
     setActionToast({
       message: `Saved "${entry.name}" to your wardrobe.`,
       actionLabel: 'View Saved Outfits',
@@ -411,12 +440,64 @@ export function SandboxTab({
     });
   };
 
+  const handleUpdateEditingOutfit = () => {
+    if (!editingOutfit) return;
+    const updated = updateSavedOutfit(editingOutfit.id, { outfit });
+    if (!updated) return;
+    setEditingOutfitId(null);
+    onClearLoadedLabel();
+    setActionToast({
+      message: `Updated "${updated.name}" (${updated.analysis.verdict} · ${updated.analysis.score}).`,
+      actionLabel: 'View Saved Outfits',
+      onAction: () => {
+        setActionToast(null);
+        setSandboxView('saved');
+      },
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingOutfitId(null);
+    onClearLoadedLabel();
+    setActionToast({
+      message: 'Exited edit mode. Your current pieces remain on the Sandbox canvas.',
+    });
+  };
+
+  const handleUpdateSavedOutfitMeta = (
+    id: string,
+    name: string,
+    occasion: OutfitOccasion | null
+  ) => {
+    const updated = updateSavedOutfit(id, { name, occasion });
+    if (!updated) return;
+    if (editingOutfitId === id) {
+      onSetLoadedLabel?.(updated.name);
+    }
+    setActionToast({
+      message: `Updated "${updated.name}"${updated.occasion ? ` · ${updated.occasion}` : ''}.`,
+    });
+  };
+
+  const handleDeleteSavedOutfit = (id: string) => {
+    const existing = savedOutfits.find((s) => s.id === id);
+    deleteSavedOutfit(id);
+    if (editingOutfitId === id) {
+      setEditingOutfitId(null);
+      onClearLoadedLabel();
+    }
+    if (existing) {
+      setActionToast({ message: `Deleted "${existing.name}" from Saved Outfits.` });
+    }
+  };
+
   const handleLoadSavedOutfit = (entry: SavedOutfit) => {
     setSuggestionBanner(null);
     setCachedSuggestions(null);
     setActionToast(null);
     onChangeOutfit(cloneOutfitState(entry.outfit));
-    onSetLoadedLabel?.(entry.name);
+    setEditingOutfitId(entry.id);
+    onClearLoadedLabel();
     setSandboxView('builder');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -582,28 +663,55 @@ export function SandboxTab({
     setActionToast({ message: `Wearing "${item.nickname}" from My Closet.` });
   };
 
-  const handleCopyShareLink = async () => {
-    const url = buildShareableOutfitUrl(outfit);
+  const copyOutfitShareUrl = async (
+    targetOutfit: OutfitState,
+    options?: { updateBrowserUrl?: boolean; label?: string }
+  ) => {
+    const url = buildShareableOutfitUrl(targetOutfit);
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(url);
       } else {
         const ta = document.createElement('textarea');
         ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
       }
-      if (typeof window !== 'undefined' && window.history?.replaceState) {
+      if (
+        options?.updateBrowserUrl &&
+        typeof window !== 'undefined' &&
+        window.history?.replaceState
+      ) {
         window.history.replaceState(null, '', url);
       }
+      if (options?.updateBrowserUrl) {
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 1800);
+      }
       setActionToast({
-        message: 'Share link copied to clipboard! Anyone opening it loads this exact fit.',
+        message: options?.label
+          ? `Outfit link copied to clipboard! (${options.label})`
+          : 'Outfit link copied to clipboard!',
       });
     } catch {
-      setActionToast({ message: `Share URL ready: ${url}` });
+      setActionToast({ message: `Share link ready: ${url}` });
     }
+  };
+
+  const handleCopyShareLink = () => {
+    void copyOutfitShareUrl(outfit, { updateBrowserUrl: true });
+  };
+
+  const handleShareSavedOutfit = (entry: SavedOutfit) => {
+    void copyOutfitShareUrl(entry.outfit, {
+      updateBrowserUrl: false,
+      label: entry.name,
+    });
   };
 
   const handleExportFitCard = async () => {
@@ -1050,6 +1158,7 @@ export function SandboxTab({
 
   const handleReset = () => {
     onChangeOutfit(DEFAULT_SANDBOX_OUTFIT);
+    setEditingOutfitId(null);
     setLockedSlots(new Set());
     setLockedAccessories(new Set());
     clearSuggestions();
@@ -1152,14 +1261,82 @@ export function SandboxTab({
             </>
           )}
 
+          {editingOutfit ? (
+            <>
+              <button
+                type="button"
+                onClick={handleUpdateEditingOutfit}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#28472D] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#1E3622]"
+              >
+                <BookmarkCheck className="h-3.5 w-3.5" />
+                <span>Update Saved Outfit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveModalMode('save-as-new');
+                  setIsSaveModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                <span>Save as New</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="inline-flex items-center gap-1 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#5E5C56] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSaveModalMode('new');
+                setIsSaveModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              <span>Save Outfit</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setIsSaveModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+            onClick={handleCopyShareLink}
+            title="Copy a direct shareable link to this exact outfit"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+              shareCopied
+                ? 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#1A1A19]'
+            }`}
           >
-            <BookmarkPlus className="h-3.5 w-3.5" />
-            <span>Save Outfit</span>
+            {shareCopied ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Share2 className="h-3.5 w-3.5" />
+            )}
+            <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
           </button>
+
+          {sandboxView === 'builder' && (
+            <button
+              type="button"
+              onClick={handleExportFitCard}
+              disabled={exportingPng}
+              title="Download a clean editorial PNG Fit Card"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{exportingPng ? 'Exporting…' : 'Export Fit Card'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1222,6 +1399,56 @@ export function SandboxTab({
           )}
         </div>
       </div>
+
+      {/* Active Saved Outfit Edit Mode Indicator Banner */}
+      {editingOutfit && sandboxView === 'builder' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9D8C5] bg-[#F3F8F2] px-4 py-2.5 text-xs text-[#28472D]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pencil className="h-3.5 w-3.5 shrink-0 text-[#28472D]" />
+            <span>
+              Editing:{' '}
+              <strong className="font-semibold text-[#1A1A19]">
+                {editingOutfit.name}
+              </strong>
+            </span>
+            {editingOutfit.occasion && (
+              <span className="rounded-full border border-[#C9D8C5] bg-white/85 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.07em] text-[#28472D]">
+                {editingOutfit.occasion}
+              </span>
+            )}
+            <span className="hidden text-[#4C6650] sm:inline">
+              — tweak any piece below, then update or save as new.
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleUpdateEditingOutfit}
+              className="rounded-full bg-[#28472D] px-3 py-1 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#1E3622]"
+            >
+              Update Saved Outfit
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSaveModalMode('save-as-new');
+                setIsSaveModalOpen(true);
+              }}
+              className="rounded-full border border-[#B5CCB1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#28472D] transition hover:border-[#28472D]"
+            >
+              Save as New
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#4C6650] hover:text-[#1A1A19]"
+            >
+              Cancel Edit
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Compact Optional "Personalize" Skin Tone & Hair Contrast Profile Bar */}
       {sandboxView === 'builder' && (
@@ -1418,10 +1645,17 @@ export function SandboxTab({
       {sandboxView === 'saved' ? (
         <SavedOutfitsPanel
           savedOutfits={savedOutfits}
+          editingOutfitId={editingOutfit?.id ?? null}
           onLoadOutfit={handleLoadSavedOutfit}
-          onDeleteOutfit={deleteSavedOutfit}
+          onEditOutfitInSandbox={handleLoadSavedOutfit}
+          onUpdateOutfitMeta={handleUpdateSavedOutfitMeta}
+          onShareOutfit={handleShareSavedOutfit}
+          onDeleteOutfit={handleDeleteSavedOutfit}
           onBackToBuilder={() => setSandboxView('builder')}
-          onOpenSaveCurrent={() => setIsSaveModalOpen(true)}
+          onOpenSaveCurrent={() => {
+            setSaveModalMode('new');
+            setIsSaveModalOpen(true);
+          }}
         />
       ) : sandboxView === 'closet' ? (
         <ClosetPanel
@@ -1496,34 +1730,12 @@ export function SandboxTab({
               </div>
             </div>
 
-            {/* Neutral Blueprint Studio Backdrop with Share/Export Utility Strip */}
-            <div className="blueprint-grid relative mt-4 flex flex-col items-center justify-center rounded-xl border border-[#DFDDD5] px-4 py-6 sm:px-10">
+            {/* Neutral Blueprint Studio Backdrop */}
+            <div className="blueprint-grid relative mt-4 flex flex-col items-center justify-center rounded-xl border border-[#DFDDD5] px-4 py-7 sm:px-10">
               <span className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-[#C7C4B9]" />
               <span className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-[#C7C4B9]" />
               <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-[#C7C4B9]" />
               <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 border-b border-r border-[#C7C4B9]" />
-
-              <div className="mb-2 flex w-full flex-wrap items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyShareLink}
-                  title="Copy a shareable link to this exact outfit"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white/95 px-2.5 py-1 text-[10.5px] font-medium text-[#464540] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
-                >
-                  <Share2 className="h-3 w-3" />
-                  <span>Copy Share Link</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportFitCard}
-                  disabled={exportingPng}
-                  title="Download a clean editorial PNG Fit Card"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white/95 px-2.5 py-1 text-[10.5px] font-medium text-[#464540] transition hover:border-[#1A1A19] hover:text-[#1A1A19] disabled:opacity-50"
-                >
-                  <Download className="h-3 w-3" />
-                  <span>{exportingPng ? 'Exporting…' : 'Export Fit Card'}</span>
-                </button>
-              </div>
 
               <OutfitSilhouette
                 svgRef={silhouetteSvgRef}
@@ -2487,6 +2699,17 @@ export function SandboxTab({
         <SaveOutfitModal
           outfit={outfit}
           analysis={analysis}
+          mode={saveModalMode}
+          initialName={
+            saveModalMode === 'save-as-new' && editingOutfit
+              ? `${editingOutfit.name} (Copy)`
+              : undefined
+          }
+          initialOccasion={
+            saveModalMode === 'save-as-new' && editingOutfit
+              ? editingOutfit.occasion
+              : undefined
+          }
           onSave={handleSaveCurrentOutfit}
           onClose={() => setIsSaveModalOpen(false)}
         />

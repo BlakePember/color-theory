@@ -13,7 +13,6 @@ import { BrandLogo } from './components/BrandLogo';
 import { ColorWheelTab } from './components/ColorWheelTab';
 import { GuideSection, GuideTab } from './components/GuideTab';
 import { AppTab, Header } from './components/Header';
-import { LayeringTab } from './components/LayeringTab';
 import { PalettesTab } from './components/PalettesTab';
 import { QuizTab } from './components/QuizTab';
 import { DEFAULT_SANDBOX_OUTFIT, SandboxTab } from './components/SandboxTab';
@@ -99,7 +98,24 @@ export function App() {
   const [loadedLabel, setLoadedLabel] = useState<string | null>(
     () => (initialShared ? 'Shared Outfit Link' : null)
   );
+  const [editingOutfitId, setEditingOutfitId] = useState<string | null>(null);
   const [quizStats, setQuizStats] = useState<QuizStats>(loadQuizStats);
+
+  // Hydrate Sandbox if user navigates via browser history to a shared ?fit= URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      const shared = readSharedOutfitFromLocation();
+      if (shared) {
+        setOutfit(shared);
+        setEditingOutfitId(null);
+        setLoadedLabel('Shared Outfit Link');
+        setActiveTab('sandbox');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -125,6 +141,7 @@ export function App() {
       };
       return cloneOutfitState(merged);
     });
+    setEditingOutfitId(null);
     setLoadedLabel(label);
     setActiveTab('sandbox');
     if (typeof window !== 'undefined') {
@@ -175,6 +192,8 @@ export function App() {
             loadedLabel={loadedLabel}
             onSetLoadedLabel={setLoadedLabel}
             onClearLoadedLabel={() => setLoadedLabel(null)}
+            editingOutfitId={editingOutfitId}
+            onSetEditingOutfitId={setEditingOutfitId}
             onOpenPatternGuide={() => {
               setGuideSection('patterns');
               setActiveTab('guide');
@@ -208,10 +227,6 @@ export function App() {
             onChangeSection={setGuideSection}
             onLoadInSandbox={handleLoadInSandbox}
           />
-        )}
-
-        {activeTab === 'layering' && (
-          <LayeringTab onLoadInSandbox={handleLoadInSandbox} />
         )}
 
         {activeTab === 'palettes' && (

@@ -4,6 +4,10 @@ import {
   ArrowUpRight,
   Bookmark,
   BookmarkCheck,
+  Check,
+  Pencil,
+  Share2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
@@ -54,6 +58,9 @@ function verdictBadgeClass(tone: VerdictTone): string {
 interface SaveOutfitModalProps {
   outfit: OutfitState;
   analysis: MatchAnalysis;
+  mode?: 'new' | 'save-as-new';
+  initialName?: string;
+  initialOccasion?: OutfitOccasion;
   onSave: (name: string, occasion?: OutfitOccasion) => void;
   onClose: () => void;
 }
@@ -61,15 +68,20 @@ interface SaveOutfitModalProps {
 export function SaveOutfitModal({
   outfit,
   analysis,
+  mode = 'new',
+  initialName,
+  initialOccasion,
   onSave,
   onClose,
 }: SaveOutfitModalProps) {
   const suggestedName = useMemo(() => suggestOutfitName(outfit), [outfit]);
   const suggestedOccasion = useMemo(() => suggestOutfitOccasion(outfit), [outfit]);
 
-  const [name, setName] = useState(suggestedName);
+  const [name, setName] = useState(
+    initialName ?? (mode === 'save-as-new' ? `${suggestedName} (Copy)` : suggestedName)
+  );
   const [occasion, setOccasion] = useState<OutfitOccasion | undefined>(
-    suggestedOccasion
+    initialOccasion ?? suggestedOccasion
   );
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -113,13 +125,13 @@ export function SaveOutfitModal({
         <div className="flex items-start justify-between gap-3 border-b border-[#ECEAE4] px-5 py-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.13em] text-[#7A7770]">
-              Save to Wardrobe
+              {mode === 'save-as-new' ? 'Save as New Copy' : 'Save to Wardrobe'}
             </p>
             <h2
               id="save-outfit-dialog-title"
               className="mt-0.5 font-serif text-2xl leading-tight text-[#1A1A19]"
             >
-              Name this outfit
+              {mode === 'save-as-new' ? 'Name this new variant' : 'Name this outfit'}
             </h2>
           </div>
           <button
@@ -345,7 +357,15 @@ function formatSavedDate(ts: number): string {
 
 interface SavedOutfitsPanelProps {
   savedOutfits: SavedOutfit[];
+  editingOutfitId?: string | null;
   onLoadOutfit: (entry: SavedOutfit) => void;
+  onEditOutfitInSandbox: (entry: SavedOutfit) => void;
+  onUpdateOutfitMeta: (
+    id: string,
+    name: string,
+    occasion: OutfitOccasion | null
+  ) => void;
+  onShareOutfit: (entry: SavedOutfit) => void;
   onDeleteOutfit: (id: string) => void;
   onBackToBuilder: () => void;
   onOpenSaveCurrent: () => void;
@@ -353,12 +373,48 @@ interface SavedOutfitsPanelProps {
 
 export function SavedOutfitsPanel({
   savedOutfits,
+  editingOutfitId,
   onLoadOutfit,
+  onEditOutfitInSandbox,
+  onUpdateOutfitMeta,
+  onShareOutfit,
   onDeleteOutfit,
   onBackToBuilder,
   onOpenSaveCurrent,
 }: SavedOutfitsPanelProps) {
   const [occasionFilter, setOccasionFilter] = useState<OutfitOccasion | 'All'>('All');
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftOccasion, setDraftOccasion] = useState<OutfitOccasion | undefined>(
+    undefined
+  );
+  const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
+
+  const startInlineEdit = (entry: SavedOutfit) => {
+    if (inlineEditId === entry.id) {
+      setInlineEditId(null);
+      return;
+    }
+    setInlineEditId(entry.id);
+    setDraftName(entry.name);
+    setDraftOccasion(entry.occasion);
+  };
+
+  const commitInlineEdit = (entry: SavedOutfit) => {
+    const cleanName = draftName.trim() || entry.name;
+    onUpdateOutfitMeta(entry.id, cleanName, draftOccasion ?? null);
+    setInlineEditId(null);
+  };
+
+  const handleCardShare = (entry: SavedOutfit) => {
+    onShareOutfit(entry);
+    setCopiedCardId(entry.id);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        setCopiedCardId((prev) => (prev === entry.id ? null : prev));
+      }, 1800);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (occasionFilter === 'All') return savedOutfits;
@@ -495,10 +551,18 @@ export function SavedOutfitsPanel({
           {filtered.map((entry) => {
             const swatches = collectOutfitSwatches(entry.outfit);
             const summary = summarizeOutfitPieces(entry.outfit);
+            const isInlineEditing = inlineEditId === entry.id;
+            const isCurrentlyEditingInSandbox = editingOutfitId === entry.id;
+            const isCopied = copiedCardId === entry.id;
+
             return (
               <article
                 key={entry.id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E0D8] bg-white shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition hover:border-[#C2BFB5] hover:shadow-[0_6px_18px_rgba(26,26,25,0.06)]"
+                className={`group flex flex-col justify-between overflow-hidden rounded-2xl border bg-white shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition ${
+                  isInlineEditing || isCurrentlyEditingInSandbox
+                    ? 'border-[#1A1A19] shadow-[0_6px_18px_rgba(26,26,25,0.08)]'
+                    : 'border-[#E2E0D8] hover:border-[#C2BFB5] hover:shadow-[0_6px_18px_rgba(26,26,25,0.06)]'
+                }`}
               >
                 <div>
                   {/* Live Mini SVG Showcase Header */}
@@ -512,6 +576,11 @@ export function SavedOutfitsPanel({
                       ) : (
                         <span className="rounded-full border border-[#E6E4DD] bg-white/80 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#8A8780]">
                           Wardrobe
+                        </span>
+                      )}
+                      {isCurrentlyEditingInSandbox && (
+                        <span className="rounded-full bg-[#1A1A19] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[#F5F4F0]">
+                          Editing
                         </span>
                       )}
                     </div>
@@ -528,7 +597,7 @@ export function SavedOutfitsPanel({
                     <OutfitSilhouette outfit={entry.outfit} size="xs" />
                   </div>
 
-                  {/* Card Body: Swatches, Title & Summary */}
+                  {/* Card Body: Inline Metadata Editor OR Read View */}
                   <div className="p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -542,26 +611,124 @@ export function SavedOutfitsPanel({
                         ))}
                       </div>
                       <span className="shrink-0 font-mono text-[10px] text-[#8A8780]">
-                        {formatSavedDate(entry.createdAt)}
+                        {entry.updatedAt
+                          ? `Edited ${formatSavedDate(entry.updatedAt)}`
+                          : formatSavedDate(entry.createdAt)}
                       </span>
                     </div>
 
-                    <h3 className="mt-3 font-serif text-xl leading-snug text-[#1A1A19]">
-                      {entry.name}
-                    </h3>
+                    {isInlineEditing ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          commitInlineEdit(entry);
+                        }}
+                        className="mt-3 space-y-3 rounded-xl border border-[#DFDDD5] bg-[#FAF9F6] p-3"
+                      >
+                        <div>
+                          <label
+                            htmlFor={`edit-name-${entry.id}`}
+                            className="block font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#7A7770]"
+                          >
+                            Rename Outfit
+                          </label>
+                          <input
+                            id={`edit-name-${entry.id}`}
+                            type="text"
+                            maxLength={48}
+                            value={draftName}
+                            onChange={(e) => setDraftName(e.target.value)}
+                            className="mt-1 w-full rounded-lg border border-[#D8D5CC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1A1A19] focus:border-[#1A1A19] focus:outline-none"
+                          />
+                        </div>
 
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#66645E]">
-                      {summary}
-                    </p>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[#7A7770]">
+                              Occasion Tag
+                            </span>
+                            {draftOccasion && (
+                              <button
+                                type="button"
+                                onClick={() => setDraftOccasion(undefined)}
+                                className="font-mono text-[9px] uppercase text-[#7A7770] hover:text-[#1A1A19]"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {OUTFIT_OCCASIONS.map((tag) => {
+                              const active = draftOccasion === tag;
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() =>
+                                    setDraftOccasion(active ? undefined : tag)
+                                  }
+                                  className={`rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                                    active
+                                      ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                      : 'border-[#E2E0D8] bg-white text-[#57554F] hover:border-[#BDB9AE]'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <button
+                            type="submit"
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#1A1A19] px-2.5 py-1.5 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+                          >
+                            <Check className="h-3 w-3" />
+                            <span>Save Info</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineEditId(null);
+                              onEditOutfitInSandbox(entry);
+                            }}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[#1A1A19] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+                          >
+                            <SlidersHorizontal className="h-3 w-3" />
+                            <span>Edit Pieces</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInlineEditId(null)}
+                            aria-label="Cancel inline edit"
+                            className="rounded-lg border border-[#DCDAD1] bg-white px-2 py-1.5 text-[11px] text-[#66645E] hover:text-[#1A1A19]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <h3 className="mt-3 font-serif text-xl leading-snug text-[#1A1A19]">
+                          {entry.name}
+                        </h3>
+
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#66645E]">
+                          {summary}
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                {/* Footer Quick Actions */}
-                <div className="flex items-center gap-2 border-t border-[#ECEAE4] bg-[#FAF9F6]/75 px-4 py-3 sm:px-5">
+                {/* Footer Quick Actions: Load in Sandbox + Edit + Share + Delete */}
+                <div className="flex items-center gap-1.5 border-t border-[#ECEAE4] bg-[#FAF9F6]/75 px-4 py-3 sm:px-5">
                   <button
                     type="button"
                     onClick={() => onLoadOutfit(entry)}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1A1A19] px-3.5 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1A1A19] px-3 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
                   >
                     <span>Load in Sandbox</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -569,7 +736,43 @@ export function SavedOutfitsPanel({
 
                   <button
                     type="button"
-                    onClick={() => onDeleteOutfit(entry.id)}
+                    onClick={() => startInlineEdit(entry)}
+                    title={`Edit "${entry.name}" (rename, tag, or edit pieces)`}
+                    aria-label={`Edit ${entry.name}`}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
+                      isInlineEditing
+                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                        : 'border-[#DFDDD5] bg-white text-[#464540] hover:border-[#1A1A19] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCardShare(entry)}
+                    title={`Copy shareable link for "${entry.name}"`}
+                    aria-label={`Share ${entry.name}`}
+                    className={`inline-flex items-center justify-center rounded-xl border p-2 transition ${
+                      isCopied
+                        ? 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                        : 'border-[#DFDDD5] bg-white text-[#57554F] hover:border-[#1A1A19] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    {isCopied ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Share2 className="h-4 w-4" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (inlineEditId === entry.id) setInlineEditId(null);
+                      onDeleteOutfit(entry.id);
+                    }}
                     title={`Delete "${entry.name}"`}
                     aria-label={`Delete ${entry.name}`}
                     className="inline-flex items-center justify-center rounded-xl border border-[#DFDDD5] bg-white p-2 text-[#7A7770] transition hover:border-[#D9A7AB] hover:bg-[#FCF4F4] hover:text-[#9B363E]"

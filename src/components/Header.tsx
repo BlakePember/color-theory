@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   BookOpen,
   Compass,
-  Layers,
   Palette,
   Shirt,
   Sparkles,
@@ -13,7 +12,6 @@ export type AppTab =
   | 'sandbox'
   | 'wheel'
   | 'guide'
-  | 'layering'
   | 'palettes'
   | 'quiz';
 
@@ -27,12 +25,11 @@ const TABS: {
   id: AppTab;
   label: string;
   shortLabel: string;
-  icon: typeof Layers;
+  icon: typeof Shirt;
 }[] = [
   { id: 'sandbox', label: 'Sandbox', shortLabel: 'Sandbox', icon: Shirt },
   { id: 'wheel', label: 'Color Wheel', shortLabel: 'Wheel', icon: Compass },
   { id: 'guide', label: 'Style Guide', shortLabel: 'Guide', icon: BookOpen },
-  { id: 'layering', label: 'Layering', shortLabel: 'Layering', icon: Layers },
   { id: 'palettes', label: 'Palettes', shortLabel: 'Palettes', icon: Palette },
   { id: 'quiz', label: 'Quiz', shortLabel: 'Quiz', icon: Sparkles },
 ];
@@ -83,10 +80,10 @@ export function Header({ activeTab, onSelectTab, quizStreak }: HeaderProps) {
           )}
         </div>
 
-        {/* 6-Tab Structured Editorial Navigation */}
+        {/* 5-Tab Structured Editorial Navigation */}
         <nav
           aria-label="Primary sections"
-          className="grid grid-cols-3 gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1 sm:grid-cols-6 lg:flex lg:items-center"
+          className="grid grid-cols-5 gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1 lg:flex lg:items-center"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;

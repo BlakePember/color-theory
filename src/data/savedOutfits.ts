@@ -50,6 +50,7 @@ export interface SavedOutfit {
   outfit: OutfitState;
   analysis: SavedOutfitAnalysisSnapshot;
   createdAt: number;
+  updatedAt?: number;
 }
 
 const SAVED_OUTFITS_STORAGE_KEY = 'mens-style-blueprint-saved-outfits-v1';
@@ -235,6 +236,8 @@ function readFromStorage(): SavedOutfit[] {
           outfit: cloned,
           analysis: analysisSnapshot,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+          updatedAt:
+            typeof item.updatedAt === 'number' ? item.updatedAt : undefined,
         };
       });
   } catch {
@@ -290,6 +293,64 @@ export function saveOutfitToWardrobe(
   return entry;
 }
 
+export interface UpdateSavedOutfitInput {
+  name?: string;
+  /** Pass null to clear occasion tag, undefined to keep existing */
+  occasion?: OutfitOccasion | null;
+  outfit?: OutfitState;
+}
+
+export function updateSavedOutfit(
+  id: string,
+  updates: UpdateSavedOutfitInput
+): SavedOutfit | null {
+  const existing = getSavedOutfits();
+  const idx = existing.findIndex((item) => item.id === id);
+  if (idx === -1) return null;
+
+  const current = existing[idx];
+  const nextOutfit = updates.outfit
+    ? cloneOutfitState(updates.outfit)
+    : current.outfit;
+  const nextAnalysis: SavedOutfitAnalysisSnapshot = updates.outfit
+    ? (() => {
+        const res = analyzeOutfit(nextOutfit);
+        return {
+          verdict: res.verdict,
+          verdictTone: res.verdictTone,
+          score: res.score,
+          harmonyType: res.harmonyType,
+        };
+      })()
+    : current.analysis;
+
+  const nextName =
+    updates.name !== undefined
+      ? (updates.name.trim() || current.name || suggestOutfitName(nextOutfit)).slice(0, 48)
+      : current.name;
+
+  const nextOccasion =
+    updates.occasion === null
+      ? undefined
+      : updates.occasion !== undefined
+      ? updates.occasion
+      : current.occasion;
+
+  const updated: SavedOutfit = {
+    ...current,
+    name: nextName,
+    occasion: nextOccasion,
+    outfit: nextOutfit,
+    analysis: nextAnalysis,
+    updatedAt: Date.now(),
+  };
+
+  const nextList = [...existing];
+  nextList[idx] = updated;
+  writeToStorage(nextList);
+  return updated;
+}
+
 export function deleteSavedOutfit(id: string): void {
   const next = getSavedOutfits().filter((item) => item.id !== id);
   writeToStorage(next);
@@ -315,8 +376,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-const EMPTY_SNAPSHOT: SavedOutfit[] = [];
-
 export function useSavedOutfits(): SavedOutfit[] {
-  return useSyncExternalStore(subscribe, getSavedOutfits, () => EMPTY_SNAPSHOT);
+  return useSyncExternalStore(subscribe, getSavedOutfits, getSavedOutfits);
 }
