@@ -3558,6 +3558,15 @@ const FORMALWEAR_QUESTIONS: QuizQuestion[] = [
   },
 ];
 
+export const ALL_QUIZ_TOPIC_FILTERS: QuizTopicFilter[] = [
+  'all',
+  'color',
+  'layering',
+  'patterns',
+  'accessories',
+  'formalwear',
+];
+
 export const ALL_QUIZ_QUESTIONS: QuizQuestion[] = [
   ...COLOR_QUESTIONS,
   ...LAYERING_QUESTIONS,
@@ -3565,6 +3574,19 @@ export const ALL_QUIZ_QUESTIONS: QuizQuestion[] = [
   ...ACCESSORY_QUESTIONS,
   ...FORMALWEAR_QUESTIONS,
 ];
+
+export const QUIZ_QUESTION_MAP: Record<string, QuizQuestion> = Object.fromEntries(
+  ALL_QUIZ_QUESTIONS.map((q) => [q.id, q])
+);
+
+export function getQuestionById(id: string): QuizQuestion | undefined {
+  return QUIZ_QUESTION_MAP[id];
+}
+
+export function getTopicQuestions(topic: QuizTopicFilter): QuizQuestion[] {
+  if (topic === 'all') return ALL_QUIZ_QUESTIONS;
+  return ALL_QUIZ_QUESTIONS.filter((q) => q.category === topic);
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -3575,6 +3597,43 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+/** Deterministic seeded Fisher-Yates shuffle so answer choices stay stable across tab switches & refreshes */
+function seededShuffle<T>(arr: T[], seedInput: string): T[] {
+  let hash = 2166136261;
+  for (let i = 0; i < seedInput.length; i++) {
+    hash ^= seedInput.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let state = hash >>> 0;
+  const nextRand = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function materializeQuestion(
+  q: QuizQuestion,
+  shuffleSeed: number
+): QuizQuestion {
+  const seedKey = `${shuffleSeed}:${q.id}`;
+  if (q.kind === 'complete') {
+    return { ...q, options: seededShuffle(q.options, seedKey) };
+  }
+  if (q.kind === 'spot') {
+    return { ...q, options: seededShuffle(q.options, seedKey) };
+  }
+  return q;
+}
+
 function shuffleQuestionOptions(q: QuizQuestion): QuizQuestion {
   if (q.kind === 'complete') {
     return { ...q, options: shuffle(q.options) };
@@ -3583,6 +3642,26 @@ function shuffleQuestionOptions(q: QuizQuestion): QuizQuestion {
     return { ...q, options: shuffle(q.options) };
   }
   return q;
+}
+
+/**
+ * Generates a freshly shuffled, format-interleaved deck of question IDs
+ * for a given topic (so Rate, Complete, and Spot alternate naturally).
+ */
+export function buildShuffledTopicDeckIds(topic: QuizTopicFilter): string[] {
+  const pool = getTopicQuestions(topic);
+  const rates = shuffle(pool.filter((q) => q.kind === 'rate'));
+  const completes = shuffle(pool.filter((q) => q.kind === 'complete'));
+  const spots = shuffle(pool.filter((q) => q.kind === 'spot'));
+
+  const interleaved: string[] = [];
+  const maxLen = Math.max(rates.length, completes.length, spots.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (rates[i]) interleaved.push(rates[i].id);
+    if (completes[i]) interleaved.push(completes[i].id);
+    if (spots[i]) interleaved.push(spots[i].id);
+  }
+  return interleaved;
 }
 
 export function getCategoryQuestionCount(topic: QuizTopicFilter): number {
