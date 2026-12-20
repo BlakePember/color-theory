@@ -64,6 +64,7 @@ export function encodeOutfitToShareParam(outfit: OutfitState): string {
     if (a.hardwareFinish) accCompact.hf = a.hardwareFinish;
     if (a.pocketSquare && a.pocketSquare.enabled) accCompact.ps = a.pocketSquare;
     if (a.headwear && a.headwear.type !== 'none') accCompact.h = a.headwear;
+    if (a.eyewear && a.eyewear.style !== 'none') accCompact.ew = a.eyewear;
     if (Object.keys(accCompact).length > 0) compact.a = accCompact;
   }
 
@@ -126,6 +127,7 @@ export function decodeOutfitFromShareParam(param: string): OutfitState | null {
           rawAcc.hf === 'gold' || rawAcc.hf === 'silver' ? rawAcc.hf : undefined,
         pocketSquare: rawAcc.ps as NonNullable<OutfitState['accessories']>['pocketSquare'],
         headwear: rawAcc.h as NonNullable<OutfitState['accessories']>['headwear'],
+        eyewear: rawAcc.ew as NonNullable<OutfitState['accessories']>['eyewear'],
       },
     };
 

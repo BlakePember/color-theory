@@ -9,6 +9,8 @@ import {
   resolveOutfitFits,
 } from '../data/colors';
 import {
+  getEyewearFrameMeta,
+  getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
@@ -497,6 +499,13 @@ export async function exportOutfitFitCardPng(
   if (acc.headwear.type !== 'none') {
     accParts.push(
       `${getColor(acc.headwear.color).shortName} ${getHatMeta(acc.headwear.type).shortLabel}`
+    );
+  }
+  if (acc.eyewear.style !== 'none') {
+    accParts.push(
+      `${getEyewearFrameMeta(acc.eyewear.frameFinish).shortLabel} ${
+        getEyewearStyleMeta(acc.eyewear.style).shortLabel
+      } ${acc.eyewear.lensMode === 'sunglasses' ? 'Sunglasses' : 'Optical'}`
     );
   }
   if (accParts.length > 0) {

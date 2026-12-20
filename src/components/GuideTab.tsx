@@ -4,6 +4,7 @@ import {
   Award,
   BookOpen,
   Check,
+  Eye,
   Grid2x2,
   Layers,
   Link2,
@@ -24,6 +25,7 @@ import {
 } from '../data/patternGuide';
 import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
+import { EyeColorGuide } from './EyeColorGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
@@ -32,6 +34,7 @@ import { UndertonesGuide } from './UndertonesGuide';
 export type GuideSection =
   | 'color'
   | 'undertones'
+  | 'eyewear'
   | 'layering'
   | 'patterns'
   | 'accessories'
@@ -160,6 +163,8 @@ export function GuideTab({
               ? 'Color Theory'
               : section === 'undertones'
               ? 'Undertones & Skin Tone'
+              : section === 'eyewear'
+              ? 'Eye Color & Eyewear'
               : section === 'layering'
               ? 'Layering Theory'
               : section === 'patterns'
@@ -177,6 +182,8 @@ export function GuideTab({
               ? 'Five practical rules behind every effortless outfit.'
               : section === 'undertones'
               ? 'Undertones: warm vs. cool neutrals, matching & skin tone.'
+              : section === 'eyewear'
+              ? 'How to make your eye color pop & choose flattering eyewear.'
               : section === 'layering'
               ? 'How to stack texture, collars, and lightness values.'
               : section === 'patterns'
@@ -194,6 +201,8 @@ export function GuideTab({
               ? 'Click any color principle below to inspect its live garment palette, compare harmonious versus clashing combinations, and open any example in the Sandbox.'
               : section === 'undertones'
               ? 'See how hidden warm and cool temperatures live inside everyday neutrals, learn when to align vs. contrast undertones, and find the shades & metals that flatter your skin.'
+              : section === 'eyewear'
+              ? 'Use complementary contrast or tonal echoes near your collar to brighten Blue, Green, Hazel, Brown, Amber, or Gray eyes—and match eyewear frames to your undertone, hardware, and face shape.'
               : section === 'layering'
               ? 'Explore the four mechanics behind cohesive layered outfits—from value framing and the 3-layer formula to collar dos & don’ts—then load any exact formula straight into the Sandbox.'
               : section === 'patterns'
@@ -234,6 +243,19 @@ export function GuideTab({
           >
             <Sun className="h-3.5 w-3.5" />
             <span>Undertones</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('eyewear')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'eyewear'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span>Eye Color &amp; Eyewear</span>
           </button>
 
           <button
@@ -321,6 +343,16 @@ export function GuideTab({
          ================================================================ */}
       {section === 'undertones' && (
         <UndertonesGuide
+          onLoadInSandbox={onLoadInSandbox}
+          onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
+        />
+      )}
+
+      {/* ================================================================
+          SECTION E: EYE COLOR POP & EYEWEAR GUIDE
+         ================================================================ */}
+      {section === 'eyewear' && (
+        <EyeColorGuide
           onLoadInSandbox={onLoadInSandbox}
           onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
         />

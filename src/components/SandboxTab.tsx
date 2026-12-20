@@ -67,7 +67,9 @@ import {
 } from '../data/fitsAndFabrics';
 import {
   CONTRAST_LEVELS,
+  EYE_COLORS,
   SKIN_UNDERTONES,
+  getEyeColorMeta,
   updatePersonalProfile,
   usePersonalProfile,
 } from '../data/personalProfile';
@@ -78,6 +80,7 @@ import {
   getSkinToneMeta,
   inferPersonalProfileFromMannequin,
   updateMannequinConfig,
+  updateSyncedEyeColor,
   useMannequinConfig,
 } from '../data/mannequin';
 import {
@@ -159,6 +162,7 @@ interface SandboxTabProps {
   onOpenTieKnotsGuide?: () => void;
   onOpenFormalwearGuide?: () => void;
   onOpenFitGuide?: () => void;
+  onOpenEyewearGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -359,6 +363,7 @@ export function SandboxTab({
   onOpenTieKnotsGuide,
   onOpenFormalwearGuide,
   onOpenFitGuide,
+  onOpenEyewearGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
@@ -373,6 +378,14 @@ export function SandboxTab({
   const activeHairMeta = useMemo(
     () => getHairColorMeta(mannequin.hairColor),
     [mannequin.hairColor]
+  );
+  const activeEyeMeta = useMemo(
+    () => getEyeColorMeta(mannequin.eyeColor),
+    [mannequin.eyeColor]
+  );
+  const personalEyeMeta = useMemo(
+    () => getEyeColorMeta(personalProfile.eyeColor),
+    [personalProfile.eyeColor]
   );
   const inferredPersonalFromMannequin = useMemo(
     () => inferPersonalProfileFromMannequin(mannequin.skinTone, mannequin.hairColor),
@@ -1187,6 +1200,32 @@ export function SandboxTab({
         });
         return;
       }
+      if (swap.accessoryAction === 'eyewear-to-optical') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            eyewear: {
+              ...acc.eyewear,
+              lensMode: 'optical',
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'sync-eyewear-metal' && swap.toFrameFinish) {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            eyewear: {
+              ...acc.eyewear,
+              frameFinish: swap.toFrameFinish,
+            },
+          },
+        });
+        return;
+      }
     }
     if (swap.swapKind === 'pattern' && isPatternSlot(swap.slot)) {
       const currentPat = getSlotPattern(outfit, swap.slot);
@@ -1612,10 +1651,18 @@ export function SandboxTab({
                       personalProfile.contrast.slice(1)}{' '}
                     Contrast
                   </span>
+                  <span className="text-[#8DA88E]">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-black/20"
+                      style={{ backgroundColor: personalEyeMeta.hex }}
+                    />
+                    <span>{personalEyeMeta.shortLabel} Eyes</span>
+                  </span>
                 </span>
               ) : (
                 <span className="text-xs text-[#66645E]">
-                  Set your skin undertone &amp; hair-to-skin contrast for tailored advice
+                  Set your skin undertone, hair contrast &amp; eye color for tailored advice
                 </span>
               )}
             </div>
@@ -1715,6 +1762,63 @@ export function SandboxTab({
                         }`}
                       >
                         {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Eye Color Picker (Synced with Mannequin & Match Analyzer) */}
+              <div className="border-t border-[#ECEAE4] pt-3 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Eye Color
+                    </span>
+                    <span className="text-[11px] font-medium text-[#1A1A19]">
+                      {personalEyeMeta.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="hidden text-[10.5px] text-[#75726B] sm:inline">
+                      {personalEyeMeta.popSummary}
+                    </span>
+                    {onOpenEyewearGuide && (
+                      <button
+                        type="button"
+                        onClick={onOpenEyewearGuide}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#5E5C56] hover:text-[#1A1A19]"
+                      >
+                        <span>Eye Pop Guide</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {EYE_COLORS.map((eye) => {
+                    const active = personalProfile.eyeColor === eye.id;
+                    return (
+                      <button
+                        key={`pers-eye-${eye.id}`}
+                        type="button"
+                        onClick={() =>
+                          updateSyncedEyeColor(eye.id, { enablePersonalize: true })
+                        }
+                        title={eye.popSummary}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-black/25 shadow-inner"
+                          style={{
+                            background: `radial-gradient(circle at 38% 36%, ${eye.fleckHex} 0%, ${eye.hex} 58%, ${eye.ringHex} 100%)`,
+                          }}
+                        />
+                        <span>{eye.shortLabel}</span>
                       </button>
                     );
                   })}
@@ -2068,6 +2172,39 @@ export function SandboxTab({
                       {activeHairMeta.shortLabel}
                     </span>
                   </div>
+
+                  {/* Eye Color Swatches (Synced with Personalize) */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      Eyes
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {EYE_COLORS.map((eye) => {
+                        const active = mannequin.eyeColor === eye.id;
+                        return (
+                          <button
+                            key={`man-eye-${eye.id}`}
+                            type="button"
+                            title={`${eye.label} Eyes — ${eye.popSummary}`}
+                            aria-label={`Mannequin eye color: ${eye.label}`}
+                            aria-pressed={active}
+                            onClick={() => updateSyncedEyeColor(eye.id)}
+                            className={`h-5 w-5 rounded-full border transition-transform hover:scale-110 ${
+                              active
+                                ? 'border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                : 'border-[#1A1A19]/25'
+                            }`}
+                            style={{
+                              background: `radial-gradient(circle at 38% 36%, ${eye.fleckHex} 0%, ${eye.hex} 58%, ${eye.ringHex} 100%)`,
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                    <span className="ml-0.5 text-[11px] font-medium text-[#3D3C38]">
+                      {activeEyeMeta.shortLabel}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Subtle One-Click Personalize Sync Row */}
@@ -2289,7 +2426,7 @@ export function SandboxTab({
                   ? lockedCount > 0
                     ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
                     : 'Pick silhouette, pattern & color'
-                  : 'Ties, hats, belts, watch & pocket square'}
+                  : 'Eyewear, ties, hats, belts, watch & pocket square'}
               </span>
             </div>
 
@@ -2304,6 +2441,7 @@ export function SandboxTab({
                 }}
                 onOpenAccessoryGuide={onOpenAccessoryGuide}
                 onOpenTieKnotsGuide={onOpenTieKnotsGuide}
+                onOpenEyewearGuide={onOpenEyewearGuide}
                 lockedAccessories={lockedAccessories}
                 onToggleLockAccessory={toggleLockAccessory}
                 onAddAccessoryToCloset={handleAddAccessoryToCloset}
@@ -2931,6 +3069,36 @@ export function SandboxTab({
                 <p className="mt-1 text-xs leading-relaxed text-[#57554F]">
                   {analysis.personalFit.undertoneNote}
                 </p>
+                <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-black/8 bg-white/75 px-2.5 py-2">
+                  <span
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border border-black/25"
+                    style={{ backgroundColor: analysis.personalFit.eyeColorHex }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#5E5C56]">
+                        {analysis.personalFit.eyeColorStatus === 'pop'
+                          ? 'Eye Color Pop'
+                          : analysis.personalFit.eyeColorStatus === 'echo'
+                          ? 'Eye Color Echo'
+                          : 'Eye Color Tip'}
+                      </span>
+                      {onOpenEyewearGuide && (
+                        <button
+                          type="button"
+                          onClick={onOpenEyewearGuide}
+                          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#464540] hover:text-[#1A1A19]"
+                        >
+                          <span>Pop Guide</span>
+                          <ArrowUpRight className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#3D3C38]">
+                      {analysis.personalFit.eyeColorNote}
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -3094,7 +3262,9 @@ export function SandboxTab({
           initialSlot={
             editorMode === 'garments'
               ? activeSlot
-              : activeAccessory === 'pocketSquare' || activeAccessory === 'watch'
+              : activeAccessory === 'pocketSquare' ||
+                activeAccessory === 'watch' ||
+                activeAccessory === 'eyewear'
               ? 'top'
               : activeAccessory
           }

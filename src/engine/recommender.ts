@@ -332,6 +332,7 @@ export function randomizeUnlockedOutfit(
   const watchLocked = lockedAccessories.has('watch');
   const psLocked = lockedAccessories.has('pocketSquare');
   const hatLocked = lockedAccessories.has('headwear');
+  const eyewearLocked = lockedAccessories.has('eyewear');
 
   const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
   const currentSig = outfitSignature(current);
@@ -371,6 +372,7 @@ export function randomizeUnlockedOutfit(
       watch: { ...acc.watch },
       pocketSquare: { ...acc.pocketSquare },
       headwear: { ...acc.headwear },
+      eyewear: { ...acc.eyewear },
     };
 
     const targetMetal =
@@ -414,6 +416,22 @@ export function randomizeUnlockedOutfit(
     if (!hatLocked && nextAcc.headwear.type !== 'none') {
       nextAcc.headwear.color =
         nextAcc.headwear.type === 'panama-hat' ? 'cream' : pick(hatColorPool);
+    }
+
+    if (!eyewearLocked && nextAcc.eyewear.style !== 'none') {
+      if (
+        nextAcc.eyewear.frameFinish === 'gold-wire' ||
+        nextAcc.eyewear.frameFinish === 'silver-wire'
+      ) {
+        nextAcc.eyewear.frameFinish =
+          targetMetal === 'gold' ? 'gold-wire' : 'silver-wire';
+      }
+      if (
+        types.outerType === 'tuxedo-jacket' &&
+        nextAcc.eyewear.lensMode === 'sunglasses'
+      ) {
+        nextAcc.eyewear.lensMode = 'optical';
+      }
     }
 
     const candidate: OutfitState = {

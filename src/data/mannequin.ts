@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { HairSkinContrast, SkinUndertone } from './personalProfile';
+import {
+  EyeColorId,
+  HairSkinContrast,
+  SkinUndertone,
+  isValidEyeColor,
+  updatePersonalProfile,
+} from './personalProfile';
 
 export type MannequinSkinToneId =
   | 'porcelain'
@@ -47,6 +53,7 @@ export interface MannequinConfig {
   enabled: boolean;
   skinTone: MannequinSkinToneId;
   hairColor: MannequinHairColorId;
+  eyeColor: EyeColorId;
 }
 
 export const MANNEQUIN_SKIN_TONES: MannequinSkinToneMeta[] = [
@@ -248,6 +255,7 @@ const DEFAULT_MANNEQUIN_CONFIG: MannequinConfig = {
   enabled: false,
   skinTone: 'olive',
   hairColor: 'dark-brown',
+  eyeColor: 'brown',
 };
 
 const listeners = new Set<() => void>();
@@ -275,6 +283,9 @@ function readFromStorage(): MannequinConfig {
       hairColor: isValidHairColor(parsed.hairColor)
         ? parsed.hairColor
         : DEFAULT_MANNEQUIN_CONFIG.hairColor,
+      eyeColor: isValidEyeColor(parsed.eyeColor)
+        ? parsed.eyeColor
+        : DEFAULT_MANNEQUIN_CONFIG.eyeColor,
     };
   } catch {
     return DEFAULT_MANNEQUIN_CONFIG;
@@ -303,6 +314,23 @@ export function getMannequinConfig(): MannequinConfig {
 export function updateMannequinConfig(patch: Partial<MannequinConfig>): void {
   const prev = getMannequinConfig();
   writeToStorage({ ...prev, ...patch });
+}
+
+/**
+ * Updates Eye Color synchronously across both the Studio Mannequin and the Personalize profile.
+ */
+export function updateSyncedEyeColor(
+  eyeColor: EyeColorId,
+  options?: { enablePersonalize?: boolean; enableMannequin?: boolean }
+): void {
+  updateMannequinConfig({
+    eyeColor,
+    ...(options?.enableMannequin ? { enabled: true } : {}),
+  });
+  updatePersonalProfile({
+    eyeColor,
+    ...(options?.enablePersonalize ? { enabled: true } : {}),
+  });
 }
 
 function subscribe(listener: () => void): () => void {

@@ -27,12 +27,31 @@ export type HatType =
   | 'panama-hat'
   | 'bucket-hat';
 
+export type EyewearStyle =
+  | 'none'
+  | 'wayfarer'
+  | 'aviator'
+  | 'clubmaster'
+  | 'round'
+  | 'rectangular';
+
+export type EyewearLensMode = 'optical' | 'sunglasses';
+
+export type EyewearFrameFinish =
+  | 'matte-black'
+  | 'tortoiseshell'
+  | 'gold-wire'
+  | 'silver-wire'
+  | 'gunmetal'
+  | 'crystal';
+
 export type AccessoryFocus =
   | 'neckwear'
   | 'belt'
   | 'watch'
   | 'pocketSquare'
-  | 'headwear';
+  | 'headwear'
+  | 'eyewear';
 
 export interface OutfitAccessories {
   neckwear?: {
@@ -59,6 +78,11 @@ export interface OutfitAccessories {
   headwear?: {
     type: HatType;
     color: string;
+  };
+  eyewear?: {
+    style: EyewearStyle;
+    lensMode: EyewearLensMode;
+    frameFinish: EyewearFrameFinish;
   };
 }
 
@@ -87,6 +111,11 @@ export interface ResolvedAccessories {
   headwear: {
     type: HatType;
     color: string;
+  };
+  eyewear: {
+    style: EyewearStyle;
+    lensMode: EyewearLensMode;
+    frameFinish: EyewearFrameFinish;
   };
 }
 
@@ -398,6 +427,247 @@ export function getDefaultHatColor(type: HatType): string {
   }
 }
 
+export interface EyewearStyleMeta {
+  id: EyewearStyle;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  faceShapeHint: string;
+  note: string;
+}
+
+export const EYEWEAR_STYLES: EyewearStyleMeta[] = [
+  {
+    id: 'none',
+    label: 'None',
+    shortLabel: 'None',
+    formality: 0,
+    faceShapeHint: 'Bare face',
+    note: 'No eyewear',
+  },
+  {
+    id: 'wayfarer',
+    label: 'Wayfarer / Classic Square',
+    shortLabel: 'Wayfarer',
+    formality: 2.8,
+    faceShapeHint: 'Adds structure to round & oval faces',
+    note: 'Iconic balanced trapezoid silhouette; universal everyday classic',
+  },
+  {
+    id: 'aviator',
+    label: 'Aviator',
+    shortLabel: 'Aviator',
+    formality: 2.3,
+    faceShapeHint: 'Softens square & angular jaws',
+    note: 'Slim double-bridge metal teardrop; casual & warm-weather staple',
+  },
+  {
+    id: 'clubmaster',
+    label: 'Clubmaster / Browline',
+    shortLabel: 'Clubmaster',
+    formality: 3.4,
+    faceShapeHint: 'Balances oval, round & diamond faces',
+    note: 'Sculpted brow cap over slim metal lower rim; vintage smart-casual',
+  },
+  {
+    id: 'round',
+    label: 'Round / Panto',
+    shortLabel: 'Round / Panto',
+    formality: 3.3,
+    faceShapeHint: 'Softens strong square & rectangular jaws',
+    note: 'Keyhole-bridge rounded rims; editorial intellectual & tailored charm',
+  },
+  {
+    id: 'rectangular',
+    label: 'Rectangular Optical',
+    shortLabel: 'Rectangular',
+    formality: 3.8,
+    faceShapeHint: 'Sharpens round & softer features',
+    note: 'Low-profile clean angles; crisp business & boardroom optical frame',
+  },
+];
+
+export const EYEWEAR_LENS_MODES: {
+  id: EyewearLensMode;
+  label: string;
+  shortLabel: string;
+  note: string;
+}[] = [
+  {
+    id: 'optical',
+    label: 'Clear Optical',
+    shortLabel: 'Optical',
+    note: 'Transparent lenses — reveals eye color cleanly indoors & in formalwear',
+  },
+  {
+    id: 'sunglasses',
+    label: 'Sunglasses (Tinted)',
+    shortLabel: 'Sunglasses',
+    note: 'Smoked UV tint — sharp daytime polish (remove for indoor Black/White Tie)',
+  },
+];
+
+export interface EyewearFrameFinishMeta {
+  id: EyewearFrameFinish;
+  label: string;
+  shortLabel: string;
+  hex: string;
+  accentHex?: string;
+  strokeHex: string;
+  undertone: 'warm' | 'cool' | 'neutral';
+  metalFinish: MetalFinish | null;
+  note: string;
+}
+
+export const EYEWEAR_FRAME_FINISHES: EyewearFrameFinishMeta[] = [
+  {
+    id: 'matte-black',
+    label: 'Matte Black',
+    shortLabel: 'Matte Black',
+    hex: '#1E1E20',
+    strokeHex: '#0D0D0F',
+    undertone: 'cool',
+    metalFinish: null,
+    note: 'Crisp high-contrast graphic anchor; ideal for cool & high-contrast looks',
+  },
+  {
+    id: 'tortoiseshell',
+    label: 'Tortoiseshell',
+    shortLabel: 'Tortoiseshell',
+    hex: '#6B3D1F',
+    accentHex: '#C27D38',
+    strokeHex: '#3B200E',
+    undertone: 'warm',
+    metalFinish: null,
+    note: 'Warm amber-brown mottling; flatters warm skin & earth-tone palettes',
+  },
+  {
+    id: 'gold-wire',
+    label: 'Gold Wire',
+    shortLabel: 'Gold Wire',
+    hex: '#CCA656',
+    strokeHex: '#84672A',
+    undertone: 'warm',
+    metalFinish: 'gold',
+    note: 'Refined warm metallic wire; pair with Gold / Brass watch & belt hardware',
+  },
+  {
+    id: 'silver-wire',
+    label: 'Silver Wire',
+    shortLabel: 'Silver Wire',
+    hex: '#C4C8CE',
+    strokeHex: '#6F757D',
+    undertone: 'cool',
+    metalFinish: 'silver',
+    note: 'Cool architectural steel finish; pair with Silver / Steel hardware',
+  },
+  {
+    id: 'gunmetal',
+    label: 'Gunmetal',
+    shortLabel: 'Gunmetal',
+    hex: '#555A62',
+    strokeHex: '#2F3238',
+    undertone: 'cool',
+    metalFinish: 'silver',
+    note: 'Understated dark brushed metal; harmonizes smoothly with Silver / Steel',
+  },
+  {
+    id: 'crystal',
+    label: 'Clear / Crystal Acetate',
+    shortLabel: 'Crystal',
+    hex: '#E9ECEF',
+    accentHex: '#FFFFFF',
+    strokeHex: '#9FA6AE',
+    undertone: 'neutral',
+    metalFinish: null,
+    note: 'Translucent modern acetate; keeps focus on your eyes & wardrobe colors',
+  },
+];
+
+export function isValidEyewearStyle(val: unknown): val is EyewearStyle {
+  return (
+    val === 'none' ||
+    val === 'wayfarer' ||
+    val === 'aviator' ||
+    val === 'clubmaster' ||
+    val === 'round' ||
+    val === 'rectangular'
+  );
+}
+
+export function isValidEyewearLensMode(val: unknown): val is EyewearLensMode {
+  return val === 'optical' || val === 'sunglasses';
+}
+
+export function isValidEyewearFrameFinish(val: unknown): val is EyewearFrameFinish {
+  return (
+    val === 'matte-black' ||
+    val === 'tortoiseshell' ||
+    val === 'gold-wire' ||
+    val === 'silver-wire' ||
+    val === 'gunmetal' ||
+    val === 'crystal'
+  );
+}
+
+export function getEyewearStyleMeta(style: EyewearStyle): EyewearStyleMeta {
+  return EYEWEAR_STYLES.find((s) => s.id === style) ?? EYEWEAR_STYLES[0];
+}
+
+export function getEyewearFrameMeta(finish: EyewearFrameFinish): EyewearFrameFinishMeta {
+  return (
+    EYEWEAR_FRAME_FINISHES.find((f) => f.id === finish) ?? EYEWEAR_FRAME_FINISHES[0]
+  );
+}
+
+export function getDefaultEyewearFrame(
+  style: EyewearStyle,
+  hardwareFinish: MetalFinish = 'silver'
+): EyewearFrameFinish {
+  switch (style) {
+    case 'aviator':
+      return hardwareFinish === 'gold' ? 'gold-wire' : 'silver-wire';
+    case 'clubmaster':
+    case 'round':
+      return 'tortoiseshell';
+    case 'rectangular':
+      return 'matte-black';
+    case 'wayfarer':
+    default:
+      return 'matte-black';
+  }
+}
+
+export function getDefaultEyewearLens(style: EyewearStyle): EyewearLensMode {
+  switch (style) {
+    case 'aviator':
+    case 'wayfarer':
+      return 'sunglasses';
+    case 'rectangular':
+    case 'round':
+    case 'clubmaster':
+    default:
+      return 'optical';
+  }
+}
+
+/**
+ * Returns the effective metal tone introduced by eyewear (wire frames or
+ * Clubmaster lower metal rim/bridge), or null if purely non-metallic acetate.
+ */
+export function getEffectiveEyewearMetal(
+  style: EyewearStyle,
+  frameFinish: EyewearFrameFinish
+): MetalFinish | null {
+  if (style === 'none') return null;
+  const meta = getEyewearFrameMeta(frameFinish);
+  if (meta.metalFinish) return meta.metalFinish;
+  if (style === 'clubmaster') {
+    return frameFinish === 'tortoiseshell' ? 'gold' : 'silver';
+  }
+  return null;
+}
+
 export const METAL_FINISHES: {
   id: MetalFinish;
   label: string;
@@ -652,6 +922,17 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
   const hatType: HatType = hatRaw?.type ?? 'none';
   const hatColor = hatRaw?.color ?? getDefaultHatColor(hatType);
 
+  const ewRaw = raw?.eyewear;
+  const ewStyle: EyewearStyle = isValidEyewearStyle(ewRaw?.style)
+    ? ewRaw.style
+    : 'none';
+  const ewLens: EyewearLensMode = isValidEyewearLensMode(ewRaw?.lensMode)
+    ? ewRaw.lensMode
+    : getDefaultEyewearLens(ewStyle);
+  const ewFrame: EyewearFrameFinish = isValidEyewearFrameFinish(ewRaw?.frameFinish)
+    ? ewRaw.frameFinish
+    : getDefaultEyewearFrame(ewStyle, inferredHardware);
+
   return {
     neckwear: {
       type: neckType,
@@ -678,6 +959,11 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
       type: hatType,
       color: hatColor,
     },
+    eyewear: {
+      style: ewStyle,
+      lensMode: ewLens,
+      frameFinish: ewFrame,
+    },
   };
 }
 
@@ -689,5 +975,6 @@ export function countActiveAccessories(outfit: OutfitState): number {
   if (acc.watch.type !== 'none') count++;
   if (acc.pocketSquare.enabled) count++;
   if (acc.headwear.type !== 'none') count++;
+  if (acc.eyewear.style !== 'none') count++;
   return count;
 }

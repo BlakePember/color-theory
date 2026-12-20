@@ -18,7 +18,11 @@ import {
   resolveOutfitFits,
 } from '../data/colors';
 import { getFabricMeta } from '../data/fitsAndFabrics';
-import { PersonalStyleProfile } from '../data/personalProfile';
+import {
+  EyeColorId,
+  PersonalStyleProfile,
+  getEyeColorMeta,
+} from '../data/personalProfile';
 import {
   classifySaturation,
   colorPerceptualDistance,
@@ -44,8 +48,12 @@ import {
 } from '../data/garments';
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 import {
+  EyewearFrameFinish,
   TieKnotType,
   getBeltStyleMeta,
+  getEffectiveEyewearMetal,
+  getEyewearFrameMeta,
+  getEyewearStyleMeta,
   getHatMeta,
   getLeatherFamily,
   getMetalMeta,
@@ -74,9 +82,12 @@ export interface QuickSwap {
     | 'watch-strap-match'
     | 'pocket-square-white'
     | 'tie-darker'
-    | 'tie-knot-fix';
+    | 'tie-knot-fix'
+    | 'sync-eyewear-metal'
+    | 'eyewear-to-optical';
   accessoryLabel?: string;
   toKnot?: TieKnotType;
+  toFrameFinish?: EyewearFrameFinish;
   fromColorId: string;
   toColorId: string;
   fromPattern?: GarmentPatternType;
@@ -96,6 +107,10 @@ export interface PersonalFitInsight {
   headline: string;
   contrastNote: string;
   undertoneNote: string;
+  eyeColorStatus: 'pop' | 'echo' | 'neutral';
+  eyeColorNote: string;
+  eyeColorLabel: string;
+  eyeColorHex: string;
   outfitContrastLevel: 'High' | 'Medium' | 'Low';
 }
 
@@ -2863,6 +2878,90 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  // 8G. Eyewear Hardware Cohesion & Dress Code Etiquette
+  const ew = accessories.eyewear;
+  if (ew.style !== 'none') {
+    const ewStyleMeta = getEyewearStyleMeta(ew.style);
+    const ewFrameMeta = getEyewearFrameMeta(ew.frameFinish);
+    const ewMetal = getEffectiveEyewearMetal(ew.style, ew.frameFinish);
+    const isStrictEvening =
+      outerType === 'tuxedo-jacket' ||
+      bottomsType === 'tuxedo-trousers' ||
+      baseType === 'tuxedo-shirt';
+
+    let ewIssue = false;
+
+    // Flag tinted sunglasses in strict indoor Black Tie / White Tie evening attire
+    if (ew.lensMode === 'sunglasses' && isStrictEvening) {
+      score -= 14;
+      hasAccessoryIssue = true;
+      ewIssue = true;
+      insights.push({
+        id: 'eyewear-evening',
+        label: 'Sunglasses with Formal Evening Wear',
+        status: 'warn',
+        detail: `Tinted ${ewStyleMeta.shortLabel} sunglasses clash with indoor Black Tie / White Tie evening dress codes—switch to Clear Optical frames or remove eyewear.`,
+      });
+    }
+
+    // Check metallic eyewear frames/accents against active Watch and/or Belt hardware
+    const activeWatchMetal =
+      accessories.watch.type !== 'none' ? accessories.watch.metal : null;
+    const activeBeltMetal =
+      accessories.beltStyle !== 'none' ? accessories.beltMetal : null;
+
+    if (ewMetal && (activeWatchMetal || activeBeltMetal)) {
+      const hardwarePieces: { label: string; metal: 'silver' | 'gold' }[] = [];
+      if (activeWatchMetal) {
+        hardwarePieces.push({ label: 'watch', metal: activeWatchMetal });
+      }
+      if (activeBeltMetal) {
+        hardwarePieces.push({ label: 'belt buckle', metal: activeBeltMetal });
+      }
+      const mismatched = hardwarePieces.filter((h) => h.metal !== ewMetal);
+      if (mismatched.length === 0) {
+        score += 2;
+        insights.push({
+          id: 'eyewear-metal',
+          label: 'Eyewear & Hardware Cohesion',
+          status: 'pass',
+          detail: `Your ${ewFrameMeta.label} ${ewStyleMeta.shortLabel} frames align cleanly with your ${
+            getMetalMeta(ewMetal).label
+          } ${hardwarePieces.map((h) => h.label).join(' and ')} hardware.`,
+        });
+      } else {
+        score -= 5;
+        insights.push({
+          id: 'eyewear-metal',
+          label: 'Mixed Eyewear & Hardware Metals',
+          status: 'info',
+          detail: `Your ${ewFrameMeta.label} ${ewStyleMeta.shortLabel} frames carry ${
+            getMetalMeta(ewMetal).shortLabel
+          } metal while your ${mismatched[0].label} is ${
+            getMetalMeta(mismatched[0].metal).label
+          }—matching frame metal gives a tighter finish.`,
+        });
+      }
+    } else if (!ewIssue) {
+      insights.push({
+        id: 'eyewear-style',
+        label: `${ewStyleMeta.shortLabel} ${
+          ew.lensMode === 'sunglasses' ? 'Sunglasses' : 'Optical'
+        } Polish`,
+        status: 'pass',
+        detail: `${ewFrameMeta.label} ${ewStyleMeta.shortLabel} ${
+          ew.lensMode === 'sunglasses' ? 'sunglasses' : 'optical frames'
+        } frame the face cleanly and reinforce the outfit’s ${
+          ewFrameMeta.undertone === 'warm'
+            ? 'warm'
+            : ewFrameMeta.undertone === 'cool'
+            ? 'cool'
+            : 'clean neutral'
+        } palette.`,
+      });
+    }
+  }
+
   // =========================================================================
   // 9. SILHOUETTE BALANCE (FITS) & FABRIC / TEXTURE SEASONALITY HARMONY
   // =========================================================================
@@ -3139,17 +3238,465 @@ function describeSwapReason(
   return `Swapping to ${toColor.shortName} improves overall harmony and proportion balance (+${after.score - before.score} pts).`;
 }
 
+interface FaceGarmentColor {
+  role: string;
+  color: GarmentColor;
+}
+
+const BLUE_EYE_POP_IDS = new Set([
+  'terracotta',
+  'rust',
+  'camel',
+  'cognac',
+  'burnt-orange',
+  'burnt-sienna',
+  'warm-taupe',
+  'walnut',
+  'caramel',
+  'copper',
+  'cinnamon',
+  'nutmeg',
+  'auburn',
+  'bronze',
+  'chestnut',
+  'tobacco',
+  'coffee',
+  'chocolate',
+  'cigar-brown',
+  'espresso',
+  'umber',
+  'tan',
+  'fawn',
+  'ochre',
+  'mustard',
+  'amber',
+  'saffron',
+  'old-gold',
+  'peach',
+  'apricot',
+  'coral',
+  'faded-coral',
+  'tangerine',
+]);
+
+const BLUE_EYE_ECHO_IDS = new Set([
+  'navy',
+  'midnight-navy',
+  'midnight-blue',
+  'french-navy',
+  'oxford-blue',
+  'yale-blue',
+  'sky-blue',
+  'baby-blue',
+  'powder-blue',
+  'icy-blue',
+  'slate-blue',
+  'steel-blue',
+  'cadet-blue',
+  'chambray',
+  'cornflower-blue',
+  'periwinkle',
+  'cerulean',
+  'azure',
+  'cobalt',
+  'royal-blue',
+  'sapphire',
+  'indigo-denim',
+  'raw-indigo',
+  'selvedge-indigo',
+  'mid-denim',
+  'light-denim',
+  'stonewash-denim',
+  'teal',
+  'peacock-blue',
+]);
+
+const GREEN_EYE_POP_IDS = new Set([
+  'burgundy',
+  'wine',
+  'bordeaux',
+  'claret',
+  'garnet',
+  'maroon',
+  'oxblood',
+  'plum',
+  'aubergine',
+  'mulberry',
+  'marsala',
+  'raisin',
+  'puce',
+  'mauve',
+  'dusty-rose',
+  'old-rose',
+  'tea-rose',
+  'amethyst',
+  'orchid',
+  'lavender',
+  'lilac',
+  'wisteria',
+  'rust',
+  'terracotta',
+  'brick',
+  'crimson',
+  'cardinal',
+  'raspberry',
+  'mahogany',
+]);
+
+const GREEN_EYE_ECHO_IDS = new Set([
+  'olive',
+  'forest-green',
+  'hunter-green',
+  'bottle-green',
+  'pine',
+  'myrtle-green',
+  'lincoln-green',
+  'moss',
+  'sage',
+  'lichen',
+  'emerald',
+  'jade',
+  'sea-green',
+  'olive-denim',
+]);
+
+const HAZEL_EYE_POP_IDS = new Set([
+  'olive',
+  'forest-green',
+  'hunter-green',
+  'pine',
+  'moss',
+  'sage',
+  'emerald',
+  'olive-denim',
+  'mustard',
+  'ochre',
+  'old-gold',
+  'amber',
+  'saffron',
+  'burgundy',
+  'wine',
+  'bordeaux',
+  'plum',
+  'aubergine',
+  'espresso',
+  'chocolate',
+  'chestnut',
+  'walnut',
+  'tobacco',
+  'camel',
+  'cognac',
+  'cinnamon',
+  'copper',
+  'rust',
+  'terracotta',
+  'burnt-sienna',
+]);
+
+const BROWN_EYE_POP_IDS = new Set([
+  'cobalt',
+  'royal-blue',
+  'sapphire',
+  'cerulean',
+  'azure',
+  'navy',
+  'french-navy',
+  'emerald',
+  'forest-green',
+  'hunter-green',
+  'bottle-green',
+  'teal',
+  'peacock-blue',
+  'burgundy',
+  'wine',
+  'bordeaux',
+  'plum',
+  'cream',
+  'ivory',
+  'ecru',
+  'alabaster',
+  'oatmeal',
+  'camel',
+  'olive',
+  'terracotta',
+  'rust',
+  'cognac',
+  'chestnut',
+  'espresso',
+  'burnt-sienna',
+]);
+
+const GRAY_EYE_RESONANCE_IDS = new Set([
+  'slate',
+  'charcoal',
+  'gunmetal',
+  'paynes-grey',
+  'iron-grey',
+  'steel-grey',
+  'oxford-grey',
+  'battleship-grey',
+  'dove-grey',
+  'french-grey',
+  'pearl-grey',
+  'heather-gray',
+  'ash',
+  'icy-blue',
+  'baby-blue',
+  'powder-blue',
+  'sky-blue',
+  'steel-blue',
+  'slate-blue',
+  'cadet-blue',
+  'periwinkle',
+  'navy',
+  'midnight-navy',
+  'midnight-blue',
+  'french-navy',
+  'smoke-grey-denim',
+  'washed-black-denim',
+]);
+
+const AMBER_EYE_POP_IDS = new Set([
+  'navy',
+  'midnight-navy',
+  'midnight-blue',
+  'french-navy',
+  'oxford-blue',
+  'sapphire',
+  'teal',
+  'peacock-blue',
+  'verdigris',
+  'forest-green',
+  'hunter-green',
+  'bottle-green',
+  'pine',
+  'emerald',
+  'raw-indigo',
+  'selvedge-indigo',
+  'indigo-denim',
+]);
+
+const AMBER_EYE_ECHO_IDS = new Set([
+  'espresso',
+  'chocolate',
+  'coffee',
+  'cigar-brown',
+  'copper',
+  'chestnut',
+  'cinnamon',
+  'cognac',
+  'auburn',
+  'bronze',
+  'burnt-sienna',
+  'rust',
+  'tobacco',
+  'walnut',
+  'caramel',
+]);
+
+function evaluateEyeColorHarmony(
+  faceColors: FaceGarmentColor[],
+  eyeColor: EyeColorId
+): { status: 'pop' | 'echo' | 'neutral'; note: string } {
+  const eyeMeta = getEyeColorMeta(eyeColor);
+  const popHits: string[] = [];
+  const echoHits: string[] = [];
+
+  for (const { color } of faceColors) {
+    const label = formatShadeLabel(color);
+    const f = color.hueFamily;
+    if (eyeColor === 'blue') {
+      if (
+        BLUE_EYE_POP_IDS.has(color.id) ||
+        f === 'orange-rust' ||
+        f === 'yellow-ochre' ||
+        (f === 'brown-tan' && color.undertone === 'warm' && color.value <= 72)
+      ) {
+        popHits.push(label);
+      } else if (BLUE_EYE_ECHO_IDS.has(color.id) || f === 'blue' || f === 'teal') {
+        echoHits.push(label);
+      }
+    } else if (eyeColor === 'green') {
+      if (
+        GREEN_EYE_POP_IDS.has(color.id) ||
+        f === 'red-burgundy' ||
+        f === 'purple' ||
+        f === 'pink' ||
+        (f === 'orange-rust' && color.value <= 58)
+      ) {
+        popHits.push(label);
+      } else if (GREEN_EYE_ECHO_IDS.has(color.id) || f === 'green') {
+        echoHits.push(label);
+      }
+    } else if (eyeColor === 'hazel') {
+      if (
+        HAZEL_EYE_POP_IDS.has(color.id) ||
+        f === 'green' ||
+        f === 'yellow-ochre' ||
+        f === 'red-burgundy' ||
+        f === 'purple' ||
+        (f === 'brown-tan' && color.undertone === 'warm' && color.value <= 66)
+      ) {
+        popHits.push(label);
+      }
+    } else if (eyeColor === 'brown') {
+      if (
+        BROWN_EYE_POP_IDS.has(color.id) ||
+        f === 'blue' ||
+        f === 'green' ||
+        f === 'teal' ||
+        f === 'red-burgundy' ||
+        f === 'orange-rust' ||
+        (f === 'brown-tan' && color.undertone === 'warm')
+      ) {
+        popHits.push(label);
+      }
+    } else if (eyeColor === 'gray') {
+      if (
+        GRAY_EYE_RESONANCE_IDS.has(color.id) ||
+        f === 'blue' ||
+        (f === 'achromatic' && color.undertone === 'cool' && color.value >= 18 && color.value <= 82)
+      ) {
+        echoHits.push(label);
+      }
+    } else if (eyeColor === 'amber') {
+      if (
+        AMBER_EYE_POP_IDS.has(color.id) ||
+        f === 'teal' ||
+        (f === 'blue' && color.value <= 42) ||
+        (f === 'green' && color.value <= 45)
+      ) {
+        popHits.push(label);
+      } else if (
+        AMBER_EYE_ECHO_IDS.has(color.id) ||
+        f === 'orange-rust' ||
+        (f === 'brown-tan' && color.undertone === 'warm' && color.value <= 58)
+      ) {
+        echoHits.push(label);
+      }
+    }
+  }
+
+  const popText = joinShadeList(popHits.slice(0, 2));
+  const echoText = joinShadeList(echoHits.slice(0, 2));
+
+  if (eyeColor === 'blue') {
+    if (popHits.length > 0) {
+      return {
+        status: 'pop',
+        note: `Blue Eyes Pop: ${popText} near your face sits opposite blue on the color wheel, making Blue eyes look noticeably brighter${
+          echoHits.length > 0 ? ` while ${echoText} anchors the palette.` : '.'
+        }`,
+      };
+    }
+    if (echoHits.length > 0) {
+      return {
+        status: 'echo',
+        note: `Blue Eyes Tonal Echo: ${echoText} near your neckline cleanly echoes Blue eyes; add a warm Terracotta, Camel, or Rust piece for higher complementary pop.`,
+      };
+    }
+    return {
+      status: 'neutral',
+      note: 'Blue Eyes Tip: Your neckline is neutral—introduce Terracotta, Rust, Camel, Cognac, or crisp Navy/Sky Blue near your face to make Blue eyes stand out.',
+    };
+  }
+
+  if (eyeColor === 'green') {
+    if (popHits.length > 0) {
+      return {
+        status: 'pop',
+        note: `Green Eyes Pop: ${popText} near your face provides rich red/purple complementary contrast that brings out vivid emerald warmth in Green eyes.`,
+      };
+    }
+    if (echoHits.length > 0) {
+      return {
+        status: 'echo',
+        note: `Green Eyes Earthy Echo: ${echoText} near your neckline naturally reinforces Green eyes—pair with Burgundy, Plum, Mauve, or Rust for maximum pop.`,
+      };
+    }
+    return {
+      status: 'neutral',
+      note: 'Green Eyes Tip: Add Burgundy, Wine, Plum, Mauve, Rust, or deep Forest/Olive near your collar or via a scarf/tie to make Green eyes pop.',
+    };
+  }
+
+  if (eyeColor === 'hazel') {
+    if (popHits.length > 0) {
+      return {
+        status: 'pop',
+        note: `Hazel Eyes Pop: ${popText} near your face pulls out the green and warm golden flecks inside Hazel eyes effortlessly.`,
+      };
+    }
+    return {
+      status: 'neutral',
+      note: 'Hazel Eyes Tip: Wear Olive, Forest Green, Mustard/Gold, Burgundy, or rich Warm Browns near your neckline to activate Hazel’s green and gold flecks.',
+    };
+  }
+
+  if (eyeColor === 'brown') {
+    if (popHits.length > 0) {
+      return {
+        status: 'pop',
+        note: `Brown Eyes Depth: ${popText} near your face creates lively warmth and crisp contrast that keeps Brown eyes looking rich and vibrant.`,
+      };
+    }
+    return {
+      status: 'neutral',
+      note: 'Brown Eyes Tip: Almost every palette works, and Cobalt Blue, Emerald, Burgundy, Cream, or rich Earth Tones near your face add unmistakable depth.',
+    };
+  }
+
+  if (eyeColor === 'gray') {
+    if (echoHits.length > 0) {
+      return {
+        status: 'echo',
+        note: `Gray Eyes Clarity: ${echoText} near your neckline mirrors the cool metallic clarity of Gray / Blue-Gray eyes without overwhelming them.`,
+      };
+    }
+    return {
+      status: 'neutral',
+      note: 'Gray Eyes Tip: Frame your face with Slate, Charcoal, Icy Blue, Deep Navy, or muted cool neutrals to bring out sharp silvery-blue tones.',
+    };
+  }
+
+  // Amber eyes
+  if (popHits.length > 0) {
+    return {
+      status: 'pop',
+      note: `Amber Eyes Pop: Deep cool ${popText} near your face creates luminous complementary contrast against warm golden-honey ${eyeMeta.shortLabel} eyes.`,
+    };
+  }
+  if (echoHits.length > 0) {
+    return {
+      status: 'echo',
+      note: `Amber Eyes Warm Echo: ${echoText} echoes the golden copper depth of Amber eyes; pair with Deep Navy, Teal, or Forest Green for crisp contrast.`,
+    };
+  }
+  return {
+    status: 'neutral',
+    note: 'Amber Eyes Tip: Frame your collar with Deep Navy, Teal, Forest Green, or warm Espresso/Copper to make golden Amber eyes glow.',
+  };
+}
+
 function evaluatePersonalFit(
   outfit: OutfitState,
   profile: PersonalStyleProfile
 ): PersonalFitInsight {
-  const faceSlots: GarmentColor[] = [getColor(outfit.top)];
+  const acc = resolveAccessories(outfit);
+  const faceEntries: FaceGarmentColor[] = [{ role: 'top', color: getColor(outfit.top) }];
   if (outfit.hasMidLayer && outfit.midType !== 'none') {
-    faceSlots.push(getColor(outfit.midLayer ?? getDefaultMidColor(outfit)));
+    faceEntries.push({
+      role: 'mid',
+      color: getColor(outfit.midLayer ?? getDefaultMidColor(outfit)),
+    });
   }
   if (outfit.hasJacket && outfit.outerType !== 'none') {
-    faceSlots.push(getColor(outfit.jacket));
+    faceEntries.push({ role: 'outer', color: getColor(outfit.jacket) });
   }
+  if (acc.neckwear.type !== 'none') {
+    faceEntries.push({ role: 'neckwear', color: getColor(acc.neckwear.color) });
+  }
+  const faceSlots = faceEntries.map((e) => e.color);
 
   const allValues = [
     ...faceSlots.map((c) => c.value),
@@ -3240,11 +3787,18 @@ function evaluatePersonalFit(
       ? `Works Well — One Tweak for Your Profile`
       : `Adjust Contrast & Undertone for Your Profile`;
 
+  const eyeEval = evaluateEyeColorHarmony(faceEntries, profile.eyeColor);
+  const eyeMeta = getEyeColorMeta(profile.eyeColor);
+
   return {
     status,
     headline,
     contrastNote,
     undertoneNote,
+    eyeColorStatus: eyeEval.status,
+    eyeColorNote: eyeEval.note,
+    eyeColorLabel: eyeMeta.label,
+    eyeColorHex: eyeMeta.hex,
     outfitContrastLevel,
   };
 }
@@ -3261,7 +3815,8 @@ export function analyzeOutfit(
     (i) =>
       i.status === 'fail' ||
       i.status === 'warn' ||
-      (i.id === 'metal-rule' && i.status === 'info')
+      (i.id === 'metal-rule' && i.status === 'info') ||
+      (i.id === 'eyewear-metal' && i.status === 'info')
   );
 
   if (core.score < 88 || hasIssue) {
@@ -3431,6 +3986,74 @@ export function analyzeOutfit(
           toColorId: matchTarget,
           reason: `Aligns your leather watch strap with your ${getColor(matchTarget).shortName} leather family.`,
           projectedScore: evalWatch.score,
+        });
+      }
+    }
+
+    // Eyewear Quick Swaps (Sunglasses in Black/White Tie -> Optical; Mixed Frame Metal -> Sync)
+    const hasEveningSunglasses = core.insights.some(
+      (i) => i.id === 'eyewear-evening' && i.status === 'warn'
+    );
+    if (hasEveningSunglasses && acc.eyewear.style !== 'none') {
+      const testOptical: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          eyewear: {
+            ...acc.eyewear,
+            lensMode: 'optical',
+          },
+        },
+      };
+      const evalOptical = evaluateCore(testOptical);
+      if (evalOptical.score > core.score) {
+        candidates.push({
+          slot: 'top',
+          swapKind: 'accessory',
+          accessoryAction: 'eyewear-to-optical',
+          accessoryLabel: 'Eyewear → Clear Optical',
+          fromColorId: outfit.top,
+          toColorId: outfit.top,
+          reason: `Swaps dark sunglasses for refined Clear Optical lenses appropriate for indoor evening wear (+${evalOptical.score - core.score} pts).`,
+          projectedScore: evalOptical.score,
+        });
+      }
+    }
+
+    const hasMixedEyewearMetal = core.insights.some(
+      (i) => i.id === 'eyewear-metal' && i.status === 'info'
+    );
+    if (hasMixedEyewearMetal && acc.eyewear.style !== 'none') {
+      const targetMetal =
+        acc.watch.type !== 'none' ? acc.watch.metal : acc.beltMetal;
+      const targetFinish: EyewearFrameFinish =
+        acc.eyewear.style === 'clubmaster' && acc.eyewear.frameFinish === 'tortoiseshell'
+          ? 'matte-black'
+          : targetMetal === 'gold'
+          ? 'gold-wire'
+          : 'silver-wire';
+      const testEwMetal: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          eyewear: {
+            ...acc.eyewear,
+            frameFinish: targetFinish,
+          },
+        },
+      };
+      const evalEwMetal = evaluateCore(testEwMetal);
+      if (evalEwMetal.score > core.score) {
+        candidates.push({
+          slot: 'top',
+          swapKind: 'accessory',
+          accessoryAction: 'sync-eyewear-metal',
+          accessoryLabel: `Eyewear → ${getEyewearFrameMeta(targetFinish).shortLabel}`,
+          toFrameFinish: targetFinish,
+          fromColorId: outfit.top,
+          toColorId: outfit.top,
+          reason: `Matches your eyewear metal finish to your ${getMetalMeta(targetMetal).label} hardware (+${evalEwMetal.score - core.score} pts).`,
+          projectedScore: evalEwMetal.score,
         });
       }
     }

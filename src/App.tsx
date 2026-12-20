@@ -221,6 +221,11 @@ export function App() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenEyewearGuide={() => {
+              setGuideSection('eyewear');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 

@@ -16,9 +16,14 @@ import {
 } from '../data/colors';
 import {
   AccessoryFocus,
+  EyewearFrameFinish,
+  EyewearLensMode,
+  EyewearStyle,
   NeckwearPatternType,
   PocketSquarePatternType,
   TieKnotType,
+  getEyewearFrameMeta,
+  getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
@@ -46,6 +51,7 @@ import {
   getHairColorMeta,
   getSkinToneMeta,
 } from '../data/mannequin';
+import { getEyeColorMeta } from '../data/personalProfile';
 
 interface OutfitSilhouetteProps {
   outfit: OutfitState;
@@ -482,6 +488,407 @@ function SvgTieKnotShape({
   );
 }
 
+/**
+ * Canonical editorial eyewear silhouette centered at (0, 0), width ≈ 36px (-18..+18).
+ * Renders cleanly both across the Mannequin face and floating above the flat-lay collar.
+ */
+function SvgEyewearGraphic({
+  style,
+  lensMode,
+  frameFinish,
+  tortoisePatId,
+  active,
+}: {
+  style: EyewearStyle;
+  lensMode: EyewearLensMode;
+  frameFinish: EyewearFrameFinish;
+  tortoisePatId: string;
+  active: boolean;
+}) {
+  if (style === 'none') return null;
+
+  const frameMeta = getEyewearFrameMeta(frameFinish);
+  const isSun = lensMode === 'sunglasses';
+  const isCrystal = frameFinish === 'crystal';
+  const isTortoise = frameFinish === 'tortoiseshell';
+
+  const frameFill = isTortoise ? `url(#${tortoisePatId})` : frameMeta.hex;
+  const frameStroke = active ? '#1A1A19' : frameMeta.strokeHex;
+  const frameOpacity = isCrystal ? 0.78 : 1;
+
+  // Lens styling: smoked dark UV tint for sunglasses, subtle transparent glass for optical
+  const lensFill = isSun
+    ? frameFinish === 'tortoiseshell' || frameFinish === 'gold-wire'
+      ? '#2A231B'
+      : '#1D2126'
+    : '#F8FBFF';
+  const lensOpacity = isSun ? 0.86 : 0.2;
+  const glareOpacity = isSun ? 0.34 : 0.5;
+
+  // Lower metal rim tone for Clubmaster browline
+  const clubMetalHex =
+    frameFinish === 'tortoiseshell' || frameFinish === 'gold-wire'
+      ? '#C9A24D'
+      : frameFinish === 'gunmetal'
+      ? '#555A62'
+      : '#B9BFC7';
+  const clubMetalStroke =
+    frameFinish === 'tortoiseshell' || frameFinish === 'gold-wire'
+      ? '#7F6327'
+      : '#4F545B';
+
+  const rivetFill =
+    frameFinish === 'tortoiseshell' || frameFinish === 'gold-wire'
+      ? '#D7B463'
+      : '#D4D8DE';
+
+  if (style === 'wayfarer') {
+    return (
+      <g data-eyewear-style="wayfarer" data-eyewear-lens={lensMode}>
+        {/* Temple ear arms hint */}
+        <line x1="-17.5" y1="-3.4" x2="-15.8" y2="-3.4" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
+        <line x1="15.8" y1="-3.4" x2="17.5" y2="-3.4" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
+        {/* Sculpted Wayfarer Frame Shell (outer rims + keyhole bridge) */}
+        <path
+          d="M-16.8 -4.8 L-2.1 -4.4 Q0 -4.8 2.1 -4.4 L16.8 -4.8 Q17.4 -4.6 17.2 -3.4 L15.9 2.6 Q15.3 5.2 12.1 5.3 L5.7 5.3 Q3.1 5.1 2.4 2.6 L1.9 -0.8 Q0 -2.4 -1.9 -0.8 L-2.4 2.6 Q-3.1 5.1 -5.7 5.3 L-12.1 5.3 Q-15.3 5.2 -15.9 2.6 L-17.2 -3.4 Q-17.4 -4.6 -16.8 -4.8 Z"
+          fill={frameFill}
+          fillOpacity={frameOpacity}
+          stroke={frameStroke}
+          strokeWidth={active ? 1.15 : 0.75}
+          strokeLinejoin="round"
+        />
+        {/* Left & Right Lenses */}
+        <path
+          d="M-14.9 -3.1 L-3.6 -2.9 L-4.1 2.2 Q-4.5 3.7 -6.4 3.8 L-11.6 3.8 Q-13.7 3.7 -14.2 1.9 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={frameStroke}
+          strokeWidth="0.45"
+        />
+        <path
+          d="M3.6 -2.9 L14.9 -3.1 L14.2 1.9 Q13.7 3.7 11.6 3.8 L6.4 3.8 Q4.5 3.7 4.1 2.2 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={frameStroke}
+          strokeWidth="0.45"
+        />
+        {/* Subtle Diagonal Lens Reflection */}
+        <path
+          d="M-12.5 -2.2 L-10.2 2.4 M6.1 -2.2 L8.4 2.4"
+          stroke="#FFFFFF"
+          strokeWidth="0.95"
+          strokeLinecap="round"
+          opacity={glareOpacity}
+        />
+        {/* Classic Wayfarer Endpiece Rivets */}
+        <circle cx="-15.7" cy="-3.5" r="0.65" fill={rivetFill} />
+        <circle cx="15.7" cy="-3.5" r="0.65" fill={rivetFill} />
+      </g>
+    );
+  }
+
+  if (style === 'aviator') {
+    const wireColor = isTortoise ? '#8C582B' : isCrystal ? '#9AA2AA' : frameMeta.hex;
+    const wireStroke = active ? '#1A1A19' : frameMeta.strokeHex;
+    return (
+      <g data-eyewear-style="aviator" data-eyewear-lens={lensMode}>
+        {/* Iconic Double Bridge (top sweat bar + curved nose bridge) */}
+        <line
+          x1="-12.6"
+          y1="-5.3"
+          x2="12.6"
+          y2="-5.3"
+          stroke={wireStroke}
+          strokeWidth="1.45"
+          strokeLinecap="round"
+        />
+        <line
+          x1="-12.4"
+          y1="-5.3"
+          x2="12.4"
+          y2="-5.3"
+          stroke={wireColor}
+          strokeWidth="0.85"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-2.7 -2.1 Q0 -3.9 2.7 -2.1"
+          fill="none"
+          stroke={wireStroke}
+          strokeWidth="1.25"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-2.7 -2.1 Q0 -3.9 2.7 -2.1"
+          fill="none"
+          stroke={wireColor}
+          strokeWidth="0.7"
+          strokeLinecap="round"
+        />
+        {/* Left Teardrop Lens & Slim Wire Rim */}
+        <path
+          d="M-16.5 -3.6 Q-10.5 -5.2 -3.1 -3.1 Q-2.2 -0.5 -3.4 3.4 Q-5.2 6.8 -9.8 6.5 Q-14.9 6.1 -16.4 1.6 Q-17.1 -1.2 -16.5 -3.6 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={wireStroke}
+          strokeWidth={active ? 1.55 : 1.25}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M-16.5 -3.6 Q-10.5 -5.2 -3.1 -3.1 Q-2.2 -0.5 -3.4 3.4 Q-5.2 6.8 -9.8 6.5 Q-14.9 6.1 -16.4 1.6 Q-17.1 -1.2 -16.5 -3.6 Z"
+          fill="none"
+          stroke={wireColor}
+          strokeWidth="0.7"
+        />
+        {/* Right Teardrop Lens & Slim Wire Rim */}
+        <path
+          d="M16.5 -3.6 Q10.5 -5.2 3.1 -3.1 Q2.2 -0.5 3.4 3.4 Q5.2 6.8 9.8 6.5 Q14.9 6.1 16.4 1.6 Q17.1 -1.2 16.5 -3.6 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={wireStroke}
+          strokeWidth={active ? 1.55 : 1.25}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M16.5 -3.6 Q10.5 -5.2 3.1 -3.1 Q2.2 -0.5 3.4 3.4 Q5.2 6.8 9.8 6.5 Q14.9 6.1 16.4 1.6 Q17.1 -1.2 16.5 -3.6 Z"
+          fill="none"
+          stroke={wireColor}
+          strokeWidth="0.7"
+        />
+        {/* Crisp Lens Glare */}
+        <path
+          d="M-13.2 -2.6 L-10.3 3.3 M6.4 -2.6 L9.3 3.3"
+          stroke="#FFFFFF"
+          strokeWidth="0.95"
+          strokeLinecap="round"
+          opacity={glareOpacity}
+        />
+      </g>
+    );
+  }
+
+  if (style === 'clubmaster') {
+    return (
+      <g data-eyewear-style="clubmaster" data-eyewear-lens={lensMode}>
+        {/* Slim Metal Nose Bridge */}
+        <path
+          d="M-2.7 -1.6 Q0 -3.4 2.7 -1.6"
+          fill="none"
+          stroke={clubMetalStroke}
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-2.7 -1.6 Q0 -3.4 2.7 -1.6"
+          fill="none"
+          stroke={clubMetalHex}
+          strokeWidth="0.75"
+          strokeLinecap="round"
+        />
+        {/* Left & Right Lenses with Slim Metallic Lower Half-Rims */}
+        <path
+          d="M-15.6 -2.6 L-2.9 -2.4 L-3.2 1.8 Q-3.7 4.9 -9.2 5.0 Q-14.7 4.9 -15.4 1.6 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={clubMetalStroke}
+          strokeWidth={active ? 1.35 : 1.05}
+        />
+        <path
+          d="M2.9 -2.4 L15.6 -2.6 L15.4 1.6 Q14.7 4.9 9.2 5.0 Q3.7 4.9 3.2 1.8 Z"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={clubMetalStroke}
+          strokeWidth={active ? 1.35 : 1.05}
+        />
+        <path
+          d="M-15.4 1.6 Q-14.7 4.9 -9.2 5.0 Q-3.7 4.9 -3.2 1.8 M3.2 1.8 Q3.7 4.9 9.2 5.0 Q14.7 4.9 15.4 1.6"
+          fill="none"
+          stroke={clubMetalHex}
+          strokeWidth="0.65"
+        />
+        {/* Bold Sculpted Upper Browline Caps */}
+        <path
+          d="M-17.2 -3.6 Q-12.5 -5.9 -6.2 -5.3 Q-3.3 -4.9 -2.2 -2.6 L-2.6 -1.5 Q-4.5 -3.1 -9.3 -3.2 Q-14.2 -3.2 -16.4 -1.6 Z"
+          fill={frameFill}
+          fillOpacity={frameOpacity}
+          stroke={frameStroke}
+          strokeWidth={active ? 1.1 : 0.75}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M17.2 -3.6 Q12.5 -5.9 6.2 -5.3 Q3.3 -4.9 2.2 -2.6 L2.6 -1.5 Q4.5 -3.1 9.3 -3.2 Q14.2 -3.2 16.4 -1.6 Z"
+          fill={frameFill}
+          fillOpacity={frameOpacity}
+          stroke={frameStroke}
+          strokeWidth={active ? 1.1 : 0.75}
+          strokeLinejoin="round"
+        />
+        {/* Tiny Metallic Brow Rivets */}
+        <circle cx="-15.3" cy="-3.3" r="0.6" fill={clubMetalHex} />
+        <circle cx="15.3" cy="-3.3" r="0.6" fill={clubMetalHex} />
+        {/* Lens Glare */}
+        <path
+          d="M-12.4 -1.6 L-10.3 2.8 M6.4 -1.6 L8.5 2.8"
+          stroke="#FFFFFF"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+          opacity={glareOpacity}
+        />
+      </g>
+    );
+  }
+
+  if (style === 'round') {
+    const rimW =
+      frameFinish === 'gold-wire' ||
+      frameFinish === 'silver-wire' ||
+      frameFinish === 'gunmetal'
+        ? 1.35
+        : 2.05;
+    return (
+      <g data-eyewear-style="round" data-eyewear-lens={lensMode}>
+        {/* Classic Arched Keyhole Bridge & Endpiece Lugs */}
+        <path
+          d="M-2.7 -1.2 Q0 -3.5 2.7 -1.2"
+          fill="none"
+          stroke={frameStroke}
+          strokeWidth={rimW + 0.3}
+          strokeLinecap="round"
+        />
+        <path
+          d="M-2.7 -1.2 Q0 -3.5 2.7 -1.2"
+          fill="none"
+          stroke={frameFill}
+          strokeOpacity={frameOpacity}
+          strokeWidth={rimW - 0.35}
+          strokeLinecap="round"
+        />
+        <line x1="-17.4" y1="-1.2" x2="-15.5" y2="-1.2" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
+        <line x1="15.5" y1="-1.2" x2="17.4" y2="-1.2" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
+        {/* Left & Right Round / Panto Lenses + Rims */}
+        <ellipse
+          cx="-9.2"
+          cy="0.2"
+          rx="6.5"
+          ry="5.8"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={frameStroke}
+          strokeWidth={active ? rimW + 0.65 : rimW + 0.3}
+        />
+        <ellipse
+          cx="-9.2"
+          cy="0.2"
+          rx="6.5"
+          ry="5.8"
+          fill="none"
+          stroke={frameFill}
+          strokeOpacity={frameOpacity}
+          strokeWidth={rimW - 0.35}
+        />
+        <ellipse
+          cx="9.2"
+          cy="0.2"
+          rx="6.5"
+          ry="5.8"
+          fill={lensFill}
+          fillOpacity={lensOpacity}
+          stroke={frameStroke}
+          strokeWidth={active ? rimW + 0.65 : rimW + 0.3}
+        />
+        <ellipse
+          cx="9.2"
+          cy="0.2"
+          rx="6.5"
+          ry="5.8"
+          fill="none"
+          stroke={frameFill}
+          strokeOpacity={frameOpacity}
+          strokeWidth={rimW - 0.35}
+        />
+        {/* Lens Glare */}
+        <path
+          d="M-12.1 -2.5 L-9.8 2.4 M6.3 -2.5 L8.6 2.4"
+          stroke="#FFFFFF"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+          opacity={glareOpacity}
+        />
+      </g>
+    );
+  }
+
+  // Rectangular Optical (clean tailored angles)
+  const rectRim =
+    frameFinish === 'gold-wire' ||
+    frameFinish === 'silver-wire' ||
+    frameFinish === 'gunmetal'
+      ? 1.3
+      : 1.85;
+  return (
+    <g data-eyewear-style="rectangular" data-eyewear-lens={lensMode}>
+      {/* Straight Tailored Bridge & Temples */}
+      <line x1="-2.5" y1="-1.6" x2="2.5" y2="-1.6" stroke={frameStroke} strokeWidth={rectRim + 0.25} strokeLinecap="round" />
+      <line x1="-2.5" y1="-1.6" x2="2.5" y2="-1.6" stroke={frameFill} strokeOpacity={frameOpacity} strokeWidth={rectRim - 0.35} strokeLinecap="round" />
+      <line x1="-17.5" y1="-2" x2="-15.8" y2="-2" stroke={frameStroke} strokeWidth="1.5" strokeLinecap="round" />
+      <line x1="15.8" y1="-2" x2="17.5" y2="-2" stroke={frameStroke} strokeWidth="1.5" strokeLinecap="round" />
+      {/* Left & Right Rectangular Lenses */}
+      <rect
+        x="-16.1"
+        y="-3.8"
+        width="13.6"
+        height="7.4"
+        rx="1.6"
+        fill={lensFill}
+        fillOpacity={lensOpacity}
+        stroke={frameStroke}
+        strokeWidth={active ? rectRim + 0.6 : rectRim + 0.25}
+      />
+      <rect
+        x="-16.1"
+        y="-3.8"
+        width="13.6"
+        height="7.4"
+        rx="1.6"
+        fill="none"
+        stroke={frameFill}
+        strokeOpacity={frameOpacity}
+        strokeWidth={rectRim - 0.35}
+      />
+      <rect
+        x="2.5"
+        y="-3.8"
+        width="13.6"
+        height="7.4"
+        rx="1.6"
+        fill={lensFill}
+        fillOpacity={lensOpacity}
+        stroke={frameStroke}
+        strokeWidth={active ? rectRim + 0.6 : rectRim + 0.25}
+      />
+      <rect
+        x="2.5"
+        y="-3.8"
+        width="13.6"
+        height="7.4"
+        rx="1.6"
+        fill="none"
+        stroke={frameFill}
+        strokeOpacity={frameOpacity}
+        strokeWidth={rectRim - 0.35}
+      />
+      {/* Lens Glare */}
+      <path
+        d="M-13.2 -2.2 L-11.2 1.8 M5.6 -2.2 L7.6 1.8"
+        stroke="#FFFFFF"
+        strokeWidth="0.85"
+        strokeLinecap="round"
+        opacity={glareOpacity}
+      />
+    </g>
+  );
+}
+
 export function OutfitSilhouette({
   outfit,
   activeSlot = null,
@@ -523,6 +930,7 @@ export function OutfitSilhouette({
     acc.pocketSquare.enabled && isTailoredJacket(types.outerType);
   const hasWatch = acc.watch.type !== 'none';
   const hasHat = acc.headwear.type !== 'none';
+  const hasEyewear = acc.eyewear.style !== 'none';
 
   const jacketColor = getColor(outfit.jacket);
   const midColor = getColor(outfit.midLayer ?? getDefaultMidColor(outfit));
@@ -583,6 +991,7 @@ export function OutfitSilhouette({
   const neckPatId = `msb-neck-${uid}`;
   const psPatId = `msb-ps-${uid}`;
   const braidPatId = `msb-braid-${uid}`;
+  const tortoisePatId = `msb-tort-${uid}`;
   const shadowId = `garmentShadow-${uid}`;
   const sheenId = `fabricSheen-${uid}`;
   const satinSheenId = `satinSheen-${uid}`;
@@ -643,19 +1052,30 @@ export function OutfitSilhouette({
     showMannequin && mannequin ? getSkinToneMeta(mannequin.skinTone) : null;
   const hairMeta =
     showMannequin && mannequin ? getHairColorMeta(mannequin.hairColor) : null;
+  const eyeMeta =
+    showMannequin && mannequin ? getEyeColorMeta(mannequin.eyeColor) : null;
   const isShortSleeveOutfit =
     !hasOuter &&
     showBaseSleeves &&
     (types.baseType === 'tshirt' ||
       types.baseType === 'polo' ||
       types.baseType === 'hawaiian');
+  const hatTransform = showMannequin
+    ? 'translate(0, -11)'
+    : hasEyewear
+    ? 'translate(0, -16)'
+    : undefined;
   const svgViewBox =
     showMannequin && (hasHat || isAccMissing('headwear'))
       ? '0 -64 280 496'
       : showMannequin
       ? '0 -54 280 486'
+      : (hasHat || isAccMissing('headwear')) && hasEyewear
+      ? '0 -66 280 498'
       : hasHat || isAccMissing('headwear')
       ? '0 -58 280 490'
+      : hasEyewear
+      ? '0 -26 280 458'
       : '0 0 280 432';
 
   const labelWithPattern = (colorName: string, patType: GarmentPatternType) =>
@@ -798,14 +1218,25 @@ export function OutfitSilhouette({
               />
             </pattern>
           )}
+
+          {/* Tortoiseshell Acetate Dappled Pattern for Eyewear */}
+          {hasEyewear && acc.eyewear.frameFinish === 'tortoiseshell' && (
+            <pattern id={tortoisePatId} width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="8" height="8" fill="#4E2A12" />
+              <ellipse cx="2.2" cy="2.1" rx="2" ry="1.3" fill="#B8712D" opacity="0.88" />
+              <ellipse cx="6.1" cy="5.6" rx="2.1" ry="1.4" fill="#C98338" opacity="0.85" />
+              <circle cx="5.8" cy="1.9" r="1.1" fill="#8A4B1B" />
+              <circle cx="1.9" cy="6.2" r="1.15" fill="#7D4318" />
+            </pattern>
+          )}
         </defs>
 
         {/* Ground shadow beneath shoes */}
         <ellipse cx="106" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
         <ellipse cx="174" cy="412" rx="34" ry="5.5" fill="#1A1A19" opacity="0.07" />
 
-        {/* Subtle minimalist hanger hook (hidden when Mannequin or Headwear is active) */}
-        {!showMannequin && !hasHat && !isAccMissing('headwear') && (
+        {/* Subtle minimalist hanger hook (hidden when Mannequin, Eyewear, or Headwear is active) */}
+        {!showMannequin && !hasHat && !hasEyewear && !isAccMissing('headwear') && (
           <path
             d="M126 16 C126 10, 134 7, 140 7 C146 7, 152 10, 152 15 C152 19, 146 21, 140 23"
             fill="none"
@@ -2424,6 +2855,72 @@ export function OutfitSilhouette({
               fill={skinMeta.shadowHex}
               opacity="0.34"
             />
+            {/* Minimalist Editorial Eyes tinted with active Eye Color */}
+            {eyeMeta && (
+              <g data-mannequin-part="eyes" data-eye-color={eyeMeta.id}>
+                {/* Soft refined brow lines */}
+                <path
+                  d="M128.2 -17.1 Q132.4 -18.6 136.6 -17.4 M143.4 -17.4 Q147.6 -18.6 151.8 -17.1"
+                  fill="none"
+                  stroke={hairMeta?.hex ?? skinMeta.strokeHex}
+                  strokeWidth="1.05"
+                  strokeLinecap="round"
+                  opacity="0.62"
+                />
+                {/* Left Eye (almond sclera + colored iris + fleck + pupil + specular dot) */}
+                <path
+                  d="M129.0 -12.8 Q132.4 -15.0 135.8 -12.8 Q132.4 -10.8 129.0 -12.8 Z"
+                  fill="#FAF9F5"
+                  fillOpacity="0.93"
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="0.45"
+                />
+                <circle
+                  cx="132.4"
+                  cy="-12.8"
+                  r="1.9"
+                  fill={eyeMeta.hex}
+                  stroke={eyeMeta.ringHex}
+                  strokeWidth="0.4"
+                />
+                <circle cx="132.9" cy="-12.2" r="0.58" fill={eyeMeta.fleckHex} opacity="0.72" />
+                <circle cx="132.4" cy="-12.8" r="0.82" fill="#181716" />
+                <circle cx="131.8" cy="-13.4" r="0.4" fill="#FFFFFF" opacity="0.95" />
+                <path
+                  d="M128.7 -13.0 Q132.4 -15.4 136.1 -13.0"
+                  fill="none"
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="0.78"
+                  strokeLinecap="round"
+                />
+                {/* Right Eye (mirrored at cx=147.6) */}
+                <path
+                  d="M144.2 -12.8 Q147.6 -15.0 151.0 -12.8 Q147.6 -10.8 144.2 -12.8 Z"
+                  fill="#FAF9F5"
+                  fillOpacity="0.93"
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="0.45"
+                />
+                <circle
+                  cx="147.6"
+                  cy="-12.8"
+                  r="1.9"
+                  fill={eyeMeta.hex}
+                  stroke={eyeMeta.ringHex}
+                  strokeWidth="0.4"
+                />
+                <circle cx="148.1" cy="-12.2" r="0.58" fill={eyeMeta.fleckHex} opacity="0.72" />
+                <circle cx="147.6" cy="-12.8" r="0.82" fill="#181716" />
+                <circle cx="147.0" cy="-13.4" r="0.4" fill="#FFFFFF" opacity="0.95" />
+                <path
+                  d="M143.9 -13.0 Q147.6 -15.4 151.3 -13.0"
+                  fill="none"
+                  stroke={skinMeta.strokeHex}
+                  strokeWidth="0.78"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
             {/* Geometric Editorial Hair Silhouette (omitted for Bald / Minimal) */}
             {hairMeta && hairMeta.hex ? (
               <g data-mannequin-part="hair">
@@ -2458,10 +2955,37 @@ export function OutfitSilhouette({
           </g>
         )}
 
+        {/* ============================================================
+            0B. EYEWEAR (Across Mannequin Face when On, or Floating Top Flat-Lay when Off)
+           ============================================================ */}
+        {hasEyewear && !isAccMissing('eyewear') && (
+          <g
+            data-eyewear-placement={showMannequin ? 'mannequin-face' : 'flat-lay-top'}
+            transform={
+              showMannequin
+                ? 'translate(140, -12.6)'
+                : hasHat
+                ? 'translate(140, -3) scale(1.38)'
+                : 'translate(140, 2) scale(1.48)'
+            }
+            onClick={() => handleClickAccessory('eyewear')}
+            className={`${accCursor} transition-opacity`}
+            filter={!showMannequin ? `url(#${shadowId})` : undefined}
+          >
+            <SvgEyewearGraphic
+              style={acc.eyewear.style}
+              lensMode={acc.eyewear.lensMode}
+              frameFinish={acc.eyewear.frameFinish}
+              tortoisePatId={tortoisePatId}
+              active={isAccActive('eyewear')}
+            />
+          </g>
+        )}
+
         {/* Missing Headwear Placeholder for Quiz Complete-the-Fit */}
         {isAccMissing('headwear') && (
           <g
-            transform={showMannequin ? 'translate(0, -11)' : undefined}
+            transform={hatTransform}
             className="pointer-events-none"
           >
             <rect
@@ -2492,7 +3016,7 @@ export function OutfitSilhouette({
            ============================================================ */}
         {hasHat && !isAccMissing('headwear') && (
           <g
-            transform={showMannequin ? 'translate(0, -11)' : undefined}
+            transform={hatTransform}
             onClick={() => handleClickAccessory('headwear')}
             className={`${accCursor} transition-opacity`}
             filter={`url(#${shadowId})`}
@@ -3231,11 +3755,23 @@ export function OutfitSilhouette({
             {hasHat && (
               <SlotTag
                 x={254}
-                y={showMannequin ? -34 : -22}
+                y={showMannequin ? -34 : hasEyewear ? -36 : -22}
                 label={getHatMeta(acc.headwear.type).shortLabel}
                 colorName={hatColor.shortName}
                 active={isAccActive('headwear')}
                 align="left"
+              />
+            )}
+            {hasEyewear && (
+              <SlotTag
+                x={26}
+                y={showMannequin ? -12 : 4}
+                label={`${getEyewearStyleMeta(acc.eyewear.style).shortLabel} · ${
+                  acc.eyewear.lensMode === 'sunglasses' ? 'Sun' : 'Optical'
+                }`}
+                colorName={getEyewearFrameMeta(acc.eyewear.frameFinish).shortLabel}
+                active={isAccActive('eyewear')}
+                align="right"
               />
             )}
             {hasOuter && (

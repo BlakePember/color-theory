@@ -3,10 +3,13 @@ import {
   ArrowUpRight,
   Bookmark,
   Check,
+  Eye,
+  Glasses,
   Lock,
   Palette,
   Plus,
   Sparkles,
+  Sun,
   Unlock,
   Watch,
   X,
@@ -22,6 +25,12 @@ import {
   BELT_STYLES,
   BELT_TONE_PRESETS,
   BeltStyleType,
+  EYEWEAR_FRAME_FINISHES,
+  EYEWEAR_LENS_MODES,
+  EYEWEAR_STYLES,
+  EyewearFrameFinish,
+  EyewearLensMode,
+  EyewearStyle,
   HAT_COLOR_PRESETS,
   HAT_TYPES,
   HatType,
@@ -42,9 +51,14 @@ import {
   WATCH_TYPES,
   WatchType,
   getBeltStyleMeta,
+  getDefaultEyewearFrame,
+  getDefaultEyewearLens,
   getDefaultHatColor,
   getDefaultNeckwearPatternColor,
   getDefaultPocketSquarePatternColor,
+  getEffectiveEyewearMetal,
+  getEyewearFrameMeta,
+  getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
@@ -64,9 +78,63 @@ interface AccessoriesPanelProps {
   onChangeOutfit: (next: OutfitState) => void;
   onOpenAccessoryGuide?: () => void;
   onOpenTieKnotsGuide?: () => void;
+  onOpenEyewearGuide?: () => void;
   lockedAccessories?: Set<AccessoryFocus>;
   onToggleLockAccessory?: (focus: AccessoryFocus) => void;
   onAddAccessoryToCloset?: (focus: 'belt' | 'neckwear' | 'headwear') => void;
+}
+
+function MiniEyewearIcon({
+  style,
+  active,
+}: {
+  style: EyewearStyle;
+  active: boolean;
+}) {
+  const stroke = active ? '#F5F4F0' : '#464540';
+  if (style === 'none') return null;
+  return (
+    <svg viewBox="0 0 28 14" className="h-3.5 w-6 shrink-0" aria-hidden="true">
+      {style === 'wayfarer' && (
+        <path
+          d="M1.5 3.2 L11.5 3.4 Q14 3 16.5 3.4 L26.5 3.2 L25.2 9.5 Q24.5 11.2 21.5 11.2 L17.6 11.2 Q15.7 11 15.2 8.8 L14.8 6.4 Q14 5.2 13.2 6.4 L12.8 8.8 Q12.3 11 10.4 11.2 L6.5 11.2 Q3.5 11.2 2.8 9.5 Z"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      )}
+      {style === 'aviator' && (
+        <>
+          <line x1="5" y1="2.3" x2="23" y2="2.3" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M12 4.6 Q14 3.4 16 4.6" fill="none" stroke={stroke} strokeWidth="1.1" />
+          <path d="M2.2 3.8 Q7 2.8 11.7 4.2 Q12.1 8.5 9.8 11.3 Q6.8 12.2 3.8 10.2 Q1.8 7.6 2.2 3.8 Z" fill="none" stroke={stroke} strokeWidth="1.35" />
+          <path d="M25.8 3.8 Q21 2.8 16.3 4.2 Q15.9 8.5 18.2 11.3 Q21.2 12.2 24.2 10.2 Q26.2 7.6 25.8 3.8 Z" fill="none" stroke={stroke} strokeWidth="1.35" />
+        </>
+      )}
+      {style === 'clubmaster' && (
+        <>
+          <path d="M1.8 4.2 Q6.5 2.4 12.2 4.4 M15.8 4.4 Q21.5 2.4 26.2 4.2" fill="none" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" />
+          <path d="M12.2 4.8 Q14 3.6 15.8 4.8" fill="none" stroke={stroke} strokeWidth="1.1" />
+          <path d="M3 4.8 L3.4 8.5 Q4 11 7.6 11 Q11.4 11 11.8 8.5 L12 4.8 M16 4.8 L16.2 8.5 Q16.6 11 20.4 11 Q24 11 24.6 8.5 L25 4.8" fill="none" stroke={stroke} strokeWidth="1.1" />
+        </>
+      )}
+      {style === 'round' && (
+        <>
+          <path d="M12.2 6.2 Q14 4.4 15.8 6.2" fill="none" stroke={stroke} strokeWidth="1.4" />
+          <circle cx="7.4" cy="7.2" r="4.6" fill="none" stroke={stroke} strokeWidth="1.45" />
+          <circle cx="20.6" cy="7.2" r="4.6" fill="none" stroke={stroke} strokeWidth="1.45" />
+        </>
+      )}
+      {style === 'rectangular' && (
+        <>
+          <line x1="12" y1="5.8" x2="16" y2="5.8" stroke={stroke} strokeWidth="1.4" />
+          <rect x="2.2" y="3.8" width="9.8" height="6.4" rx="1.4" fill="none" stroke={stroke} strokeWidth="1.45" />
+          <rect x="16" y="3.8" width="9.8" height="6.4" rx="1.4" fill="none" stroke={stroke} strokeWidth="1.45" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 function MiniTieKnotIcon({
@@ -121,6 +189,7 @@ export function AccessoriesPanel({
   onChangeOutfit,
   onOpenAccessoryGuide,
   onOpenTieKnotsGuide,
+  onOpenEyewearGuide,
   lockedAccessories,
   onToggleLockAccessory,
   onAddAccessoryToCloset,
@@ -373,6 +442,73 @@ export function AccessoriesPanel({
     }));
   };
 
+  const handleEyewearStyle = (style: EyewearStyle) => {
+    patchAccessories((cur) => {
+      const switchingFromNone = cur.eyewear.style === 'none' && style !== 'none';
+      const switchingToAviator = style === 'aviator' && cur.eyewear.style !== 'aviator';
+      const switchingToRect = style === 'rectangular' && cur.eyewear.style !== 'rectangular';
+      const nextFrame =
+        switchingFromNone || switchingToAviator
+          ? getDefaultEyewearFrame(style, cur.hardwareFinish)
+          : cur.eyewear.frameFinish;
+      const nextLens =
+        switchingFromNone || switchingToAviator || switchingToRect
+          ? getDefaultEyewearLens(style)
+          : cur.eyewear.lensMode;
+      return {
+        accessories: {
+          ...cur,
+          eyewear: {
+            style,
+            lensMode: nextLens,
+            frameFinish: nextFrame,
+          },
+        },
+      };
+    });
+  };
+
+  const handleEyewearLensMode = (lensMode: EyewearLensMode) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        eyewear: {
+          ...cur.eyewear,
+          style: cur.eyewear.style === 'none' ? 'wayfarer' : cur.eyewear.style,
+          lensMode,
+        },
+      },
+    }));
+  };
+
+  const handleEyewearFrameFinish = (frameFinish: EyewearFrameFinish) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        eyewear: {
+          ...cur.eyewear,
+          style: cur.eyewear.style === 'none' ? 'wayfarer' : cur.eyewear.style,
+          frameFinish,
+        },
+      },
+    }));
+  };
+
+  const eyewearFrameMeta = getEyewearFrameMeta(acc.eyewear.frameFinish);
+  const eyewearMetal = getEffectiveEyewearMetal(
+    acc.eyewear.style,
+    acc.eyewear.frameFinish
+  );
+  const activeHardwareMetal: MetalFinish | null =
+    acc.watch.type !== 'none'
+      ? acc.watch.metal
+      : acc.beltStyle !== 'none'
+      ? acc.beltMetal
+      : null;
+  const eyewearMetalMismatch = Boolean(
+    eyewearMetal && activeHardwareMetal && eyewearMetal !== activeHardwareMetal
+  );
+
   const metalsMismatch =
     acc.beltStyle !== 'none' &&
     acc.watch.type !== 'none' &&
@@ -481,13 +617,29 @@ export function AccessoriesPanel({
       swatchHex: acc.headwear.type === 'none' ? null : hatColor.hex,
       isOff: acc.headwear.type === 'none',
     },
+    {
+      id: 'eyewear',
+      label: 'Eyewear',
+      activeTitle:
+        acc.eyewear.style === 'none'
+          ? 'None'
+          : getEyewearStyleMeta(acc.eyewear.style).shortLabel,
+      subtitle:
+        acc.eyewear.style === 'none'
+          ? 'Optical frames & sunglasses'
+          : `${eyewearFrameMeta.shortLabel} · ${
+              acc.eyewear.lensMode === 'sunglasses' ? 'Sunglasses' : 'Optical'
+            }`,
+      swatchHex: acc.eyewear.style === 'none' ? null : eyewearFrameMeta.hex,
+      isOff: acc.eyewear.style === 'none',
+    },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-          Finishing Accessories (5)
+          Finishing Accessories (6)
         </span>
         {onOpenAccessoryGuide && (
           <button
@@ -1365,6 +1517,187 @@ export function AccessoriesPanel({
               <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
                 Choose a Baseball Cap, Beanie, Flat Cap, Fedora, Panama Hat, or Bucket Hat
                 above to preview headwear and test formality &amp; seasonal cohesion.
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ==================== EYEWEAR EDITOR ==================== */}
+        {activeFocus === 'eyewear' && (
+          <>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Glasses className="h-3.5 w-3.5 text-[#7A7770]" />
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                    Eyewear Style
+                  </h3>
+                </div>
+                {onOpenEyewearGuide && (
+                  <button
+                    type="button"
+                    onClick={onOpenEyewearGuide}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5E5C56] transition hover:text-[#1A1A19]"
+                  >
+                    <span>Eye Color &amp; Eyewear Guide</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {EYEWEAR_STYLES.map((item) => {
+                  const active = acc.eyewear.style === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleEyewearStyle(item.id)}
+                      title={item.note}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                      }`}
+                    >
+                      {item.id !== 'none' && (
+                        <MiniEyewearIcon style={item.id} active={active} />
+                      )}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {acc.eyewear.style !== 'none' && (
+                <p className="text-[11px] text-[#66645E]">
+                  {getEyewearStyleMeta(acc.eyewear.style).note} ·{' '}
+                  <span className="text-[#464540]">
+                    {getEyewearStyleMeta(acc.eyewear.style).faceShapeHint}.
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {acc.eyewear.style !== 'none' ? (
+              <>
+                {/* Lens Mode Toggle: Clear Optical vs. Sunglasses (Tinted) */}
+                <div className="space-y-2 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Lens Mode
+                    </span>
+                    <span className="text-[11px] text-[#66645E]">
+                      {
+                        EYEWEAR_LENS_MODES.find((m) => m.id === acc.eyewear.lensMode)
+                          ?.note
+                      }
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {EYEWEAR_LENS_MODES.map((mode) => {
+                      const active = acc.eyewear.lensMode === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => handleEyewearLensMode(mode.id)}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                            active
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                          }`}
+                        >
+                          {mode.id === 'sunglasses' ? (
+                            <Sun className="h-3.5 w-3.5" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" />
+                          )}
+                          <span>{mode.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Frame Finish Swatches */}
+                <div className="space-y-2.5 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Frame Finish — {eyewearFrameMeta.label}
+                    </span>
+                    <span className="rounded-full border border-[#E6E4DD] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.07em] text-[#5E5C56]">
+                      {eyewearFrameMeta.undertone} tone
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {EYEWEAR_FRAME_FINISHES.map((finish) => {
+                      const active = acc.eyewear.frameFinish === finish.id;
+                      const swatchBg =
+                        finish.id === 'tortoiseshell'
+                          ? 'radial-gradient(circle at 30% 30%, #C98338 0%, #7C441A 55%, #3C200D 100%)'
+                          : finish.id === 'crystal'
+                          ? 'linear-gradient(135deg, #FFFFFF 0%, #E4E9EE 55%, #CFD7DF 100%)'
+                          : finish.hex;
+                      return (
+                        <button
+                          key={finish.id}
+                          type="button"
+                          onClick={() => handleEyewearFrameFinish(finish.id)}
+                          title={finish.note}
+                          className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
+                            active
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                          }`}
+                        >
+                          <span
+                            className="h-4 w-4 shrink-0 rounded-full border border-black/20"
+                            style={{ background: swatchBg }}
+                          />
+                          <span className="truncate">{finish.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[11px] text-[#66645E]">{eyewearFrameMeta.note}.</p>
+
+                  {eyewearMetalMismatch && activeHardwareMetal && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAD8BF] bg-[#FDF9F3] px-3 py-2 text-[11px] text-[#7A4D1D]">
+                      <span>
+                        Frame metal leans{' '}
+                        <strong>
+                          {eyewearMetal === 'gold' ? 'Gold' : 'Silver'}
+                        </strong>{' '}
+                        while your hardware is{' '}
+                        <strong>
+                          {getMetalMeta(activeHardwareMetal).shortLabel}
+                        </strong>
+                        .
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleEyewearFrameFinish(
+                            activeHardwareMetal === 'gold'
+                              ? 'gold-wire'
+                              : 'silver-wire'
+                          )
+                        }
+                        className="rounded-full bg-[#1A1A19] px-2.5 py-1 text-[10.5px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+                      >
+                        Match to {getMetalMeta(activeHardwareMetal).shortLabel}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
+                Select Wayfarer, Aviator, Clubmaster, Round / Panto, or Rectangular frames
+                above to preview optical glasses or sunglasses on the Mannequin or flat-lay.
               </div>
             )}
           </>

@@ -108,6 +108,7 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
       hardwareFinish: acc.hardwareFinish,
       pocketSquare: { ...acc.pocketSquare },
       headwear: { ...acc.headwear },
+      eyewear: { ...acc.eyewear },
     },
   };
 }
