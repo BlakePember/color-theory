@@ -10,6 +10,7 @@ import {
   Layers,
   Link2,
   Ruler,
+  Scissors,
   Sparkles,
   Sun,
   Tag,
@@ -30,6 +31,7 @@ import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { EyeColorGuide } from './EyeColorGuide';
 import { FabricsGuide } from './FabricsGuide';
 import { FragrancesGuide } from './FragrancesGuide';
+import { HairGroomingGuide } from './HairGroomingGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
@@ -43,6 +45,7 @@ export type GuideSection =
   | 'patterns'
   | 'fabrics'
   | 'fragrances'
+  | 'grooming'
   | 'accessories'
   | 'knots'
   | 'formalwear'
@@ -179,6 +182,8 @@ export function GuideTab({
               ? 'Fabrics & Materials'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality'
+              : section === 'grooming'
+              ? 'Hair & Grooming'
               : section === 'accessories'
               ? 'Accessories 101'
               : section === 'knots'
@@ -202,6 +207,8 @@ export function GuideTab({
               ? 'Fabrics & Materials: natural fibers, synthetics & reading tags.'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality: notes, concentrations & outfit pairings.'
+              : section === 'grooming'
+              ? 'Hair & Grooming: face shapes, cuts, beards & daily skincare.'
               : section === 'accessories'
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
               : section === 'knots'
@@ -225,6 +232,8 @@ export function GuideTab({
               ? 'Learn how cotton, linen, wool, cashmere, silk, leather, and performance synthetics behave across seasons—decode blend ratios on clothing tags, compare performance, and load texture-balanced fits.'
               : section === 'fragrances'
               ? 'Understand how heat and cold transform scent projection, master the note pyramid, oil concentrations, and core scent families, and pair the right fragrance to every outfit.'
+              : section === 'grooming'
+              ? 'Pair haircuts and facial hair to your face shape, pick the right styling product, master the two-finger beard neckline rule, and lock in a clean 3-step skincare foundation.'
               : section === 'accessories'
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
               : section === 'knots'
@@ -330,6 +339,19 @@ export function GuideTab({
 
           <button
             type="button"
+            onClick={() => setSection('grooming')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'grooming'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Scissors className="h-3.5 w-3.5" />
+            <span>Hair &amp; Grooming</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSection('accessories')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'accessories'
@@ -414,6 +436,13 @@ export function GuideTab({
          ================================================================ */}
       {section === 'fragrances' && (
         <FragrancesGuide onLoadInSandbox={onLoadInSandbox} />
+      )}
+
+      {/* ================================================================
+          SECTION G: HAIR & GROOMING GUIDE
+         ================================================================ */}
+      {section === 'grooming' && (
+        <HairGroomingGuide onLoadInSandbox={onLoadInSandbox} />
       )}
 
       {/* ================================================================

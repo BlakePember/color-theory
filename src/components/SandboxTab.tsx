@@ -74,8 +74,10 @@ import {
   usePersonalProfile,
 } from '../data/personalProfile';
 import {
+  MANNEQUIN_FACIAL_HAIR_STYLES,
   MANNEQUIN_HAIR_COLORS,
   MANNEQUIN_SKIN_TONES,
+  getFacialHairMeta,
   getHairColorMeta,
   getSkinToneMeta,
   inferPersonalProfileFromMannequin,
@@ -164,6 +166,7 @@ interface SandboxTabProps {
   onOpenFitGuide?: () => void;
   onOpenEyewearGuide?: () => void;
   onOpenFabricsGuide?: () => void;
+  onOpenGroomingGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -366,6 +369,7 @@ export function SandboxTab({
   onOpenFitGuide,
   onOpenEyewearGuide,
   onOpenFabricsGuide,
+  onOpenGroomingGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
@@ -384,6 +388,10 @@ export function SandboxTab({
   const activeEyeMeta = useMemo(
     () => getEyeColorMeta(mannequin.eyeColor),
     [mannequin.eyeColor]
+  );
+  const activeFacialHairMeta = useMemo(
+    () => getFacialHairMeta(mannequin.facialHair),
+    [mannequin.facialHair]
   );
   const personalEyeMeta = useMemo(
     () => getEyeColorMeta(personalProfile.eyeColor),
@@ -1934,6 +1942,33 @@ export function SandboxTab({
                     })}
                   </div>
                 </div>
+
+                {/* Facial Hair Selector (Synced with Mannequin Preview) */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#7A7770]">
+                    Facial Hair: {activeFacialHairMeta.shortLabel}
+                  </span>
+                  {MANNEQUIN_FACIAL_HAIR_STYLES.map((fh) => {
+                    const active = mannequin.facialHair === fh.id;
+                    return (
+                      <button
+                        key={`pers-fh-${fh.id}`}
+                        type="button"
+                        title={fh.note}
+                        onClick={() =>
+                          updateMannequinConfig({ enabled: true, facialHair: fh.id })
+                        }
+                        className={`rounded-md border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                          active
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {fh.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -2207,6 +2242,47 @@ export function SandboxTab({
                       {activeEyeMeta.shortLabel}
                     </span>
                   </div>
+                </div>
+
+                {/* Facial Hair Selector Row (Beard & Mustache) */}
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE8E1] pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      Facial Hair
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {MANNEQUIN_FACIAL_HAIR_STYLES.map((fh) => {
+                        const active = mannequin.facialHair === fh.id;
+                        return (
+                          <button
+                            key={`man-fh-${fh.id}`}
+                            type="button"
+                            title={`${fh.label} — ${fh.jawEffect}`}
+                            aria-label={`Mannequin facial hair: ${fh.label}`}
+                            aria-pressed={active}
+                            onClick={() => updateMannequinConfig({ facialHair: fh.id })}
+                            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                              active
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-white text-[#464540] hover:border-[#BDB9AE]'
+                            }`}
+                          >
+                            {fh.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {onOpenGroomingGuide && (
+                    <button
+                      type="button"
+                      onClick={onOpenGroomingGuide}
+                      className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#5E5C56] hover:text-[#1A1A19]"
+                    >
+                      <span>Hair &amp; Grooming Guide</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Subtle One-Click Personalize Sync Row */}

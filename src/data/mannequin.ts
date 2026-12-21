@@ -25,6 +25,67 @@ export type MannequinHairColorId =
   | 'gray'
   | 'bald';
 
+export type MannequinFacialHairId =
+  | 'clean-shaven'
+  | 'light-stubble'
+  | 'mustache'
+  | 'goatee'
+  | 'short-boxed-beard'
+  | 'full-beard';
+
+export interface MannequinFacialHairMeta {
+  id: MannequinFacialHairId;
+  label: string;
+  shortLabel: string;
+  jawEffect: string;
+  note: string;
+}
+
+export const MANNEQUIN_FACIAL_HAIR_STYLES: MannequinFacialHairMeta[] = [
+  {
+    id: 'clean-shaven',
+    label: 'Clean Shaven',
+    shortLabel: 'Clean',
+    jawEffect: 'Sharpest, most formal jawline',
+    note: 'Crisp bare jawline — classic match for Business Formal and Black Tie',
+  },
+  {
+    id: 'light-stubble',
+    label: 'Light Stubble',
+    shortLabel: 'Stubble',
+    jawEffect: 'Adds subtle shadow & definition without bulk',
+    note: '2–3 day designer stubble — effortless smart-casual texture',
+  },
+  {
+    id: 'mustache',
+    label: 'Mustache',
+    shortLabel: 'Mustache',
+    jawEffect: 'Classic character focus above upper lip',
+    note: 'Tailored chevron mustache — vintage heritage & creative flair',
+  },
+  {
+    id: 'goatee',
+    label: 'Goatee / Chin Beard',
+    shortLabel: 'Goatee',
+    jawEffect: 'Elongates chin & balances rounder cheeks',
+    note: 'Framed chin beard & mustache with clean shaved cheeks',
+  },
+  {
+    id: 'short-boxed-beard',
+    label: 'Short Boxed Beard',
+    shortLabel: 'Boxed Beard',
+    jawEffect: 'Sculpts clean masculine jaw edges',
+    note: 'Tightly trimmed beard with crisp cheeklines & two-finger neckline',
+  },
+  {
+    id: 'full-beard',
+    label: 'Full Beard',
+    shortLabel: 'Full Beard',
+    jawEffect: 'Adds lower-face weight & elongates round faces',
+    note: 'Fuller, structured beard — bold anchor for textured fall/winter layers',
+  },
+];
+
 export interface MannequinSkinToneMeta {
   id: MannequinSkinToneId;
   label: string;
@@ -54,6 +115,7 @@ export interface MannequinConfig {
   skinTone: MannequinSkinToneId;
   hairColor: MannequinHairColorId;
   eyeColor: EyeColorId;
+  facialHair: MannequinFacialHairId;
 }
 
 export const MANNEQUIN_SKIN_TONES: MannequinSkinToneMeta[] = [
@@ -208,6 +270,9 @@ const SKIN_BY_ID = new Map<MannequinSkinToneId, MannequinSkinToneMeta>(
 const HAIR_BY_ID = new Map<MannequinHairColorId, MannequinHairColorMeta>(
   MANNEQUIN_HAIR_COLORS.map((h) => [h.id, h])
 );
+const FACIAL_HAIR_BY_ID = new Map<MannequinFacialHairId, MannequinFacialHairMeta>(
+  MANNEQUIN_FACIAL_HAIR_STYLES.map((f) => [f.id, f])
+);
 
 export function getSkinToneMeta(id: MannequinSkinToneId): MannequinSkinToneMeta {
   return SKIN_BY_ID.get(id) ?? MANNEQUIN_SKIN_TONES[2];
@@ -215,6 +280,12 @@ export function getSkinToneMeta(id: MannequinSkinToneId): MannequinSkinToneMeta 
 
 export function getHairColorMeta(id: MannequinHairColorId): MannequinHairColorMeta {
   return HAIR_BY_ID.get(id) ?? MANNEQUIN_HAIR_COLORS[1];
+}
+
+export function getFacialHairMeta(
+  id?: MannequinFacialHairId | null
+): MannequinFacialHairMeta {
+  return (id && FACIAL_HAIR_BY_ID.get(id)) || MANNEQUIN_FACIAL_HAIR_STYLES[0];
 }
 
 /**
@@ -256,6 +327,7 @@ const DEFAULT_MANNEQUIN_CONFIG: MannequinConfig = {
   skinTone: 'olive',
   hairColor: 'dark-brown',
   eyeColor: 'brown',
+  facialHair: 'clean-shaven',
 };
 
 const listeners = new Set<() => void>();
@@ -267,6 +339,10 @@ function isValidSkinTone(val: unknown): val is MannequinSkinToneId {
 
 function isValidHairColor(val: unknown): val is MannequinHairColorId {
   return typeof val === 'string' && HAIR_BY_ID.has(val as MannequinHairColorId);
+}
+
+function isValidFacialHair(val: unknown): val is MannequinFacialHairId {
+  return typeof val === 'string' && FACIAL_HAIR_BY_ID.has(val as MannequinFacialHairId);
 }
 
 function readFromStorage(): MannequinConfig {
@@ -286,6 +362,9 @@ function readFromStorage(): MannequinConfig {
       eyeColor: isValidEyeColor(parsed.eyeColor)
         ? parsed.eyeColor
         : DEFAULT_MANNEQUIN_CONFIG.eyeColor,
+      facialHair: isValidFacialHair(parsed.facialHair)
+        ? parsed.facialHair
+        : DEFAULT_MANNEQUIN_CONFIG.facialHair,
     };
   } catch {
     return DEFAULT_MANNEQUIN_CONFIG;

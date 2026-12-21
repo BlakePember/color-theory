@@ -476,6 +476,7 @@ export function EyeColorGuide({
                 skinTone: activeCard.mannequin.skinTone,
                 hairColor: activeCard.mannequin.hairColor,
                 eyeColor: activeCard.id,
+                facialHair: 'clean-shaven',
               }}
               size="md"
               showLabels
