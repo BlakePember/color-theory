@@ -34,6 +34,9 @@ import {
 import {
   AccessoryFocus,
   countActiveAccessories,
+  getDefaultSockPatternColor,
+  getSockPatternMeta,
+  getSockStyleMeta,
   resolveAccessories,
 } from '../data/accessories';
 import { AccessoriesPanel } from './AccessoriesPanel';
@@ -1231,6 +1234,48 @@ export function SandboxTab({
             eyewear: {
               ...acc.eyewear,
               frameFinish: swap.toFrameFinish,
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'eyewear-classic-lens') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            eyewear: {
+              ...acc.eyewear,
+              lensMode: 'sunglasses',
+              lensTint: swap.toLensTint ?? 'smoke',
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'socks-match-trousers') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            socks: {
+              style: 'over-the-calf',
+              color: outfit.bottoms,
+              pattern: 'ribbed',
+              patternColor: getDefaultSockPatternColor(outfit.bottoms),
+            },
+          },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'socks-no-show') {
+        onChangeOutfit({
+          ...outfit,
+          accessories: {
+            ...acc,
+            socks: {
+              ...acc.socks,
+              style: 'no-show',
             },
           },
         });
@@ -2504,7 +2549,7 @@ export function SandboxTab({
                   ? lockedCount > 0
                     ? `${lockedCount} piece${lockedCount > 1 ? 's' : ''} locked for matching`
                     : 'Pick silhouette, pattern & color'
-                  : 'Eyewear, ties, hats, belts, watch & pocket square'}
+                  : 'Eyewear, socks, ties, hats, belts, watch & pocket square'}
               </span>
             </div>
 
@@ -2811,6 +2856,49 @@ export function SandboxTab({
                       </button>
                     ))}
                 </div>
+
+                {/* Quick Socks Shortcut inside Footwear Slot */}
+                {activeSlot === 'shoes' &&
+                  (() => {
+                    const accNow = resolveAccessories(outfit);
+                    const sockMeta = getSockStyleMeta(accNow.socks.style);
+                    const sockCol = getColor(accNow.socks.color);
+                    return (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                            Socks
+                          </span>
+                          {accNow.socks.style !== 'no-show' && (
+                            <span
+                              className="h-3 w-3 rounded-full border border-black/20"
+                              style={{ backgroundColor: sockCol.hex }}
+                            />
+                          )}
+                          <span className="font-medium text-[#1A1A19]">
+                            {accNow.socks.style === 'no-show'
+                              ? 'No-Show / Invisible'
+                              : `${sockCol.shortName} ${
+                                  accNow.socks.pattern !== 'solid'
+                                    ? `${getSockPatternMeta(accNow.socks.pattern).shortLabel} `
+                                    : ''
+                                }${sockMeta.shortLabel}`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditorMode('accessories');
+                            setActiveAccessory('socks');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
+                        >
+                          <span>Customize Socks</span>
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                 {/* Match Suit / Tuxedo Quick Sync Bar (visible whenever a Suit, Tuxedo, or DB Jacket is active) */}
                 {isSuitingJacket(types.outerType) &&
@@ -3352,6 +3440,8 @@ export function SandboxTab({
           initialSlot={
             editorMode === 'garments'
               ? activeSlot
+              : activeAccessory === 'socks'
+              ? 'shoes'
               : activeAccessory === 'pocketSquare' ||
                 activeAccessory === 'watch' ||
                 activeAccessory === 'eyewear'

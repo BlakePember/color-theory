@@ -10,10 +10,9 @@ import { readSharedOutfitFromLocation } from './data/outfitShare';
 import { TOTAL_GARMENT_SILHOUETTES } from './data/garments';
 import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
 import { BrandLogo } from './components/BrandLogo';
-import { ColorWheelTab } from './components/ColorWheelTab';
+import { ColorsTab } from './components/ColorsTab';
 import { GuideSection, GuideTab } from './components/GuideTab';
 import { AppTab, Header } from './components/Header';
-import { PalettesTab } from './components/PalettesTab';
 import { QuizTab } from './components/QuizTab';
 import { DEFAULT_SANDBOX_OUTFIT, SandboxTab } from './components/SandboxTab';
 
@@ -239,8 +238,8 @@ export function App() {
           />
         )}
 
-        {activeTab === 'wheel' && (
-          <ColorWheelTab onLoadInSandbox={handleLoadInSandbox} />
+        {activeTab === 'colors' && (
+          <ColorsTab onLoadInSandbox={handleLoadInSandbox} />
         )}
 
         {activeTab === 'guide' && (
@@ -254,10 +253,6 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
-        )}
-
-        {activeTab === 'palettes' && (
-          <PalettesTab onLoadInSandbox={handleLoadInSandbox} />
         )}
 
         {activeTab === 'quiz' && (

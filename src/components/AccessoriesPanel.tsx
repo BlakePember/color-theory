@@ -27,9 +27,11 @@ import {
   BeltStyleType,
   EYEWEAR_FRAME_FINISHES,
   EYEWEAR_LENS_MODES,
+  EYEWEAR_LENS_TINTS,
   EYEWEAR_STYLES,
   EyewearFrameFinish,
   EyewearLensMode,
+  EyewearLensTint,
   EyewearStyle,
   HAT_COLOR_PRESETS,
   HAT_TYPES,
@@ -44,6 +46,11 @@ import {
   POCKET_SQUARE_COLOR_PRESETS,
   POCKET_SQUARE_PATTERNS,
   PocketSquarePatternType,
+  SOCK_COLOR_PRESETS,
+  SOCK_PATTERNS,
+  SOCK_STYLES,
+  SockPatternType,
+  SockStyle,
   TIE_KNOTS,
   TieKnotType,
   WATCH_STRAP_FIELD_PRESETS,
@@ -56,12 +63,16 @@ import {
   getDefaultHatColor,
   getDefaultNeckwearPatternColor,
   getDefaultPocketSquarePatternColor,
+  getDefaultSockPatternColor,
   getEffectiveEyewearMetal,
   getEyewearFrameMeta,
+  getEyewearLensTintMeta,
   getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
+  getSockPatternMeta,
+  getSockStyleMeta,
   getTieKnotMeta,
   getWatchMeta,
   resolveAccessories,
@@ -199,6 +210,7 @@ export function AccessoriesPanel({
   const hasTailoredOuter = isTailoredJacket(types.outerType);
   const savedColors = useSavedColors();
   const [hatCustomOpen, setHatCustomOpen] = useState(false);
+  const [sockCustomOpen, setSockCustomOpen] = useState(false);
 
   const beltColorId = outfit.belt ?? getDefaultBeltColor(outfit);
   const beltColor = getColor(beltColorId);
@@ -206,6 +218,9 @@ export function AccessoriesPanel({
   const watchStrapColor = getColor(acc.watch.strapColor);
   const psColor = getColor(acc.pocketSquare.color);
   const hatColor = getColor(acc.headwear.color);
+  const sockColor = getColor(acc.socks.color);
+  const sockPatternColor = getColor(acc.socks.patternColor);
+  const bottomsColor = getColor(outfit.bottoms);
 
   const patchAccessories = (
     updater: (current: ReturnType<typeof resolveAccessories>) => Partial<OutfitState>
@@ -459,6 +474,7 @@ export function AccessoriesPanel({
         accessories: {
           ...cur,
           eyewear: {
+            ...cur.eyewear,
             style,
             lensMode: nextLens,
             frameFinish: nextFrame,
@@ -481,6 +497,46 @@ export function AccessoriesPanel({
     }));
   };
 
+  const handleEyewearPolarized = (polarized: boolean) => {
+    patchAccessories((cur) => {
+      const currentTintMeta = getEyewearLensTintMeta(cur.eyewear.lensTint);
+      const nextTint: EyewearLensTint =
+        !polarized && currentTintMeta.isMirror
+          ? cur.eyewear.lensTint === 'gold-mirror'
+            ? 'warm-brown'
+            : 'smoke'
+          : cur.eyewear.lensTint;
+      return {
+        accessories: {
+          ...cur,
+          eyewear: {
+            ...cur.eyewear,
+            style: cur.eyewear.style === 'none' ? 'wayfarer' : cur.eyewear.style,
+            lensMode: 'sunglasses',
+            polarized,
+            lensTint: nextTint,
+          },
+        },
+      };
+    });
+  };
+
+  const handleEyewearLensTint = (lensTint: EyewearLensTint) => {
+    const tintMeta = getEyewearLensTintMeta(lensTint);
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        eyewear: {
+          ...cur.eyewear,
+          style: cur.eyewear.style === 'none' ? 'wayfarer' : cur.eyewear.style,
+          lensMode: 'sunglasses',
+          lensTint,
+          polarized: tintMeta.isMirror ? true : cur.eyewear.polarized,
+        },
+      },
+    }));
+  };
+
   const handleEyewearFrameFinish = (frameFinish: EyewearFrameFinish) => {
     patchAccessories((cur) => ({
       accessories: {
@@ -494,7 +550,67 @@ export function AccessoriesPanel({
     }));
   };
 
+  const handleSockStyle = (style: SockStyle) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        socks: {
+          ...cur.socks,
+          style,
+        },
+      },
+    }));
+  };
+
+  const handleSockColor = (color: string) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        socks: {
+          ...cur.socks,
+          style: cur.socks.style === 'no-show' ? 'crew' : cur.socks.style,
+          color,
+          patternColor:
+            cur.socks.patternColor === color
+              ? getDefaultSockPatternColor(color)
+              : cur.socks.patternColor,
+        },
+      },
+    }));
+  };
+
+  const handleSockPattern = (pattern: SockPatternType) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        socks: {
+          ...cur.socks,
+          style: cur.socks.style === 'no-show' ? 'crew' : cur.socks.style,
+          pattern,
+          patternColor:
+            cur.socks.patternColor === cur.socks.color
+              ? getDefaultSockPatternColor(cur.socks.color)
+              : cur.socks.patternColor,
+        },
+      },
+    }));
+  };
+
+  const handleSockPatternColor = (patternColor: string) => {
+    patchAccessories((cur) => ({
+      accessories: {
+        ...cur,
+        socks: {
+          ...cur.socks,
+          style: cur.socks.style === 'no-show' ? 'crew' : cur.socks.style,
+          patternColor,
+        },
+      },
+    }));
+  };
+
   const eyewearFrameMeta = getEyewearFrameMeta(acc.eyewear.frameFinish);
+  const eyewearTintMeta = getEyewearLensTintMeta(acc.eyewear.lensTint);
   const eyewearMetal = getEffectiveEyewearMetal(
     acc.eyewear.style,
     acc.eyewear.frameFinish
@@ -628,10 +744,27 @@ export function AccessoriesPanel({
         acc.eyewear.style === 'none'
           ? 'Optical frames & sunglasses'
           : `${eyewearFrameMeta.shortLabel} · ${
-              acc.eyewear.lensMode === 'sunglasses' ? 'Sunglasses' : 'Optical'
+              acc.eyewear.lensMode === 'sunglasses'
+                ? `${eyewearTintMeta.shortLabel}${acc.eyewear.polarized ? ' Pol.' : ''}`
+                : 'Optical'
             }`,
       swatchHex: acc.eyewear.style === 'none' ? null : eyewearFrameMeta.hex,
       isOff: acc.eyewear.style === 'none',
+    },
+    {
+      id: 'socks',
+      label: 'Socks',
+      activeTitle: getSockStyleMeta(acc.socks.style).shortLabel,
+      subtitle:
+        acc.socks.style === 'no-show'
+          ? 'Hidden below shoe collar'
+          : `${sockColor.shortName}${
+              acc.socks.pattern !== 'solid'
+                ? ` · ${getSockPatternMeta(acc.socks.pattern).shortLabel}`
+                : ''
+            }`,
+      swatchHex: acc.socks.style === 'no-show' ? null : sockColor.hex,
+      isOff: acc.socks.style === 'no-show',
     },
   ];
 
@@ -639,7 +772,7 @@ export function AccessoriesPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#7A7770]">
-          Finishing Accessories (6)
+          Finishing Accessories (7)
         </span>
         {onOpenAccessoryGuide && (
           <button
@@ -1620,6 +1753,63 @@ export function AccessoriesPanel({
                   </div>
                 </div>
 
+                {/* Polarized Toggle & Lens Tint / Finish Selector (active when Sunglasses selected) */}
+                {acc.eyewear.lensMode === 'sunglasses' && (
+                  <div className="space-y-2.5 border-t border-[#ECEAE4] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                        Lens Tint &amp; Polarization
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEyewearPolarized(!acc.eyewear.polarized)}
+                        aria-pressed={acc.eyewear.polarized}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          acc.eyewear.polarized
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#DCDAD1] bg-[#FAF9F6] text-[#464540] hover:border-[#1A1A19]'
+                        }`}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        <span>Polarized: {acc.eyewear.polarized ? 'On' : 'Off'}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {EYEWEAR_LENS_TINTS.map((tint) => {
+                        const active = acc.eyewear.lensTint === tint.id;
+                        const showSheen = acc.eyewear.polarized || tint.isMirror;
+                        const swatchBg = showSheen
+                          ? `linear-gradient(135deg, ${tint.baseHex} 0%, ${tint.midHex} 42%, ${tint.highlightHex} 54%, ${tint.midHex} 66%, ${tint.baseHex} 100%)`
+                          : `linear-gradient(145deg, ${tint.midHex} 0%, ${tint.baseHex} 100%)`;
+                        return (
+                          <button
+                            key={tint.id}
+                            type="button"
+                            onClick={() => handleEyewearLensTint(tint.id)}
+                            title={tint.note}
+                            className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
+                              active
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                            }`}
+                          >
+                            <span
+                              className="h-4 w-4 shrink-0 rounded-full border border-black/25"
+                              style={{ background: swatchBg }}
+                            />
+                            <span className="truncate">{tint.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[11px] text-[#66645E]">
+                      {eyewearTintMeta.note}.
+                    </p>
+                  </div>
+                )}
+
                 {/* Frame Finish Swatches */}
                 <div className="space-y-2.5 border-t border-[#ECEAE4] pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1698,6 +1888,266 @@ export function AccessoriesPanel({
               <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
                 Select Wayfarer, Aviator, Clubmaster, Round / Panto, or Rectangular frames
                 above to preview optical glasses or sunglasses on the Mannequin or flat-lay.
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ==================== SOCKS EDITOR ==================== */}
+        {activeFocus === 'socks' && (
+          <>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                  Sock Length &amp; Style
+                </h3>
+                <span className="text-[11px] text-[#66645E]">
+                  {getSockStyleMeta(acc.socks.style).note}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {SOCK_STYLES.map((st) => {
+                  const active = acc.socks.style === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => handleSockStyle(st.id)}
+                      title={st.note}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {acc.socks.style !== 'no-show' ? (
+              <>
+                {/* Sock Pattern Selector */}
+                <div className="space-y-2 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Sock Pattern
+                    </span>
+                    <span className="text-xs font-medium text-[#1A1A19]">
+                      {getSockPatternMeta(acc.socks.pattern).label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SOCK_PATTERNS.map((pat) => {
+                      const active = acc.socks.pattern === pat.id;
+                      return (
+                        <button
+                          key={pat.id}
+                          type="button"
+                          onClick={() => handleSockPattern(pat.id)}
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                            active
+                              ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                              : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                          }`}
+                        >
+                          {pat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Sock Primary Color Picker */}
+                <div className="space-y-3 border-t border-[#ECEAE4] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5E5C56]">
+                        Sock Color
+                      </h3>
+                      <span className="text-xs font-medium text-[#1A1A19]">
+                        {sockColor.name}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSockColor(outfit.bottoms)}
+                        title={`Match your ${bottomsColor.name} trousers for an unbroken leg line`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#DCDAD1] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#1A1A19] transition hover:border-[#1A1A19] hover:bg-white"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black/20"
+                          style={{ backgroundColor: bottomsColor.hex }}
+                        />
+                        <span>Match Trousers ({bottomsColor.shortName})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSockCustomOpen((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          sockCustomOpen || sockColor.isCustom
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#DCDAD1] bg-[#FAF9F6] text-[#464540] hover:border-[#1A1A19] hover:text-[#1A1A19]'
+                        }`}
+                      >
+                        <Palette className="h-3 w-3" />
+                        <span>{sockCustomOpen ? 'Hide Wheel' : 'Custom Color'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Curated Sock Color Swatches */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {SOCK_COLOR_PRESETS.map((cid) => {
+                      const c = getColor(cid);
+                      const active = acc.socks.color === cid;
+                      const isLight = c.value >= 72;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          onClick={() => handleSockColor(cid)}
+                          title={c.name}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                            active
+                              ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                              : 'border-black/15 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                        >
+                          {active && (
+                            <Check
+                              className={`h-3.5 w-3.5 ${
+                                isLight ? 'text-[#1A1A19]' : 'text-white'
+                              }`}
+                              strokeWidth={2.7}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Saved Swatches Row */}
+                  {savedColors.length > 0 && (
+                    <div className="rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] p-2.5">
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                          <Bookmark className="h-2.5 w-2.5" />
+                          Saved Swatches ({savedColors.length})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {savedColors.map((saved) => {
+                          const c = getColor(saved.hex);
+                          const active =
+                            acc.socks.color.toUpperCase() === saved.hex.toUpperCase();
+                          const isLight = c.value >= 72;
+                          return (
+                            <div key={saved.id} className="group relative">
+                              <button
+                                type="button"
+                                onClick={() => handleSockColor(saved.hex)}
+                                title={`${saved.name} (${saved.hex})`}
+                                className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                                  active
+                                    ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                    : 'border-black/15 hover:scale-105'
+                                }`}
+                                style={{ backgroundColor: saved.hex }}
+                              >
+                                {active && (
+                                  <Check
+                                    className={`h-3 w-3 ${
+                                      isLight ? 'text-[#1A1A19]' : 'text-white'
+                                    }`}
+                                    strokeWidth={2.7}
+                                  />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteSavedColor(saved.id);
+                                }}
+                                title={`Delete ${saved.name}`}
+                                aria-label={`Delete saved color ${saved.name}`}
+                                className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#DCDAD1] bg-white text-[#5E5C56] opacity-0 shadow-xs transition hover:border-[#8B3A3A] hover:bg-[#8B3A3A] hover:text-white group-hover:opacity-100"
+                              >
+                                <X className="h-2.5 w-2.5" strokeWidth={2.5} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Custom HSL Wheel for Socks */}
+                  {sockCustomOpen && (
+                    <CustomColorWheel
+                      selectedColorId={acc.socks.color}
+                      onSelect={handleSockColor}
+                    />
+                  )}
+                </div>
+
+                {/* Pattern Accent Color (Striped / Argyle / Micro-Dot) */}
+                {acc.socks.pattern !== 'solid' && acc.socks.pattern !== 'ribbed' && (
+                  <div className="space-y-2 border-t border-[#ECEAE4] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                        Pattern Accent Color
+                      </span>
+                      <span className="text-xs font-medium text-[#1A1A19]">
+                        {sockPatternColor.name}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PATTERN_COLOR_PRESETS.filter((cid) => cid !== acc.socks.color).map(
+                        (cid) => {
+                          const c = getColor(cid);
+                          const active = acc.socks.patternColor === cid;
+                          const isLight = c.value >= 72;
+                          return (
+                            <button
+                              key={cid}
+                              type="button"
+                              onClick={() => handleSockPatternColor(cid)}
+                              title={`Accent: ${c.name}`}
+                              className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                                active
+                                  ? 'scale-105 border-[#1A1A19] ring-2 ring-[#1A1A19] ring-offset-1'
+                                  : 'border-black/15 hover:scale-105'
+                              }`}
+                              style={{ backgroundColor: c.hex }}
+                            >
+                              {active && (
+                                <Check
+                                  className={`h-3 w-3 ${
+                                    isLight ? 'text-[#1A1A19]' : 'text-white'
+                                  }`}
+                                  strokeWidth={2.7}
+                                />
+                              )}
+                            </button>
+                          );
+                        }
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[#DFDDD5] bg-[#FAF9F6] p-4 text-center text-xs text-[#66645E]">
+                No-Show socks stay hidden below the shoe collar—ideal for loafers, boat
+                shoes, and warm-weather shorts. Select <strong>Ankle</strong>,{' '}
+                <strong>Crew</strong>, or <strong>Over-the-Calf</strong> above to style
+                visible socks.
               </div>
             )}
           </>

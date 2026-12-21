@@ -333,6 +333,7 @@ export function randomizeUnlockedOutfit(
   const psLocked = lockedAccessories.has('pocketSquare');
   const hatLocked = lockedAccessories.has('headwear');
   const eyewearLocked = lockedAccessories.has('eyewear');
+  const socksLocked = lockedAccessories.has('socks');
 
   const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
   const currentSig = outfitSignature(current);
@@ -373,6 +374,16 @@ export function randomizeUnlockedOutfit(
       pocketSquare: { ...acc.pocketSquare },
       headwear: { ...acc.headwear },
       eyewear: { ...acc.eyewear },
+      ...(acc.socks.explicit || acc.socks.style !== 'no-show'
+        ? {
+            socks: {
+              style: acc.socks.style,
+              color: acc.socks.color,
+              pattern: acc.socks.pattern,
+              patternColor: acc.socks.patternColor,
+            },
+          }
+        : {}),
     };
 
     const targetMetal =
@@ -431,6 +442,25 @@ export function randomizeUnlockedOutfit(
         nextAcc.eyewear.lensMode === 'sunglasses'
       ) {
         nextAcc.eyewear.lensMode = 'optical';
+      }
+      if (
+        isTailoredJacket(types.outerType) &&
+        (nextAcc.eyewear.lensTint === 'blue-mirror' ||
+          nextAcc.eyewear.lensTint === 'gold-mirror')
+      ) {
+        nextAcc.eyewear.lensTint = 'smoke';
+      }
+    }
+
+    if (!socksLocked && nextAcc.socks && nextAcc.socks.style !== 'no-show') {
+      if (
+        types.shoesType === 'dress-shoes' ||
+        isTailoredJacket(types.outerType)
+      ) {
+        nextAcc.socks.style = 'over-the-calf';
+        nextAcc.socks.color = bottoms;
+      } else if (types.shoesType === 'sandals') {
+        nextAcc.socks.style = 'no-show';
       }
     }
 

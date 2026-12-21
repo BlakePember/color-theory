@@ -18,15 +18,20 @@ import {
   AccessoryFocus,
   EyewearFrameFinish,
   EyewearLensMode,
+  EyewearLensTint,
   EyewearStyle,
   NeckwearPatternType,
   PocketSquarePatternType,
+  SockPatternType,
   TieKnotType,
   getEyewearFrameMeta,
+  getEyewearLensTintMeta,
   getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
+  getSockPatternMeta,
+  getSockStyleMeta,
   getTieKnotMeta,
   resolveAccessories,
 } from '../data/accessories';
@@ -493,6 +498,64 @@ function SvgTieKnotShape({
   );
 }
 
+function SvgSockPatternDef({
+  id,
+  pattern,
+  primaryHex,
+  secondaryHex,
+  detailHex,
+}: {
+  id: string;
+  pattern: SockPatternType;
+  primaryHex: string;
+  secondaryHex: string;
+  detailHex: string;
+}) {
+  if (pattern === 'solid') return null;
+
+  if (pattern === 'ribbed') {
+    return (
+      <pattern id={id} width="3.8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="3.8" height="8" fill={primaryHex} />
+        <line x1="1.2" y1="0" x2="1.2" y2="8" stroke={detailHex} strokeWidth="0.9" strokeOpacity="0.65" />
+      </pattern>
+    );
+  }
+
+  if (pattern === 'striped') {
+    return (
+      <pattern id={id} width="12" height="9" patternUnits="userSpaceOnUse">
+        <rect width="12" height="9" fill={primaryHex} />
+        <rect x="0" y="0" width="12" height="2.8" fill={secondaryHex} fillOpacity="0.92" />
+      </pattern>
+    );
+  }
+
+  if (pattern === 'argyle') {
+    return (
+      <pattern id={id} width="12" height="16" patternUnits="userSpaceOnUse">
+        <rect width="12" height="16" fill={primaryHex} />
+        <path d="M6 0 L12 8 L6 16 L0 8 Z" fill={secondaryHex} fillOpacity="0.58" />
+        <path
+          d="M0 0 L12 16 M12 0 L0 16"
+          stroke={detailHex}
+          strokeWidth="0.7"
+          strokeOpacity="0.7"
+        />
+      </pattern>
+    );
+  }
+
+  // micro-dot
+  return (
+    <pattern id={id} width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill={primaryHex} />
+      <circle cx="1.8" cy="1.8" r="0.95" fill={secondaryHex} fillOpacity="0.88" />
+      <circle cx="5.3" cy="5.3" r="0.95" fill={secondaryHex} fillOpacity="0.88" />
+    </pattern>
+  );
+}
+
 /**
  * Canonical editorial eyewear silhouette centered at (0, 0), width ≈ 36px (-18..+18).
  * Renders cleanly both across the Mannequin face and floating above the flat-lay collar.
@@ -501,19 +564,27 @@ function SvgEyewearGraphic({
   style,
   lensMode,
   frameFinish,
+  polarized,
+  lensTint,
+  lensGradId,
   tortoisePatId,
   active,
 }: {
   style: EyewearStyle;
   lensMode: EyewearLensMode;
   frameFinish: EyewearFrameFinish;
+  polarized: boolean;
+  lensTint: EyewearLensTint;
+  lensGradId: string;
   tortoisePatId: string;
   active: boolean;
 }) {
   if (style === 'none') return null;
 
   const frameMeta = getEyewearFrameMeta(frameFinish);
+  const tintMeta = getEyewearLensTintMeta(lensTint);
   const isSun = lensMode === 'sunglasses';
+  const isPolarizedSun = isSun && (polarized || tintMeta.isMirror);
   const isCrystal = frameFinish === 'crystal';
   const isTortoise = frameFinish === 'tortoiseshell';
 
@@ -521,14 +592,14 @@ function SvgEyewearGraphic({
   const frameStroke = active ? '#1A1A19' : frameMeta.strokeHex;
   const frameOpacity = isCrystal ? 0.78 : 1;
 
-  // Lens styling: smoked dark UV tint for sunglasses, subtle transparent glass for optical
+  // Lens styling: Polarized gradient sheen vs matte tinted sun vs clear optical
   const lensFill = isSun
-    ? frameFinish === 'tortoiseshell' || frameFinish === 'gold-wire'
-      ? '#2A231B'
-      : '#1D2126'
+    ? isPolarizedSun
+      ? `url(#${lensGradId})`
+      : tintMeta.baseHex
     : '#F8FBFF';
-  const lensOpacity = isSun ? 0.86 : 0.2;
-  const glareOpacity = isSun ? 0.34 : 0.5;
+  const lensOpacity = isSun ? (tintMeta.isMirror ? 0.94 : 0.87) : 0.2;
+  const glareOpacity = isPolarizedSun ? 0.52 : isSun ? 0.28 : 0.48;
 
   // Lower metal rim tone for Clubmaster browline
   const clubMetalHex =
@@ -549,7 +620,12 @@ function SvgEyewearGraphic({
 
   if (style === 'wayfarer') {
     return (
-      <g data-eyewear-style="wayfarer" data-eyewear-lens={lensMode}>
+      <g
+        data-eyewear-style="wayfarer"
+        data-eyewear-lens={lensMode}
+        data-eyewear-polarized={isPolarizedSun ? 'true' : 'false'}
+        data-eyewear-tint={isSun ? lensTint : 'clear'}
+      >
         {/* Temple ear arms hint */}
         <line x1="-17.5" y1="-3.4" x2="-15.8" y2="-3.4" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
         <line x1="15.8" y1="-3.4" x2="17.5" y2="-3.4" stroke={frameStroke} strokeWidth="1.6" strokeLinecap="round" />
@@ -577,14 +653,23 @@ function SvgEyewearGraphic({
           stroke={frameStroke}
           strokeWidth="0.45"
         />
-        {/* Subtle Diagonal Lens Reflection */}
+        {/* Crisp Diagonal Lens Reflection (+ secondary polarized parallel flash) */}
         <path
           d="M-12.5 -2.2 L-10.2 2.4 M6.1 -2.2 L8.4 2.4"
           stroke="#FFFFFF"
-          strokeWidth="0.95"
+          strokeWidth={isPolarizedSun ? '1.15' : '0.9'}
           strokeLinecap="round"
           opacity={glareOpacity}
         />
+        {isPolarizedSun && (
+          <path
+            d="M-9.6 -2.2 L-7.6 1.8 M9.0 -2.2 L11.0 1.8"
+            stroke="#FFFFFF"
+            strokeWidth="0.55"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+        )}
         {/* Classic Wayfarer Endpiece Rivets */}
         <circle cx="-15.7" cy="-3.5" r="0.65" fill={rivetFill} />
         <circle cx="15.7" cy="-3.5" r="0.65" fill={rivetFill} />
@@ -596,7 +681,12 @@ function SvgEyewearGraphic({
     const wireColor = isTortoise ? '#8C582B' : isCrystal ? '#9AA2AA' : frameMeta.hex;
     const wireStroke = active ? '#1A1A19' : frameMeta.strokeHex;
     return (
-      <g data-eyewear-style="aviator" data-eyewear-lens={lensMode}>
+      <g
+        data-eyewear-style="aviator"
+        data-eyewear-lens={lensMode}
+        data-eyewear-polarized={isPolarizedSun ? 'true' : 'false'}
+        data-eyewear-tint={isSun ? lensTint : 'clear'}
+      >
         {/* Iconic Double Bridge (top sweat bar + curved nose bridge) */}
         <line
           x1="-12.6"
@@ -664,17 +754,31 @@ function SvgEyewearGraphic({
         <path
           d="M-13.2 -2.6 L-10.3 3.3 M6.4 -2.6 L9.3 3.3"
           stroke="#FFFFFF"
-          strokeWidth="0.95"
+          strokeWidth={isPolarizedSun ? '1.15' : '0.9'}
           strokeLinecap="round"
           opacity={glareOpacity}
         />
+        {isPolarizedSun && (
+          <path
+            d="M-10.0 -2.6 L-7.5 2.4 M9.6 -2.6 L12.1 2.4"
+            stroke="#FFFFFF"
+            strokeWidth="0.55"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+        )}
       </g>
     );
   }
 
   if (style === 'clubmaster') {
     return (
-      <g data-eyewear-style="clubmaster" data-eyewear-lens={lensMode}>
+      <g
+        data-eyewear-style="clubmaster"
+        data-eyewear-lens={lensMode}
+        data-eyewear-polarized={isPolarizedSun ? 'true' : 'false'}
+        data-eyewear-tint={isSun ? lensTint : 'clear'}
+      >
         {/* Slim Metal Nose Bridge */}
         <path
           d="M-2.7 -1.6 Q0 -3.4 2.7 -1.6"
@@ -735,10 +839,19 @@ function SvgEyewearGraphic({
         <path
           d="M-12.4 -1.6 L-10.3 2.8 M6.4 -1.6 L8.5 2.8"
           stroke="#FFFFFF"
-          strokeWidth="0.9"
+          strokeWidth={isPolarizedSun ? '1.1' : '0.85'}
           strokeLinecap="round"
           opacity={glareOpacity}
         />
+        {isPolarizedSun && (
+          <path
+            d="M-9.6 -1.6 L-7.8 2.1 M9.2 -1.6 L11.0 2.1"
+            stroke="#FFFFFF"
+            strokeWidth="0.55"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+        )}
       </g>
     );
   }
@@ -751,7 +864,12 @@ function SvgEyewearGraphic({
         ? 1.35
         : 2.05;
     return (
-      <g data-eyewear-style="round" data-eyewear-lens={lensMode}>
+      <g
+        data-eyewear-style="round"
+        data-eyewear-lens={lensMode}
+        data-eyewear-polarized={isPolarizedSun ? 'true' : 'false'}
+        data-eyewear-tint={isSun ? lensTint : 'clear'}
+      >
         {/* Classic Arched Keyhole Bridge & Endpiece Lugs */}
         <path
           d="M-2.7 -1.2 Q0 -3.5 2.7 -1.2"
@@ -815,15 +933,24 @@ function SvgEyewearGraphic({
         <path
           d="M-12.1 -2.5 L-9.8 2.4 M6.3 -2.5 L8.6 2.4"
           stroke="#FFFFFF"
-          strokeWidth="0.9"
+          strokeWidth={isPolarizedSun ? '1.1' : '0.85'}
           strokeLinecap="round"
           opacity={glareOpacity}
         />
+        {isPolarizedSun && (
+          <path
+            d="M-9.4 -2.5 L-7.4 1.8 M9.0 -2.5 L11.0 1.8"
+            stroke="#FFFFFF"
+            strokeWidth="0.55"
+            strokeLinecap="round"
+            opacity="0.48"
+          />
+        )}
       </g>
     );
   }
 
-  // Rectangular Optical (clean tailored angles)
+  // Rectangular Optical / Sun (clean tailored angles)
   const rectRim =
     frameFinish === 'gold-wire' ||
     frameFinish === 'silver-wire' ||
@@ -831,7 +958,12 @@ function SvgEyewearGraphic({
       ? 1.3
       : 1.85;
   return (
-    <g data-eyewear-style="rectangular" data-eyewear-lens={lensMode}>
+    <g
+      data-eyewear-style="rectangular"
+      data-eyewear-lens={lensMode}
+      data-eyewear-polarized={isPolarizedSun ? 'true' : 'false'}
+      data-eyewear-tint={isSun ? lensTint : 'clear'}
+    >
       {/* Straight Tailored Bridge & Temples */}
       <line x1="-2.5" y1="-1.6" x2="2.5" y2="-1.6" stroke={frameStroke} strokeWidth={rectRim + 0.25} strokeLinecap="round" />
       <line x1="-2.5" y1="-1.6" x2="2.5" y2="-1.6" stroke={frameFill} strokeOpacity={frameOpacity} strokeWidth={rectRim - 0.35} strokeLinecap="round" />
@@ -886,10 +1018,19 @@ function SvgEyewearGraphic({
       <path
         d="M-13.2 -2.2 L-11.2 1.8 M5.6 -2.2 L7.6 1.8"
         stroke="#FFFFFF"
-        strokeWidth="0.85"
+        strokeWidth={isPolarizedSun ? '1.05' : '0.85'}
         strokeLinecap="round"
         opacity={glareOpacity}
       />
+      {isPolarizedSun && (
+        <path
+          d="M-10.2 -2.2 L-8.4 1.4 M8.6 -2.2 L10.4 1.4"
+          stroke="#FFFFFF"
+          strokeWidth="0.55"
+          strokeLinecap="round"
+          opacity="0.48"
+        />
+      )}
     </g>
   );
 }
@@ -936,6 +1077,7 @@ export function OutfitSilhouette({
   const hasWatch = acc.watch.type !== 'none';
   const hasHat = acc.headwear.type !== 'none';
   const hasEyewear = acc.eyewear.style !== 'none';
+  const hasVisibleSocks = acc.socks.style !== 'no-show';
 
   const jacketColor = getColor(outfit.jacket);
   const midColor = getColor(outfit.midLayer ?? getDefaultMidColor(outfit));
@@ -950,6 +1092,9 @@ export function OutfitSilhouette({
   const psPatColor = getColor(acc.pocketSquare.patternColor);
   const watchStrapColor = getColor(acc.watch.strapColor);
   const hatColor = getColor(acc.headwear.color);
+  const sockColor = getColor(acc.socks.color);
+  const sockPatColor = getColor(acc.socks.patternColor);
+  const lensTintMeta = getEyewearLensTintMeta(acc.eyewear.lensTint);
 
   const jacketShade = getGarmentShading(jacketColor.hex, jacketColor.value);
   const midShade = getGarmentShading(midColor.hex, midColor.value);
@@ -960,6 +1105,7 @@ export function OutfitSilhouette({
   const neckShade = getGarmentShading(neckColor.hex, neckColor.value);
   const psShade = getGarmentShading(psColor.hex, psColor.value);
   const hatShade = getGarmentShading(hatColor.hex, hatColor.value);
+  const sockShade = getGarmentShading(sockColor.hex, sockColor.value);
 
   const jacketPattern = getSlotPattern(outfit, 'jacket');
   const midPattern = getSlotPattern(outfit, 'midLayer');
@@ -998,6 +1144,8 @@ export function OutfitSilhouette({
   const braidPatId = `msb-braid-${uid}`;
   const tortoisePatId = `msb-tort-${uid}`;
   const stubblePatId = `msb-stubble-${uid}`;
+  const lensGradId = `msb-lens-${uid}`;
+  const sockPatId = `msb-sock-${uid}`;
   const shadowId = `garmentShadow-${uid}`;
   const sheenId = `fabricSheen-${uid}`;
   const satinSheenId = `satinSheen-${uid}`;
@@ -1027,6 +1175,9 @@ export function OutfitSilhouette({
 
   const beltFill =
     acc.beltStyle === 'braided' ? `url(#${braidPatId})` : beltColor.hex;
+
+  const sockFill =
+    acc.socks.pattern !== 'solid' ? `url(#${sockPatId})` : sockColor.hex;
 
   const strokeFor = (slot: GarmentSlot, defaultStroke: string) => {
     if (isMissing(slot)) return missingStroke;
@@ -1084,15 +1235,15 @@ export function OutfitSilhouette({
       types.baseType === 'polo' ||
       types.baseType === 'hawaiian');
   const hatTransform = showMannequin
-    ? 'translate(0, -19)'
+    ? 'translate(140, -26) scale(1.12) translate(-140, 0)'
     : hasEyewear
     ? 'translate(0, -16)'
     : undefined;
   const svgViewBox =
     showMannequin && (hasHat || isAccMissing('headwear'))
-      ? '0 -76 280 508'
+      ? '0 -88 280 520'
       : showMannequin
-      ? '0 -62 280 494'
+      ? '0 -72 280 504'
       : (hasHat || isAccMissing('headwear')) && hasEyewear
       ? '0 -66 280 498'
       : hasHat || isAccMissing('headwear')
@@ -1261,6 +1412,30 @@ export function OutfitSilhouette({
               <circle cx="2.5" cy="2.3" r="0.42" fill={facialHairFill} fillOpacity={Math.min(0.6, stubbleOpacity * 1.3)} />
             </pattern>
           )}
+
+          {/* Polarized / Mirror Reflective Diagonal Lens Gradient */}
+          {hasEyewear &&
+            acc.eyewear.lensMode === 'sunglasses' &&
+            (acc.eyewear.polarized || lensTintMeta.isMirror) && (
+              <linearGradient id={lensGradId} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor={lensTintMeta.baseHex} />
+                <stop offset="32%" stopColor={lensTintMeta.midHex} />
+                <stop offset="48%" stopColor={lensTintMeta.highlightHex} />
+                <stop offset="65%" stopColor={lensTintMeta.midHex} />
+                <stop offset="100%" stopColor={lensTintMeta.baseHex} />
+              </linearGradient>
+            )}
+
+          {/* Sock Pattern Definition (Ribbed, Striped, Argyle, Micro-Dot) */}
+          {hasVisibleSocks && acc.socks.pattern !== 'solid' && (
+            <SvgSockPatternDef
+              id={sockPatId}
+              pattern={acc.socks.pattern}
+              primaryHex={sockColor.hex}
+              secondaryHex={sockPatColor.hex}
+              detailHex={sockShade.detail}
+            />
+          )}
         </defs>
 
         {/* Ground shadow beneath shoes */}
@@ -1333,6 +1508,68 @@ export function OutfitSilhouette({
               strokeLinecap="round"
               opacity="0.35"
             />
+          </g>
+        )}
+
+        {/* ============================================================
+            0C. SOCKS (Ankle | Crew | Over-the-Calf; hidden when No-Show)
+            Rendered cleanly between trouser/shorts hems and footwear!
+           ============================================================ */}
+        {hasVisibleSocks && !isAccMissing('socks') && (
+          <g
+            data-accessory-part="socks"
+            data-sock-style={acc.socks.style}
+            data-sock-pattern={acc.socks.pattern}
+            onClick={() => handleClickAccessory('socks')}
+            className={`${accCursor} transition-opacity`}
+          >
+            {(() => {
+              const st = acc.socks.style;
+              const topY =
+                st === 'over-the-calf' ? 292 : st === 'crew' ? 326 : 365;
+              const leftTopX1 = st === 'ankle' ? 102 : 99.5;
+              const leftTopX2 = st === 'ankle' ? 120 : 122.5;
+              const rightTopX1 = 280 - leftTopX2;
+              const rightTopX2 = 280 - leftTopX1;
+              const cuffH = st === 'ankle' ? 4 : 6;
+              return (
+                <>
+                  {/* Left Sock */}
+                  <path
+                    d={`M${leftTopX1} ${topY} L${leftTopX2} ${topY} L120.5 376 Q121 384 122 390 L118 396 L87 396 Q84 391 96 386 Q102 383 102.5 374 Z`}
+                    fill={sockFill}
+                    stroke={isAccActive('socks') ? '#1A1A19' : sockShade.stroke}
+                    strokeWidth={isAccActive('socks') ? 1.9 : 1.05}
+                    strokeLinejoin="round"
+                  />
+                  {/* Right Sock */}
+                  <path
+                    d={`M${rightTopX1} ${topY} L${rightTopX2} ${topY} L177.5 374 Q178 383 184 386 Q196 391 193 396 L162 396 L158 390 Q159 384 159.5 376 Z`}
+                    fill={sockFill}
+                    stroke={isAccActive('socks') ? '#1A1A19' : sockShade.stroke}
+                    strokeWidth={isAccActive('socks') ? 1.9 : 1.05}
+                    strokeLinejoin="round"
+                  />
+                  {/* Subtle Top Ribbed Cuff Band */}
+                  <line
+                    x1={leftTopX1 + 0.8}
+                    y1={topY + cuffH}
+                    x2={leftTopX2 - 0.8}
+                    y2={topY + cuffH}
+                    stroke={sockShade.detail}
+                    strokeWidth="0.95"
+                  />
+                  <line
+                    x1={rightTopX1 + 0.8}
+                    y1={topY + cuffH}
+                    x2={rightTopX2 - 0.8}
+                    y2={topY + cuffH}
+                    stroke={sockShade.detail}
+                    strokeWidth="0.95"
+                  />
+                </>
+              );
+            })()}
           </g>
         )}
 
@@ -1706,13 +1943,13 @@ export function OutfitSilhouette({
         </g>
 
         {/* ============================================================
-            MANNEQUIN NECK & COLLARBONE BASE (Recalibrated Proportional Neck)
+            MANNEQUIN NECK & COLLARBONE BASE (Balanced 28px Neck for 52px Head)
            ============================================================ */}
         {showMannequin && skinMeta && (
           <g data-mannequin-part="neck" className="pointer-events-none">
-            {/* Proportional neck column (25px wide) & upper-chest base behind open collars */}
+            {/* Proportional neck column (28px wide) & upper-chest base behind open collars */}
             <path
-              d="M127.5 6 L152.5 6 L153.5 22 Q157 29 171 34 L171 57 L109 57 L109 34 Q123 29 126.5 22 Z"
+              d="M126 4 L154 4 L155 22 Q158.5 29 172 34 L172 57 L108 57 L108 34 Q121.5 29 125 22 Z"
               fill={skinMeta.hex}
               stroke={skinMeta.strokeHex}
               strokeWidth="1.05"
@@ -1720,13 +1957,13 @@ export function OutfitSilhouette({
             />
             {/* Soft chin cast shadow on upper neck */}
             <path
-              d="M128 8 Q140 16.5 152 8 L152.6 14 Q140 22 127.4 14 Z"
+              d="M126.5 7 Q140 16.5 153.5 7 L154 13.5 Q140 22.5 126 13.5 Z"
               fill={skinMeta.shadowHex}
-              opacity="0.6"
+              opacity="0.58"
             />
             {/* Subtle minimalist collarbone lines (peeks cleanly inside open tees / camp collars) */}
             <path
-              d="M120 38.5 Q129.5 41.5 137 39.5 M160 38.5 Q150.5 41.5 143 39.5"
+              d="M119 38.5 Q129 41.5 137 39.5 M161 38.5 Q151 41.5 143 39.5"
               fill="none"
               stroke={skinMeta.shadowHex}
               strokeWidth="1"
@@ -2850,149 +3087,149 @@ export function OutfitSilhouette({
 
         {/* ============================================================
             MANNEQUIN HEAD, EYES, FACIAL HAIR & HAIR SILHOUETTE
-            Recalibrated anatomical proportion: 44px head width (~1/3 of 132px shoulders)
-            × 58px crown-to-chin height, naturally anchored above collar & underneath hats.
+            Scaled +18% to a fuller, natural anatomical proportion: 52px head width
+            × 67.5px crown-to-chin height with 28px proportional neck.
            ============================================================ */}
         {showMannequin && skinMeta && (
           <g data-mannequin-part="head" className="pointer-events-none">
             {/* Proportional Minimalist Ears (brow-to-nose vertical span) */}
             <ellipse
-              cx="117.2"
-              cy="-14.5"
-              rx="3.1"
-              ry="6.4"
+              cx="113.2"
+              cy="-20"
+              rx="3.6"
+              ry="7.4"
               fill={skinMeta.hex}
               stroke={skinMeta.strokeHex}
-              strokeWidth="1.05"
+              strokeWidth="1.1"
             />
             <ellipse
-              cx="162.8"
-              cy="-14.5"
-              rx="3.1"
-              ry="6.4"
+              cx="166.8"
+              cy="-20"
+              rx="3.6"
+              ry="7.4"
               fill={skinMeta.hex}
               stroke={skinMeta.strokeHex}
-              strokeWidth="1.05"
+              strokeWidth="1.1"
             />
-            {/* Balanced Sculptural Head & Jawline Silhouette (44px wide x 58px tall) */}
+            {/* Balanced Sculptural Head & Jawline Silhouette (52px wide x 67.5px tall) */}
             <path
-              d="M118 -25 C118 -39.5, 127.5 -46.5, 140 -46.5 C152.5 -46.5, 162 -39.5, 162 -25 L161.2 -8.5 C160.5 1.8, 153.2 8.2, 144.8 10.6 Q140 12 135.2 10.6 C126.8 8.2, 119.5 1.8, 118.8 -8.5 Z"
+              d="M114 -31.5 C114 -48.5, 125.2 -57, 140 -57 C154.8 -57, 166 -48.5, 166 -31.5 L165 -12.5 C164.2 -0.2, 155.6 7.4, 145.6 10.2 Q140 11.8 134.4 10.2 C124.4 7.4, 115.8 -0.2, 115 -12.5 Z"
               fill={skinMeta.hex}
               stroke={skinMeta.strokeHex}
-              strokeWidth="1.15"
+              strokeWidth="1.2"
               strokeLinejoin="round"
             />
             {/* Subtle Editorial Studio Cheek / Jaw Plane Shading */}
             <path
-              d="M153.5 -37.5 C158.8 -33.5, 161.2 -27, 160.8 -16 L160 -8.5 C159.2 1, 152.4 7.2, 144.4 9.5 Q142 10.3 139.8 10.5 C147.5 7, 153.6 0.2, 154.6 -10.5 C155.5 -21, 155.2 -31, 153.5 -37.5 Z"
+              d="M156 -46.2 C162.2 -41.5, 165 -33.8, 164.6 -21 L163.6 -12.5 C162.7 -1.2, 154.6 6.2, 145.2 8.9 Q142.4 9.8 139.8 10.1 C148.8 6, 156 -2, 157.2 -14.8 C158.2 -27, 158 -38.8, 156 -46.2 Z"
               fill={skinMeta.shadowHex}
-              opacity="0.32"
+              opacity="0.3"
             />
             {/* Subtle Minimalist Nose & Mouth Shadow Cues */}
             <path
-              d="M140 -16.5 L140 -9.6 Q138.6 -8.4 137.4 -8.8 M140 -9.6 Q141.4 -8.4 142.6 -8.8"
+              d="M140 -21.8 L140 -13.6 Q138.3 -12.2 136.9 -12.6 M140 -13.6 Q141.7 -12.2 143.1 -12.6"
               fill="none"
               stroke={skinMeta.shadowHex}
-              strokeWidth="0.85"
+              strokeWidth="0.95"
               strokeLinecap="round"
-              opacity="0.48"
+              opacity="0.46"
             />
             <path
-              d="M134.8 -0.3 Q140 1.2 145.2 -0.3"
+              d="M133.9 -1.8 Q140 0.0 146.1 -1.8"
               fill="none"
               stroke={skinMeta.strokeHex}
-              strokeWidth="0.85"
+              strokeWidth="0.95"
               strokeLinecap="round"
               opacity="0.42"
             />
-            {/* Minimalist Editorial Eyes tinted with active Eye Color (mid-head y = -18.5) */}
+            {/* Minimalist Editorial Eyes tinted with active Eye Color (mid-head y = -24.5) */}
             {eyeMeta && (
               <g data-mannequin-part="eyes" data-eye-color={eyeMeta.id}>
                 {/* Refined Brow Arcs */}
                 <path
-                  d="M125.0 -23.7 Q130.4 -25.6 135.8 -24.1 M144.2 -24.1 Q149.6 -25.6 155.0 -23.7"
+                  d="M122.3 -30.5 Q128.6 -32.8 134.8 -31.0 M145.2 -31.0 Q151.4 -32.8 157.7 -30.5"
                   fill="none"
                   stroke={hairMeta?.hex ?? skinMeta.strokeHex}
-                  strokeWidth="1.25"
+                  strokeWidth="1.45"
                   strokeLinecap="round"
                   opacity="0.64"
                 />
-                {/* Left Eye (cx = 130.4, cy = -18.5) */}
+                {/* Left Eye (cx = 128.6, cy = -24.5) */}
                 <path
-                  d="M126.2 -18.5 Q130.4 -21.2 134.6 -18.5 Q130.4 -16.0 126.2 -18.5 Z"
+                  d="M123.7 -24.5 Q128.6 -27.7 133.5 -24.5 Q128.6 -21.6 123.7 -24.5 Z"
                   fill="#FAF9F5"
                   fillOpacity="0.93"
                   stroke={skinMeta.strokeHex}
-                  strokeWidth="0.5"
+                  strokeWidth="0.55"
                 />
                 <circle
-                  cx="130.4"
-                  cy="-18.5"
-                  r="2.3"
+                  cx="128.6"
+                  cy="-24.5"
+                  r="2.65"
                   fill={eyeMeta.hex}
                   stroke={eyeMeta.ringHex}
-                  strokeWidth="0.45"
+                  strokeWidth="0.5"
                 />
-                <circle cx="131.0" cy="-17.8" r="0.7" fill={eyeMeta.fleckHex} opacity="0.72" />
-                <circle cx="130.4" cy="-18.5" r="1.0" fill="#181716" />
-                <circle cx="129.6" cy="-19.2" r="0.48" fill="#FFFFFF" opacity="0.95" />
+                <circle cx="129.3" cy="-23.7" r="0.82" fill={eyeMeta.fleckHex} opacity="0.72" />
+                <circle cx="128.6" cy="-24.5" r="1.15" fill="#181716" />
+                <circle cx="127.7" cy="-25.3" r="0.54" fill="#FFFFFF" opacity="0.95" />
                 <path
-                  d="M125.8 -18.7 Q130.4 -21.7 135.0 -18.7"
+                  d="M123.2 -24.7 Q128.6 -28.2 134.0 -24.7"
                   fill="none"
                   stroke={skinMeta.strokeHex}
-                  strokeWidth="0.9"
+                  strokeWidth="1.0"
                   strokeLinecap="round"
                 />
-                {/* Right Eye (cx = 149.6, cy = -18.5) */}
+                {/* Right Eye (cx = 151.4, cy = -24.5) */}
                 <path
-                  d="M145.4 -18.5 Q149.6 -21.2 153.8 -18.5 Q149.6 -16.0 145.4 -18.5 Z"
+                  d="M146.5 -24.5 Q151.4 -27.7 156.3 -24.5 Q151.4 -21.6 146.5 -24.5 Z"
                   fill="#FAF9F5"
                   fillOpacity="0.93"
                   stroke={skinMeta.strokeHex}
-                  strokeWidth="0.5"
+                  strokeWidth="0.55"
                 />
                 <circle
-                  cx="149.6"
-                  cy="-18.5"
-                  r="2.3"
+                  cx="151.4"
+                  cy="-24.5"
+                  r="2.65"
                   fill={eyeMeta.hex}
                   stroke={eyeMeta.ringHex}
-                  strokeWidth="0.45"
+                  strokeWidth="0.5"
                 />
-                <circle cx="150.2" cy="-17.8" r="0.7" fill={eyeMeta.fleckHex} opacity="0.72" />
-                <circle cx="149.6" cy="-18.5" r="1.0" fill="#181716" />
-                <circle cx="148.8" cy="-19.2" r="0.48" fill="#FFFFFF" opacity="0.95" />
+                <circle cx="152.1" cy="-23.7" r="0.82" fill={eyeMeta.fleckHex} opacity="0.72" />
+                <circle cx="151.4" cy="-24.5" r="1.15" fill="#181716" />
+                <circle cx="150.5" cy="-25.3" r="0.54" fill="#FFFFFF" opacity="0.95" />
                 <path
-                  d="M145.0 -18.7 Q149.6 -21.7 154.2 -18.7"
+                  d="M146.0 -24.7 Q151.4 -28.2 156.8 -24.7"
                   fill="none"
                   stroke={skinMeta.strokeHex}
-                  strokeWidth="0.9"
+                  strokeWidth="1.0"
                   strokeLinecap="round"
                 />
               </g>
             )}
 
-            {/* Facial Hair Overlays (Automatically tinted to active Hair Color) */}
+            {/* Facial Hair Overlays (Scaled smoothly to 52px head & auto-tinted to Hair Color) */}
             {facialHairStyle !== 'clean-shaven' && (
               <g data-mannequin-part="facial-hair" data-facial-hair={facialHairStyle}>
                 {facialHairStyle === 'light-stubble' && (
                   <>
                     {/* Soft semi-transparent lower-face stubble contour + stippled texture */}
                     <path
-                      d="M119.2 -14.5 Q123 -6.5 131.5 -5.4 L148.5 -5.4 Q157 -6.5 160.8 -14.5 L160.9 -8.2 C160.2 1.6, 153 8.0, 144.6 10.3 Q140 11.6 135.4 10.3 C127 8.0, 119.8 1.6, 119.1 -8.2 Z"
+                      d="M115.4 -19.2 Q120 -9.5 130 -8.2 L150 -8.2 Q160 -9.5 164.6 -19.2 L164.7 -12 C163.9 -0.4, 155.4 7.1, 145.4 9.8 Q140 11.4 134.6 9.8 C124.6 7.1, 116.1 -0.4, 115.3 -12 Z"
                       fill={`url(#${stubblePatId})`}
                     />
                     {/* Subtle mouth cutout to keep lips crisp */}
-                    <ellipse cx="140" cy="-0.4" rx="5.2" ry="1.4" fill={skinMeta.hex} fillOpacity="0.65" />
+                    <ellipse cx="140" cy="-1.9" rx="6.1" ry="1.7" fill={skinMeta.hex} fillOpacity="0.65" />
                   </>
                 )}
 
                 {facialHairStyle === 'mustache' && (
                   <path
-                    d="M130.4 -2.2 Q135.2 -5.8 140 -4.1 Q144.8 -5.8 149.6 -2.2 Q150.4 -0.4 148.4 0.1 Q144.2 -1.6 140 -1.2 Q135.8 -1.6 131.6 0.1 Q129.6 -0.4 130.4 -2.2 Z"
+                    d="M128.6 -4.0 Q134.3 -8.2 140 -6.2 Q145.7 -8.2 151.4 -4.0 Q152.3 -1.9 149.9 -1.3 Q144.9 -3.3 140 -2.8 Q135.1 -3.3 130.1 -1.3 Q127.7 -1.9 128.6 -4.0 Z"
                     fill={facialHairFill}
                     stroke={facialHairStroke}
-                    strokeWidth="0.7"
+                    strokeWidth="0.8"
                     strokeLinejoin="round"
                   />
                 )}
@@ -3001,22 +3238,22 @@ export function OutfitSilhouette({
                   <>
                     {/* Mustache + Vertical Connectors + Contoured Chin Beard */}
                     <path
-                      d="M130.8 -2.3 Q135.2 -5.6 140 -4.0 Q144.8 -5.6 149.2 -2.3 L150.2 2.4 Q150 7.6 145.6 10.5 Q140 12.6 134.4 10.5 Q130 7.6 129.8 2.4 Z"
+                      d="M129.1 -4.2 Q134.3 -8.0 140 -6.1 Q145.7 -8.0 150.9 -4.2 L152.1 1.4 Q151.8 7.6 146.6 11.0 Q140 13.4 133.4 11.0 Q128.2 7.6 127.9 1.4 Z"
                       fill={facialHairFill}
                       stroke={facialHairStroke}
-                      strokeWidth="0.8"
+                      strokeWidth="0.9"
                       strokeLinejoin="round"
                     />
                     {/* Clean framed lip opening */}
                     <path
-                      d="M134.1 -1.2 Q140 -2.1 145.9 -1.2 Q146.5 1.4 145.0 2.4 Q140 3.2 135.0 2.4 Q133.5 1.4 134.1 -1.2 Z"
+                      d="M133.0 -2.8 Q140 -3.9 147.0 -2.8 Q147.7 0.2 145.9 1.4 Q140 2.4 134.1 1.4 Q132.3 0.2 133.0 -2.8 Z"
                       fill={skinMeta.hex}
                     />
                     <path
-                      d="M135.4 -0.2 Q140 1.0 144.6 -0.2"
+                      d="M134.5 -1.6 Q140 -0.2 145.5 -1.6"
                       fill="none"
                       stroke={skinMeta.strokeHex}
-                      strokeWidth="0.8"
+                      strokeWidth="0.9"
                       strokeLinecap="round"
                       opacity="0.55"
                     />
@@ -3027,31 +3264,31 @@ export function OutfitSilhouette({
                   <>
                     {/* Neat contoured short boxed beard hugging jawline tightly */}
                     <path
-                      d="M118.4 -18.5 L120.8 -18.5 L122.4 -10.5 Q125.6 -6.2 132.2 -5.2 Q136 -5.4 140 -4.2 Q144 -5.4 147.8 -5.2 Q154.4 -6.2 157.6 -10.5 L159.2 -18.5 L161.6 -18.5 L161.4 -7.5 C160.8 2.8, 153.4 9.2, 144.8 11.4 Q140 12.8 135.2 11.4 C126.6 9.2, 119.2 2.8, 118.6 -7.5 Z"
+                      d="M114.5 -24.2 L117.4 -24.2 L119.2 -14.6 Q123.0 -9.4 130.8 -8.1 Q135.2 -8.3 140 -6.8 Q144.8 -8.3 149.2 -8.1 Q157.0 -9.4 160.8 -14.6 L162.6 -24.2 L165.5 -24.2 L165.2 -11.2 C164.5 1.0, 155.8 8.6, 145.7 11.2 Q140 12.9 134.3 11.2 C124.2 8.6, 115.5 1.0, 114.8 -11.2 Z"
                       fill={facialHairFill}
                       stroke={facialHairStroke}
-                      strokeWidth="0.85"
+                      strokeWidth="0.95"
                       strokeLinejoin="round"
                     />
                     {/* Clean mouth window */}
                     <path
-                      d="M134.2 -1.2 Q140 -2.1 145.8 -1.2 Q146.4 1.2 145.0 2.2 Q140 3.0 135.0 2.2 Q133.6 1.2 134.2 -1.2 Z"
+                      d="M133.1 -2.8 Q140 -3.9 146.9 -2.8 Q147.6 0.0 145.9 1.2 Q140 2.2 134.1 1.2 Q132.4 0.0 133.1 -2.8 Z"
                       fill={skinMeta.hex}
                     />
                     <path
-                      d="M135.4 -0.2 Q140 1.0 144.6 -0.2"
+                      d="M134.5 -1.6 Q140 -0.2 145.5 -1.6"
                       fill="none"
                       stroke={skinMeta.strokeHex}
-                      strokeWidth="0.8"
+                      strokeWidth="0.9"
                       strokeLinecap="round"
                       opacity="0.55"
                     />
                     {/* Subtle jaw-edge trim sheen */}
                     <path
-                      d="M124 3.5 Q132 9.4 140 10.1"
+                      d="M121 2.0 Q130.5 8.8 140 9.7"
                       fill="none"
                       stroke={facialHairHighlight}
-                      strokeWidth="0.95"
+                      strokeWidth="1.05"
                       strokeLinecap="round"
                       opacity="0.4"
                     />
@@ -3062,31 +3299,31 @@ export function OutfitSilhouette({
                   <>
                     {/* Fuller structured lower-face beard extending smoothly past chin */}
                     <path
-                      d="M117.8 -18.5 L120.8 -18.5 L122.4 -11.5 Q126 -7.2 132.5 -5.8 Q136.2 -5.9 140 -4.5 Q143.8 -5.9 147.5 -5.8 Q154 -7.2 157.6 -11.5 L159.2 -18.5 L162.2 -18.5 L162.8 -6.5 C163.1 4.2, 156.2 12.4, 146.2 15.6 Q140 17.5 133.8 15.6 C123.8 12.4, 116.9 4.2, 117.2 -6.5 Z"
+                      d="M113.8 -24.2 L117.4 -24.2 L119.2 -15.8 Q123.5 -10.6 131.2 -8.8 Q135.5 -8.9 140 -7.2 Q144.5 -8.9 148.8 -8.8 Q156.5 -10.6 160.8 -15.8 L162.6 -24.2 L166.2 -24.2 L166.9 -10.0 C167.3 2.8, 159.1 12.5, 147.3 16.2 Q140 18.5 132.7 16.2 C120.9 12.5, 112.7 2.8, 113.1 -10.0 Z"
                       fill={facialHairFill}
                       stroke={facialHairStroke}
-                      strokeWidth="0.95"
+                      strokeWidth="1.05"
                       strokeLinejoin="round"
                     />
                     {/* Clean framed mouth window */}
                     <path
-                      d="M134.4 -1.0 Q140 -1.9 145.6 -1.0 Q146.2 1.1 144.8 2.0 Q140 2.7 135.2 2.0 Q133.8 1.1 134.4 -1.0 Z"
+                      d="M133.3 -2.6 Q140 -3.6 146.7 -2.6 Q147.4 -0.1 145.7 1.0 Q140 1.9 134.3 1.0 Q132.6 -0.1 133.3 -2.6 Z"
                       fill={skinMeta.hex}
                     />
                     <path
-                      d="M135.5 -0.1 Q140 0.9 144.5 -0.1"
+                      d="M134.7 -1.5 Q140 -0.3 145.3 -1.5"
                       fill="none"
                       stroke={skinMeta.strokeHex}
-                      strokeWidth="0.8"
+                      strokeWidth="0.9"
                       strokeLinecap="round"
                       opacity="0.55"
                     />
                     {/* Subtle directional texture sheen */}
                     <path
-                      d="M123.5 5.2 Q131.5 12.2 140 13.4 M147.5 12.2 Q153.5 9.8 156.8 5.2"
+                      d="M120.5 4.0 Q130 12.2 140 13.7 M148.8 12.2 Q156 9.4 159.8 4.0"
                       fill="none"
                       stroke={facialHairHighlight}
-                      strokeWidth="1.05"
+                      strokeWidth="1.15"
                       strokeLinecap="round"
                       opacity="0.42"
                     />
@@ -3099,18 +3336,18 @@ export function OutfitSilhouette({
             {hairMeta && hairMeta.hex ? (
               <g data-mannequin-part="hair">
                 <path
-                  d="M117.1 -19.2 C115.6 -28.8, 117.8 -41.8, 127.8 -47.2 C135 -50.8, 147.2 -51, 154.4 -46.2 C162.4 -40.8, 164.4 -28.8, 162.9 -19.2 L160.4 -19.8 C159.8 -27.2, 158 -31.8, 154.6 -34.2 C149.2 -32.8, 138.6 -32.2, 129.2 -34.8 C124.8 -32.4, 121 -28, 119.6 -19.8 Z"
+                  d="M113.0 -25.0 C111.2 -36.4, 113.8 -51.6, 125.6 -58.0 C134.1 -62.2, 148.5 -62.5, 157.0 -56.8 C166.4 -50.4, 168.8 -36.4, 167.0 -25.0 L164.1 -25.8 C163.4 -34.5, 161.3 -39.9, 157.3 -42.7 C150.9 -41.1, 138.4 -40.4, 127.3 -43.4 C122.1 -40.6, 117.6 -35.4, 115.9 -25.8 Z"
                   fill={hairMeta.hex}
                   stroke={hairMeta.strokeHex ?? hairMeta.hex}
-                  strokeWidth="1.05"
+                  strokeWidth="1.1"
                   strokeLinejoin="round"
                 />
                 {hairMeta.highlightHex && (
                   <path
-                    d="M128 -44 Q140 -47.6 151.8 -43.5"
+                    d="M125.8 -54.2 Q140 -58.4 153.9 -53.6"
                     fill="none"
                     stroke={hairMeta.highlightHex}
-                    strokeWidth="1.4"
+                    strokeWidth="1.55"
                     strokeLinecap="round"
                     opacity="0.55"
                   />
@@ -3118,10 +3355,10 @@ export function OutfitSilhouette({
               </g>
             ) : (
               <path
-                d="M128.5 -40.5 Q137.5 -43.8 147.2 -41"
+                d="M126.4 -50.1 Q137.0 -54.0 148.5 -50.7"
                 fill="none"
                 stroke={skinMeta.highlightHex}
-                strokeWidth="1.45"
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 opacity="0.6"
               />
@@ -3130,14 +3367,14 @@ export function OutfitSilhouette({
         )}
 
         {/* ============================================================
-            0B. EYEWEAR (Aligned to recalibrated 44px face at y = -18.3, or Flat-Lay Top)
+            0B. EYEWEAR (Aligned to 52px Mannequin face at y = -24.2, or Flat-Lay Top)
            ============================================================ */}
         {hasEyewear && !isAccMissing('eyewear') && (
           <g
             data-eyewear-placement={showMannequin ? 'mannequin-face' : 'flat-lay-top'}
             transform={
               showMannequin
-                ? 'translate(140, -18.3) scale(1.25)'
+                ? 'translate(140, -24.2) scale(1.46)'
                 : hasHat
                 ? 'translate(140, -3) scale(1.38)'
                 : 'translate(140, 2) scale(1.48)'
@@ -3150,6 +3387,9 @@ export function OutfitSilhouette({
               style={acc.eyewear.style}
               lensMode={acc.eyewear.lensMode}
               frameFinish={acc.eyewear.frameFinish}
+              polarized={acc.eyewear.polarized}
+              lensTint={acc.eyewear.lensTint}
+              lensGradId={lensGradId}
               tortoisePatId={tortoisePatId}
               active={isAccActive('eyewear')}
             />
@@ -3929,7 +4169,7 @@ export function OutfitSilhouette({
             {hasHat && (
               <SlotTag
                 x={254}
-                y={showMannequin ? -44 : hasEyewear ? -36 : -22}
+                y={showMannequin ? -56 : hasEyewear ? -36 : -22}
                 label={getHatMeta(acc.headwear.type).shortLabel}
                 colorName={hatColor.shortName}
                 active={isAccActive('headwear')}
@@ -3939,9 +4179,13 @@ export function OutfitSilhouette({
             {hasEyewear && (
               <SlotTag
                 x={26}
-                y={showMannequin ? -18 : 4}
+                y={showMannequin ? -24 : 4}
                 label={`${getEyewearStyleMeta(acc.eyewear.style).shortLabel} · ${
-                  acc.eyewear.lensMode === 'sunglasses' ? 'Sun' : 'Optical'
+                  acc.eyewear.lensMode === 'sunglasses'
+                    ? acc.eyewear.polarized
+                      ? 'Pol. Sun'
+                      : 'Sun'
+                    : 'Optical'
                 }`}
                 colorName={getEyewearFrameMeta(acc.eyewear.frameFinish).shortLabel}
                 active={isAccActive('eyewear')}
@@ -4033,6 +4277,22 @@ export function OutfitSilhouette({
               locked={lockedSlots?.has('bottoms')}
               align="left"
             />
+            {hasVisibleSocks && (
+              <SlotTag
+                x={254}
+                y={344}
+                label={getSockStyleMeta(acc.socks.style).shortLabel}
+                colorName={
+                  acc.socks.pattern === 'solid'
+                    ? sockColor.shortName
+                    : `${sockColor.shortName} · ${
+                        getSockPatternMeta(acc.socks.pattern).shortLabel
+                      }`
+                }
+                active={isAccActive('socks')}
+                align="left"
+              />
+            )}
             <SlotTag
               x={254}
               y={390}

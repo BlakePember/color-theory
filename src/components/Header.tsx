@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   BookOpen,
-  Compass,
   Palette,
   Shirt,
   Sparkles,
@@ -10,9 +9,8 @@ import { BrandLogo } from './BrandLogo';
 
 export type AppTab =
   | 'sandbox'
-  | 'wheel'
+  | 'colors'
   | 'guide'
-  | 'palettes'
   | 'quiz';
 
 interface HeaderProps {
@@ -28,9 +26,8 @@ const TABS: {
   icon: typeof Shirt;
 }[] = [
   { id: 'sandbox', label: 'Sandbox', shortLabel: 'Sandbox', icon: Shirt },
-  { id: 'wheel', label: 'Color Wheel', shortLabel: 'Wheel', icon: Compass },
+  { id: 'colors', label: 'Colors', shortLabel: 'Colors', icon: Palette },
   { id: 'guide', label: 'Style Guide', shortLabel: 'Guide', icon: BookOpen },
-  { id: 'palettes', label: 'Palettes', shortLabel: 'Palettes', icon: Palette },
   { id: 'quiz', label: 'Quiz', shortLabel: 'Quiz', icon: Sparkles },
 ];
 
@@ -80,7 +77,7 @@ export function Header({ activeTab, onSelectTab, quizStreak }: HeaderProps) {
           )}
         </div>
 
-        {/* 5-Tab Structured Editorial Navigation (generous mobile padding + smooth horizontal scroll) */}
+        {/* 4-Tab Structured Editorial Navigation (generous mobile padding + smooth horizontal scroll) */}
         <div className="relative w-full min-w-0 lg:w-auto">
           <nav
             aria-label="Primary sections"

@@ -49,16 +49,21 @@ import {
 import { PatternMeta, getPatternMeta, isPatternSlot } from '../data/patterns';
 import {
   EyewearFrameFinish,
+  EyewearLensTint,
   TieKnotType,
   getBeltStyleMeta,
+  getDefaultSockPatternColor,
   getEffectiveEyewearMetal,
   getEyewearFrameMeta,
+  getEyewearLensTintMeta,
   getEyewearStyleMeta,
   getHatMeta,
   getLeatherFamily,
   getMetalMeta,
   getNeckwearMeta,
   getNeckwearPatternMeta,
+  getSockPatternMeta,
+  getSockStyleMeta,
   getTieKnotMeta,
   resolveAccessories,
 } from '../data/accessories';
@@ -84,10 +89,14 @@ export interface QuickSwap {
     | 'tie-darker'
     | 'tie-knot-fix'
     | 'sync-eyewear-metal'
-    | 'eyewear-to-optical';
+    | 'eyewear-to-optical'
+    | 'eyewear-classic-lens'
+    | 'socks-match-trousers'
+    | 'socks-no-show';
   accessoryLabel?: string;
   toKnot?: TieKnotType;
   toFrameFinish?: EyewearFrameFinish;
+  toLensTint?: EyewearLensTint;
   fromColorId: string;
   toColorId: string;
   fromPattern?: GarmentPatternType;
@@ -2878,18 +2887,50 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
-  // 8G. Eyewear Hardware Cohesion & Dress Code Etiquette
+  // 8G. Eyewear Hardware Cohesion, Polarized / Lens Tint & Dress Code Etiquette
   const ew = accessories.eyewear;
   if (ew.style !== 'none') {
     const ewStyleMeta = getEyewearStyleMeta(ew.style);
     const ewFrameMeta = getEyewearFrameMeta(ew.frameFinish);
+    const ewTintMeta = getEyewearLensTintMeta(ew.lensTint);
     const ewMetal = getEffectiveEyewearMetal(ew.style, ew.frameFinish);
     const isStrictEvening =
       outerType === 'tuxedo-jacket' ||
       bottomsType === 'tuxedo-trousers' ||
       baseType === 'tuxedo-shirt';
+    const isFormalSuiting =
+      isSuitingJacket(outerType) ||
+      isTailoredTrouser(bottomsType) ||
+      shoesType === 'dress-shoes' ||
+      accessories.neckwear.type === 'necktie' ||
+      accessories.neckwear.type === 'bow-tie';
+    const isTailoredOrSmartCasual =
+      isFormalSuiting ||
+      isTailoredJacket(outerType) ||
+      outerType === 'overcoat' ||
+      outerType === 'overshirt' ||
+      baseType === 'oxford' ||
+      baseType === 'polo' ||
+      bottomsType === 'chinos' ||
+      shoesType === 'loafers' ||
+      shoesType === 'chelsea-boots' ||
+      shoesType === 'chukka-boots' ||
+      shoesType === 'driving-mocs';
+    const isCasualOutdoor =
+      isShortsType(bottomsType) ||
+      baseType === 'tshirt' ||
+      baseType === 'hawaiian' ||
+      baseType === 'polo' ||
+      shoesType === 'sneakers' ||
+      shoesType === 'chunky-sneakers' ||
+      shoesType === 'boat-shoes' ||
+      shoesType === 'sandals' ||
+      accessories.headwear.type === 'baseball-cap' ||
+      accessories.headwear.type === 'panama-hat' ||
+      accessories.headwear.type === 'bucket-hat';
 
     let ewIssue = false;
+    let addedLensInsight = false;
 
     // Flag tinted sunglasses in strict indoor Black Tie / White Tie evening attire
     if (ew.lensMode === 'sunglasses' && isStrictEvening) {
@@ -2902,6 +2943,44 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         status: 'warn',
         detail: `Tinted ${ewStyleMeta.shortLabel} sunglasses clash with indoor Black Tie / White Tie evening dress codes—switch to Clear Optical frames or remove eyewear.`,
       });
+    } else if (ew.lensMode === 'sunglasses') {
+      // Polarized mirror vs. classic lens tint formality evaluation
+      if (ewTintMeta.isMirror) {
+        if (isFormalSuiting) {
+          score -= 10;
+          hasAccessoryIssue = true;
+          ewIssue = true;
+          addedLensInsight = true;
+          insights.push({
+            id: 'eyewear-lens',
+            label: 'Reflective Mirror Lenses with Formal Suiting',
+            status: 'warn',
+            detail: `${ewTintMeta.label} lenses read overly sporty and flashy against tailored suiting—save bright reflective polarized mirrors for casual, outdoor, or summer fits and switch to Classic Smoke, G-15 Green, or Warm Brown here.`,
+          });
+        } else if (isCasualOutdoor) {
+          score += 1;
+          addedLensInsight = true;
+          insights.push({
+            id: 'eyewear-lens',
+            label: 'Polarized Mirror Outdoor Match',
+            status: 'pass',
+            detail: `${ewTintMeta.label} lenses deliver crisp glare-cutting polarized clarity that pairs naturally with relaxed casual, outdoor, and summer outfits.`,
+          });
+        }
+      } else if (isTailoredOrSmartCasual) {
+        score += 1;
+        addedLensInsight = true;
+        insights.push({
+          id: 'eyewear-lens',
+          label: ew.polarized
+            ? `Classic Polarized ${ewTintMeta.shortLabel} Lenses`
+            : `Classic ${ewTintMeta.shortLabel} Lenses`,
+          status: 'pass',
+          detail: `${ewTintMeta.label}${
+            ew.polarized ? ' (Polarized)' : ''
+          } lenses cut glare cleanly without loud mirror flash—an understated, timeless pairing for tailored and smart-casual silhouettes.`,
+        });
+      }
     }
 
     // Check metallic eyewear frames/accents against active Watch and/or Belt hardware
@@ -2942,7 +3021,7 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
           }—matching frame metal gives a tighter finish.`,
         });
       }
-    } else if (!ewIssue) {
+    } else if (!ewIssue && !addedLensInsight) {
       insights.push({
         id: 'eyewear-style',
         label: `${ewStyleMeta.shortLabel} ${
@@ -2950,7 +3029,9 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
         } Polish`,
         status: 'pass',
         detail: `${ewFrameMeta.label} ${ewStyleMeta.shortLabel} ${
-          ew.lensMode === 'sunglasses' ? 'sunglasses' : 'optical frames'
+          ew.lensMode === 'sunglasses'
+            ? `${ewTintMeta.shortLabel.toLowerCase()}${ew.polarized ? ' polarized' : ''} sunglasses`
+            : 'optical frames'
         } frame the face cleanly and reinforce the outfit’s ${
           ewFrameMeta.undertone === 'warm'
             ? 'warm'
@@ -2958,6 +3039,151 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
             ? 'cool'
             : 'clean neutral'
         } palette.`,
+      });
+    }
+  }
+
+  // 8H. Socks Length, Color & Formality Rules
+  const sk = accessories.socks;
+  if (sk.style !== 'no-show' || sk.explicit) {
+    const sockColor = getColor(sk.color);
+    const sockStyleMeta = getSockStyleMeta(sk.style);
+    const sockPatMeta = getSockPatternMeta(sk.pattern);
+    const isWhiteSock =
+      sockColor.id === 'white' ||
+      sockColor.id === 'stark-white' ||
+      sockColor.id === 'chalk-white' ||
+      (sockColor.hueFamily === 'achromatic' && sockColor.value >= 90);
+    const isLightBottoms = bottomsColor.value >= 78;
+    const isFormalTailoring =
+      shoesType === 'dress-shoes' ||
+      isSuitingJacket(outerType) ||
+      isTailoredTrouser(bottomsType);
+    const hasShorts = isShortsType(bottomsType);
+    const isDarkDressSock =
+      sk.style === 'over-the-calf' ||
+      (sk.style === 'crew' &&
+        (sockColor.value <= 30 ||
+          sk.pattern === 'argyle' ||
+          sk.pattern === 'ribbed' ||
+          sk.pattern === 'micro-dot') &&
+        (sockColor.value <= 34 ||
+          shoesType === 'loafers' ||
+          shoesType === 'boat-shoes' ||
+          shoesType === 'driving-mocs' ||
+          shoesType === 'dress-shoes'));
+    const isBareAnkleCasualShoe =
+      shoesType === 'loafers' ||
+      shoesType === 'boat-shoes' ||
+      shoesType === 'driving-mocs';
+    const isSneakerShoe =
+      shoesType === 'sneakers' || shoesType === 'chunky-sneakers';
+
+    if (shoesType === 'sandals' && sk.style !== 'no-show') {
+      score -= 14;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'socks-rule',
+        label: 'Visible Socks with Sandals',
+        status: 'warn',
+        detail: `${formatShadeLabel(sockColor)} ${sockStyleMeta.shortLabel.toLowerCase()} socks break the clean open-air line of sandals—switch to No-Show / barefoot styling.`,
+      });
+    } else if (
+      isFormalTailoring &&
+      sk.style !== 'no-show' &&
+      isWhiteSock &&
+      !isLightBottoms
+    ) {
+      score -= 16;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'socks-rule',
+        label: 'White Athletic Socks with Dress Tailoring',
+        status: 'fail',
+        detail: `White ${sockStyleMeta.shortLabel.toLowerCase()} socks create an abrupt athletic break with ${formatShadeLabel(bottomsColor)} tailoring and ${getShoesMeta(shoesType).label}—match Over-the-Calf socks to your trousers or pick a dark subtle dress accent.`,
+      });
+    } else if (
+      isFormalTailoring &&
+      sk.style === 'no-show' &&
+      (isSuitingJacket(outerType) || shoesType === 'dress-shoes')
+    ) {
+      score -= 8;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'socks-rule',
+        label: 'No-Show Socks with Formal Tailoring',
+        status: 'warn',
+        detail: `Bare ankles undercut formal suiting and ${getShoesMeta(shoesType).label}—pair tailored trousers with Over-the-Calf dress socks matched to your ${formatShadeLabel(bottomsColor)} trousers.`,
+      });
+    } else if (hasShorts && isDarkDressSock) {
+      score -= 14;
+      hasAccessoryIssue = true;
+      insights.push({
+        id: 'socks-rule',
+        label: 'Dark Dress Socks with Shorts',
+        status: 'warn',
+        detail: `Dark ${sockStyleMeta.shortLabel.toLowerCase()} dress socks (${formatShadeLabel(sockColor)}) look overly formal and heavy with shorts—switch to No-Show socks (or crisp light/neutral crew socks with sneakers).`,
+      });
+    } else if (
+      isFormalTailoring &&
+      (sk.style === 'over-the-calf' || sk.style === 'crew')
+    ) {
+      const matchesTrousers =
+        sockColor.id === bottomsColor.id ||
+        isSameHueGroup(sockColor, bottomsColor) ||
+        (sockColor.hueFamily === 'achromatic' &&
+          bottomsColor.hueFamily === 'achromatic' &&
+          Math.abs(sockColor.value - bottomsColor.value) <= 18);
+      if (matchesTrousers) {
+        score += 2;
+        insights.push({
+          id: 'socks-rule',
+          label: 'Unbroken Leg Line (Matched Socks)',
+          status: 'pass',
+          detail: `${formatShadeLabel(sockColor)}${
+            sk.pattern !== 'solid' ? ` ${sockPatMeta.shortLabel.toLowerCase()}` : ''
+          } ${sockStyleMeta.shortLabel.toLowerCase()} socks match your ${formatShadeLabel(bottomsColor)} trousers cleanly to create a seamless, elongated leg line.`,
+        });
+      } else if (
+        sockColor.value <= 48 ||
+        sockColor.id === outfit.top ||
+        (accessories.neckwear.type !== 'none' &&
+          sockColor.id === accessories.neckwear.color)
+      ) {
+        score += 1;
+        insights.push({
+          id: 'socks-rule',
+          label: 'Tasteful Accent Dress Socks',
+          status: 'pass',
+          detail: `${formatShadeLabel(sockColor)}${
+            sk.pattern !== 'solid' ? ` ${sockPatMeta.shortLabel.toLowerCase()}` : ''
+          } ${sockStyleMeta.shortLabel.toLowerCase()} socks add restrained personality below your trousers without disrupting formal polish.`,
+        });
+      }
+    } else if (
+      sk.style === 'no-show' &&
+      (hasShorts || isBareAnkleCasualShoe || isSneakerShoe)
+    ) {
+      score += 1;
+      insights.push({
+        id: 'socks-rule',
+        label: 'Clean No-Show Sock Pairing',
+        status: 'pass',
+        detail: `No-Show socks keep the ankle line crisp and relaxed with ${getShoesMeta(shoesType).label}${
+          hasShorts ? ' and shorts' : ''
+        }.`,
+      });
+    } else if (
+      isSneakerShoe &&
+      (sk.style === 'crew' || sk.style === 'ankle') &&
+      !isDarkDressSock
+    ) {
+      score += 1;
+      insights.push({
+        id: 'socks-rule',
+        label: 'Clean Casual Sneaker Socks',
+        status: 'pass',
+        detail: `${formatShadeLabel(sockColor)} ${sockStyleMeta.shortLabel.toLowerCase()} socks complement ${getShoesMeta(shoesType).label} with natural everyday proportion.`,
       });
     }
   }
@@ -4055,6 +4281,103 @@ export function analyzeOutfit(
           reason: `Matches your eyewear metal finish to your ${getMetalMeta(targetMetal).label} hardware (+${evalEwMetal.score - core.score} pts).`,
           projectedScore: evalEwMetal.score,
         });
+      }
+    }
+
+    // Polarized Mirror Lenses with Formal Suiting -> Swap to Classic Smoke or Warm Brown
+    const hasMirrorLensIssue = core.insights.some(
+      (i) => i.id === 'eyewear-lens' && i.status === 'warn'
+    );
+    if (hasMirrorLensIssue && acc.eyewear.style !== 'none') {
+      const targetTint: EyewearLensTint =
+        acc.eyewear.frameFinish === 'tortoiseshell' ||
+        acc.eyewear.frameFinish === 'gold-wire'
+          ? 'warm-brown'
+          : 'smoke';
+      const testClassicLens: OutfitState = {
+        ...outfit,
+        accessories: {
+          ...(outfit.accessories ?? {}),
+          eyewear: {
+            ...acc.eyewear,
+            lensMode: 'sunglasses',
+            lensTint: targetTint,
+          },
+        },
+      };
+      const evalClassicLens = evaluateCore(testClassicLens);
+      if (evalClassicLens.score > core.score) {
+        const tintLabel = getEyewearLensTintMeta(targetTint).shortLabel;
+        candidates.push({
+          slot: 'top',
+          swapKind: 'accessory',
+          accessoryAction: 'eyewear-classic-lens',
+          accessoryLabel: `Lenses → ${tintLabel}`,
+          toLensTint: targetTint,
+          fromColorId: outfit.top,
+          toColorId: outfit.top,
+          reason: `Replaces flashy mirror lenses with classic ${tintLabel} lenses that match tailored suiting effortlessly (+${evalClassicLens.score - core.score} pts).`,
+          projectedScore: evalClassicLens.score,
+        });
+      }
+    }
+
+    // Socks Quick Swap (Tailoring -> Match Trousers Over-the-Calf; Shorts/Sandals -> No-Show)
+    const socksWarnInsight = core.insights.find(
+      (i) => i.id === 'socks-rule' && (i.status === 'fail' || i.status === 'warn')
+    );
+    if (socksWarnInsight) {
+      const needsDressMatch = socksWarnInsight.label.includes('Tailoring');
+      if (needsDressMatch) {
+        const testDressSocks: OutfitState = {
+          ...outfit,
+          accessories: {
+            ...(outfit.accessories ?? {}),
+            socks: {
+              style: 'over-the-calf',
+              color: outfit.bottoms,
+              pattern: 'ribbed',
+              patternColor: getDefaultSockPatternColor(outfit.bottoms),
+            },
+          },
+        };
+        const evalDressSocks = evaluateCore(testDressSocks);
+        if (evalDressSocks.score > core.score) {
+          candidates.push({
+            slot: 'shoes',
+            swapKind: 'accessory',
+            accessoryAction: 'socks-match-trousers',
+            accessoryLabel: `Socks → ${getColor(outfit.bottoms).shortName} Over-the-Calf`,
+            fromColorId: acc.socks.color,
+            toColorId: outfit.bottoms,
+            reason: `Matches Over-the-Calf dress socks to your ${getColor(outfit.bottoms).shortName} trousers for an unbroken tailored leg line (+${evalDressSocks.score - core.score} pts).`,
+            projectedScore: evalDressSocks.score,
+          });
+        }
+      } else {
+        const testNoShow: OutfitState = {
+          ...outfit,
+          accessories: {
+            ...(outfit.accessories ?? {}),
+            socks: {
+              ...acc.socks,
+              style: 'no-show',
+            },
+          },
+        };
+        const evalNoShow = evaluateCore(testNoShow);
+        if (evalNoShow.score > core.score) {
+          candidates.push({
+            slot: 'shoes',
+            swapKind: 'accessory',
+            accessoryAction: 'socks-no-show',
+            accessoryLabel: 'Socks → No-Show',
+            fromColorId: acc.socks.color,
+            toColorId: acc.socks.color,
+            reason: `Switches to clean No-Show socks for natural warm-weather proportion (+${evalNoShow.score - core.score} pts).`,
+            projectedScore: evalNoShow.score,
+          });
+        }
       }
     }
 

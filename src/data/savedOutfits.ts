@@ -109,6 +109,16 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
       pocketSquare: { ...acc.pocketSquare },
       headwear: { ...acc.headwear },
       eyewear: { ...acc.eyewear },
+      ...(acc.socks.explicit || acc.socks.style !== 'no-show'
+        ? {
+            socks: {
+              style: acc.socks.style,
+              color: acc.socks.color,
+              pattern: acc.socks.pattern,
+              patternColor: acc.socks.patternColor,
+            },
+          }
+        : {}),
     },
   };
 }

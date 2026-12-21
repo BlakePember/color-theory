@@ -10,10 +10,13 @@ import {
 } from '../data/colors';
 import {
   getEyewearFrameMeta,
+  getEyewearLensTintMeta,
   getEyewearStyleMeta,
   getHatMeta,
   getMetalMeta,
   getNeckwearMeta,
+  getSockPatternMeta,
+  getSockStyleMeta,
   resolveAccessories,
 } from '../data/accessories';
 import {
@@ -502,10 +505,27 @@ export async function exportOutfitFitCardPng(
     );
   }
   if (acc.eyewear.style !== 'none') {
+    const tintLabel =
+      acc.eyewear.lensMode === 'sunglasses'
+        ? `${getEyewearLensTintMeta(acc.eyewear.lensTint).shortLabel}${
+            acc.eyewear.polarized ? ' Polarized' : ''
+          } Sunglasses`
+        : 'Optical';
     accParts.push(
       `${getEyewearFrameMeta(acc.eyewear.frameFinish).shortLabel} ${
         getEyewearStyleMeta(acc.eyewear.style).shortLabel
-      } ${acc.eyewear.lensMode === 'sunglasses' ? 'Sunglasses' : 'Optical'}`
+      } ${tintLabel}`
+    );
+  }
+  if (acc.socks.style !== 'no-show') {
+    const sockPat =
+      acc.socks.pattern !== 'solid'
+        ? `${getSockPatternMeta(acc.socks.pattern).shortLabel} `
+        : '';
+    accParts.push(
+      `${getColor(acc.socks.color).shortName} ${sockPat}${
+        getSockStyleMeta(acc.socks.style).shortLabel
+      } Socks`
     );
   }
   if (accParts.length > 0) {

@@ -37,6 +37,13 @@ export type EyewearStyle =
 
 export type EyewearLensMode = 'optical' | 'sunglasses';
 
+export type EyewearLensTint =
+  | 'smoke'
+  | 'g15-green'
+  | 'warm-brown'
+  | 'blue-mirror'
+  | 'gold-mirror';
+
 export type EyewearFrameFinish =
   | 'matte-black'
   | 'tortoiseshell'
@@ -45,13 +52,23 @@ export type EyewearFrameFinish =
   | 'gunmetal'
   | 'crystal';
 
+export type SockStyle = 'no-show' | 'ankle' | 'crew' | 'over-the-calf';
+
+export type SockPatternType =
+  | 'solid'
+  | 'ribbed'
+  | 'striped'
+  | 'argyle'
+  | 'micro-dot';
+
 export type AccessoryFocus =
   | 'neckwear'
   | 'belt'
   | 'watch'
   | 'pocketSquare'
   | 'headwear'
-  | 'eyewear';
+  | 'eyewear'
+  | 'socks';
 
 export interface OutfitAccessories {
   neckwear?: {
@@ -83,6 +100,14 @@ export interface OutfitAccessories {
     style: EyewearStyle;
     lensMode: EyewearLensMode;
     frameFinish: EyewearFrameFinish;
+    polarized?: boolean;
+    lensTint?: EyewearLensTint;
+  };
+  socks?: {
+    style: SockStyle;
+    color: string;
+    pattern: SockPatternType;
+    patternColor: string;
   };
 }
 
@@ -116,6 +141,15 @@ export interface ResolvedAccessories {
     style: EyewearStyle;
     lensMode: EyewearLensMode;
     frameFinish: EyewearFrameFinish;
+    polarized: boolean;
+    lensTint: EyewearLensTint;
+  };
+  socks: {
+    style: SockStyle;
+    color: string;
+    pattern: SockPatternType;
+    patternColor: string;
+    explicit: boolean;
   };
 }
 
@@ -506,6 +540,193 @@ export const EYEWEAR_LENS_MODES: {
     note: 'Smoked UV tint — sharp daytime polish (remove for indoor Black/White Tie)',
   },
 ];
+
+export interface EyewearLensTintMeta {
+  id: EyewearLensTint;
+  label: string;
+  shortLabel: string;
+  baseHex: string;
+  midHex: string;
+  highlightHex: string;
+  isMirror: boolean;
+  note: string;
+}
+
+export const EYEWEAR_LENS_TINTS: EyewearLensTintMeta[] = [
+  {
+    id: 'smoke',
+    label: 'Classic Smoke / Dark Gray',
+    shortLabel: 'Smoke Gray',
+    baseHex: '#1D2126',
+    midHex: '#353C44',
+    highlightHex: '#7A8694',
+    isMirror: false,
+    note: 'Neutral true-color tint — sharpest match for tailoring, black & cool palettes',
+  },
+  {
+    id: 'g15-green',
+    label: 'G-15 Green',
+    shortLabel: 'G-15 Green',
+    baseHex: '#1E3027',
+    midHex: '#314D3E',
+    highlightHex: '#749883',
+    isMirror: false,
+    note: 'Heritage military aviation tint — timeless with blazers, olive, khaki & gold wire',
+  },
+  {
+    id: 'warm-brown',
+    label: 'Warm Brown / Amber',
+    shortLabel: 'Warm Brown',
+    baseHex: '#3D2716',
+    midHex: '#694426',
+    highlightHex: '#B6814E',
+    isMirror: false,
+    note: 'Contrast-boosting warm tint — flatters tortoiseshell frames & earth-tone looks',
+  },
+  {
+    id: 'blue-mirror',
+    label: 'Blue Mirror (Polarized)',
+    shortLabel: 'Blue Mirror',
+    baseHex: '#153F66',
+    midHex: '#2C7DB8',
+    highlightHex: '#84D2F6',
+    isMirror: true,
+    note: 'High-flash reflective polarized mirror — built for beach, water & casual summer fits',
+  },
+  {
+    id: 'gold-mirror',
+    label: 'Gold / Bronze Mirror (Polarized)',
+    shortLabel: 'Gold Mirror',
+    baseHex: '#613B12',
+    midHex: '#B9822F',
+    highlightHex: '#F3D27D',
+    isMirror: true,
+    note: 'Warm reflective polarized mirror — bold outdoor & resort statement (avoid formal suits)',
+  },
+];
+
+export function isValidEyewearLensTint(val: unknown): val is EyewearLensTint {
+  return (
+    val === 'smoke' ||
+    val === 'g15-green' ||
+    val === 'warm-brown' ||
+    val === 'blue-mirror' ||
+    val === 'gold-mirror'
+  );
+}
+
+export function getEyewearLensTintMeta(tint?: EyewearLensTint): EyewearLensTintMeta {
+  return EYEWEAR_LENS_TINTS.find((t) => t.id === tint) ?? EYEWEAR_LENS_TINTS[0];
+}
+
+export interface SockStyleMeta {
+  id: SockStyle;
+  label: string;
+  shortLabel: string;
+  formality: number;
+  note: string;
+}
+
+export const SOCK_STYLES: SockStyleMeta[] = [
+  {
+    id: 'no-show',
+    label: 'No-Show / Invisible',
+    shortLabel: 'No-Show',
+    formality: 2.0,
+    note: 'Hidden below shoe collar — clean bare-ankle finish for loafers, boat shoes & shorts',
+  },
+  {
+    id: 'ankle',
+    label: 'Ankle',
+    shortLabel: 'Ankle',
+    formality: 1.6,
+    note: 'Low athletic/casual cut peeking cleanly at the ankle bone for sneakers & shorts',
+  },
+  {
+    id: 'crew',
+    label: 'Crew / Mid-Calf',
+    shortLabel: 'Crew',
+    formality: 2.8,
+    note: 'Versatile everyday mid-calf length bridging trousers, chinos & casual sneakers',
+  },
+  {
+    id: 'over-the-calf',
+    label: 'Over-the-Calf Dress Socks',
+    shortLabel: 'Over-the-Calf',
+    formality: 4.6,
+    note: 'Tailoring gold standard — stays up cleanly under dress trousers so skin never shows',
+  },
+];
+
+export const SOCK_PATTERNS: {
+  id: SockPatternType;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'solid', label: 'Solid', shortLabel: 'Solid' },
+  { id: 'ribbed', label: 'Ribbed', shortLabel: 'Ribbed' },
+  { id: 'striped', label: 'Striped', shortLabel: 'Striped' },
+  { id: 'argyle', label: 'Argyle', shortLabel: 'Argyle' },
+  { id: 'micro-dot', label: 'Micro-Dot', shortLabel: 'Micro-Dot' },
+];
+
+export const SOCK_COLOR_PRESETS: string[] = [
+  'navy',
+  'charcoal',
+  'black',
+  'heather-gray',
+  'white',
+  'cream',
+  'oatmeal',
+  'stone',
+  'khaki',
+  'chocolate',
+  'espresso',
+  'olive',
+  'forest-green',
+  'burgundy',
+  'rust',
+  'mustard',
+  'slate-blue',
+  'teal',
+  'plum',
+];
+
+export function isValidSockStyle(val: unknown): val is SockStyle {
+  return (
+    val === 'no-show' ||
+    val === 'ankle' ||
+    val === 'crew' ||
+    val === 'over-the-calf'
+  );
+}
+
+export function isValidSockPattern(val: unknown): val is SockPatternType {
+  return (
+    val === 'solid' ||
+    val === 'ribbed' ||
+    val === 'striped' ||
+    val === 'argyle' ||
+    val === 'micro-dot'
+  );
+}
+
+export function getSockStyleMeta(style?: SockStyle): SockStyleMeta {
+  return SOCK_STYLES.find((s) => s.id === style) ?? SOCK_STYLES[0];
+}
+
+export function getSockPatternMeta(pattern?: SockPatternType) {
+  return SOCK_PATTERNS.find((p) => p.id === pattern) ?? SOCK_PATTERNS[0];
+}
+
+export function getDefaultSockPatternColor(primaryId: string): string {
+  const c = getColor(primaryId);
+  if (primaryId === 'white' || primaryId === 'cream') return 'navy';
+  if (primaryId === 'navy') return 'burgundy';
+  if (primaryId === 'charcoal' || primaryId === 'black') return 'heather-gray';
+  if (c.value <= 42) return 'cream';
+  return 'navy';
+}
 
 export interface EyewearFrameFinishMeta {
   id: EyewearFrameFinish;
@@ -932,6 +1153,30 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
   const ewFrame: EyewearFrameFinish = isValidEyewearFrameFinish(ewRaw?.frameFinish)
     ? ewRaw.frameFinish
     : getDefaultEyewearFrame(ewStyle, inferredHardware);
+  const ewDefaultTint: EyewearLensTint =
+    ewFrame === 'tortoiseshell' || ewFrame === 'gold-wire' ? 'warm-brown' : 'smoke';
+  const ewTint: EyewearLensTint = isValidEyewearLensTint(ewRaw?.lensTint)
+    ? ewRaw.lensTint
+    : ewDefaultTint;
+  const ewPolarized =
+    ewTint === 'blue-mirror' || ewTint === 'gold-mirror'
+      ? true
+      : Boolean(ewRaw?.polarized);
+
+  const socksRaw = raw?.socks;
+  const socksExplicit = Boolean(socksRaw && isValidSockStyle(socksRaw.style));
+  const sockStyle: SockStyle =
+    socksRaw && isValidSockStyle(socksRaw.style) ? socksRaw.style : 'no-show';
+  const sockColor = socksRaw?.color ?? outfit.bottoms ?? 'navy';
+  const sockPattern: SockPatternType = isValidSockPattern(socksRaw?.pattern)
+    ? socksRaw.pattern
+    : sockStyle === 'over-the-calf'
+    ? 'ribbed'
+    : 'solid';
+  const sockPatternColor =
+    socksRaw?.patternColor && socksRaw.patternColor !== sockColor
+      ? socksRaw.patternColor
+      : getDefaultSockPatternColor(sockColor);
 
   return {
     neckwear: {
@@ -963,6 +1208,15 @@ export function resolveAccessories(outfit: OutfitState): ResolvedAccessories {
       style: ewStyle,
       lensMode: ewLens,
       frameFinish: ewFrame,
+      polarized: ewPolarized,
+      lensTint: ewTint,
+    },
+    socks: {
+      style: sockStyle,
+      color: sockColor,
+      pattern: sockPattern,
+      patternColor: sockPatternColor,
+      explicit: socksExplicit,
     },
   };
 }
@@ -976,5 +1230,6 @@ export function countActiveAccessories(outfit: OutfitState): number {
   if (acc.pocketSquare.enabled) count++;
   if (acc.headwear.type !== 'none') count++;
   if (acc.eyewear.style !== 'none') count++;
+  if (acc.socks.style !== 'no-show') count++;
   return count;
 }
