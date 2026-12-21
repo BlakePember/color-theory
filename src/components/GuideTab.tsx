@@ -4,6 +4,7 @@ import {
   Award,
   BookOpen,
   Check,
+  Droplets,
   Eye,
   Grid2x2,
   Layers,
@@ -28,6 +29,7 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { EyeColorGuide } from './EyeColorGuide';
 import { FabricsGuide } from './FabricsGuide';
+import { FragrancesGuide } from './FragrancesGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
@@ -40,6 +42,7 @@ export type GuideSection =
   | 'layering'
   | 'patterns'
   | 'fabrics'
+  | 'fragrances'
   | 'accessories'
   | 'knots'
   | 'formalwear'
@@ -174,6 +177,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101'
               : section === 'fabrics'
               ? 'Fabrics & Materials'
+              : section === 'fragrances'
+              ? 'Fragrances & Seasonality'
               : section === 'accessories'
               ? 'Accessories 101'
               : section === 'knots'
@@ -195,6 +200,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
               : section === 'fabrics'
               ? 'Fabrics & Materials: natural fibers, synthetics & reading tags.'
+              : section === 'fragrances'
+              ? 'Fragrances & Seasonality: notes, concentrations & outfit pairings.'
               : section === 'accessories'
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
               : section === 'knots'
@@ -216,6 +223,8 @@ export function GuideTab({
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
               : section === 'fabrics'
               ? 'Learn how cotton, linen, wool, cashmere, silk, leather, and performance synthetics behave across seasons—decode blend ratios on clothing tags, compare performance, and load texture-balanced fits.'
+              : section === 'fragrances'
+              ? 'Understand how heat and cold transform scent projection, master the note pyramid, oil concentrations, and core scent families, and pair the right fragrance to every outfit.'
               : section === 'accessories'
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
               : section === 'knots'
@@ -308,6 +317,19 @@ export function GuideTab({
 
           <button
             type="button"
+            onClick={() => setSection('fragrances')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'fragrances'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Droplets className="h-3.5 w-3.5" />
+            <span>Fragrances</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSection('accessories')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               section === 'accessories'
@@ -385,6 +407,13 @@ export function GuideTab({
          ================================================================ */}
       {section === 'fabrics' && (
         <FabricsGuide onLoadInSandbox={onLoadInSandbox} />
+      )}
+
+      {/* ================================================================
+          SECTION FR: FRAGRANCES & SEASONALITY GUIDE
+         ================================================================ */}
+      {section === 'fragrances' && (
+        <FragrancesGuide onLoadInSandbox={onLoadInSandbox} />
       )}
 
       {/* ================================================================
