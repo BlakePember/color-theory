@@ -47,6 +47,16 @@ export interface FaceShapeFrameGuide {
   whyItWorks: string;
 }
 
+export interface PolarizedTintGuide {
+  id: 'smoke' | 'warm-brown' | 'g15-green' | 'mirrored';
+  label: string;
+  formalityBadge: string;
+  formalityTone: 'versatile' | 'earth' | 'classic' | 'casual-only';
+  gradientCss: string;
+  bestFor: string;
+  stylePairing: string;
+}
+
 export const EYE_POP_METHODS: EyePopMethod[] = [
   {
     id: 'complementary',
@@ -433,5 +443,74 @@ export const FACE_SHAPE_FRAME_GUIDES: FaceShapeFrameGuide[] = [
     recommendedStyles: 'Slim Wire Aviator, Round Wire, Crystal Acetate',
     whyItWorks:
       'Lighter wire rims and translucent crystal acetate avoid adding extra top-heavy bulk across the brow.',
+  },
+];
+
+export const POLARIZED_BEST_TIMES: { title: string; detail: string }[] = [
+  {
+    title: 'Driving & Highway Glare',
+    detail: 'Cuts blinding reflections bouncing off wet asphalt, car hoods, and opposing windshields.',
+  },
+  {
+    title: 'Beach, Lake & Water',
+    detail: 'Strips white surface reflection off water so eyes relax and colors stay crisp.',
+  },
+  {
+    title: 'Bright Summer Midday Sun',
+    detail: 'Sharpens edge contrast and prevents squint-induced headaches during long stretches outdoors.',
+  },
+  {
+    title: 'Travel, Golf & Outdoor Patios',
+    detail: 'Eliminates harsh glass and concrete bounce light without needing pitch-dark tints.',
+  },
+];
+
+export const POLARIZED_SKIP_WATCHOUTS: { title: string; detail: string }[] = [
+  {
+    title: 'LCD & Car Dashboard Screens',
+    detail: 'Because LCDs and heads-up displays are polarized too, tilting your head can dim, rainbow, or black out GPS, phone, and dash screens.',
+  },
+  {
+    title: 'Winter Driving & Skiing (Black Ice)',
+    detail: 'Blocking horizontal sheen can disguise the wet mirror glint that warns you of black ice on roads or icy patches on slopes.',
+  },
+];
+
+export const POLARIZED_TINT_CHEAT_SHEET: PolarizedTintGuide[] = [
+  {
+    id: 'smoke',
+    label: 'Smoke / Dark Gray',
+    formalityBadge: 'Most Versatile · Suit Ready',
+    formalityTone: 'versatile',
+    gradientCss: 'linear-gradient(135deg, #1D2126 0%, #3A424B 48%, #7E8A97 58%, #262C33 100%)',
+    bestFor: 'True-to-life neutral color perception in bright sun with zero hue distortion.',
+    stylePairing: 'Pairs cleanly with navy/charcoal suiting, black leather, and everyday smart casual.',
+  },
+  {
+    id: 'warm-brown',
+    label: 'Warm Brown / Amber',
+    formalityBadge: 'High Contrast · Earth Tones',
+    formalityTone: 'earth',
+    gradientCss: 'linear-gradient(135deg, #3D2716 0%, #6D4627 46%, #BE8955 56%, #4B301B 100%)',
+    bestFor: 'Filters blue haze to boost depth and road contrast—standout for driving and partly sunny days.',
+    stylePairing: 'Natural match for Tortoiseshell or Gold frames, olive, camel, denim, and brown leather.',
+  },
+  {
+    id: 'g15-green',
+    label: 'G-15 Green',
+    formalityBadge: 'Heritage Classic',
+    formalityTone: 'classic',
+    gradientCss: 'linear-gradient(135deg, #1E3027 0%, #335242 46%, #799E89 56%, #23382D 100%)',
+    bestFor: 'Originally engineered for aviation—transmits natural colors evenly while cooling harsh brightness.',
+    stylePairing: 'Iconic with Gold Wire Aviators, Matte Black Wayfarers, blazers, chinos, and smart casual.',
+  },
+  {
+    id: 'mirrored',
+    label: 'Mirrored Polarized (Blue / Gold)',
+    formalityBadge: 'Outdoor Casual Only',
+    formalityTone: 'casual-only',
+    gradientCss: 'linear-gradient(135deg, #153F66 0%, #2C7DB8 38%, #9BE0FA 50%, #B9822F 68%, #613B12 100%)',
+    bestFor: 'Reflective flash coating bounces extra sunlight away on boats, beaches, and bright outdoor days.',
+    stylePairing: 'Keep strictly with tees, shorts, sneakers, and resort wear—avoid with suits or formal tailoring.',
   },
 ];

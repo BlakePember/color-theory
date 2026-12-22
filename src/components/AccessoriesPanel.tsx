@@ -786,28 +786,36 @@ export function AccessoriesPanel({
         )}
       </div>
 
-      {/* 5 Accessory Selector Cards with Lock/Unlock Controls */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {cards.map((card) => {
-          const selected = activeFocus === card.id;
-          const isLocked = Boolean(lockedAccessories?.has(card.id));
-          return (
-            <div
-              key={card.id}
-              className={`relative flex flex-col rounded-xl border p-2.5 transition ${
-                selected
-                  ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
-                  : card.isOff
-                  ? 'border-dashed border-[#DFDDD5] bg-[#FAF9F6]/70 opacity-85 hover:border-[#BDB9AE] hover:opacity-100'
-                  : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSelectFocus(card.id)}
-                  className="min-w-0 flex-1 text-left"
-                >
+      {/* 7 Accessory Selector Cards: Single-Row Scrollable Strip on Mobile, 3-Col Grid on sm+ */}
+      <div className="relative min-w-0">
+        <div className="scrollbar-none flex flex-nowrap gap-2 overflow-x-auto snap-x px-1 py-1 after:w-5 after:shrink-0 after:content-[''] sm:grid sm:grid-cols-3 sm:gap-2.5 sm:overflow-visible sm:px-0 sm:py-0 sm:after:hidden">
+          {cards.map((card) => {
+            const selected = activeFocus === card.id;
+            const isLocked = Boolean(lockedAccessories?.has(card.id));
+            return (
+              <div
+                key={card.id}
+                className={`relative flex min-w-[152px] shrink-0 snap-start flex-col rounded-xl border p-2.5 transition sm:min-w-0 sm:shrink ${
+                  selected
+                    ? 'border-[#1A1A19] bg-[#FAF9F6] ring-1 ring-[#1A1A19]'
+                    : card.isOff
+                    ? 'border-dashed border-[#DFDDD5] bg-[#FAF9F6]/70 opacity-85 hover:border-[#BDB9AE] hover:opacity-100'
+                    : 'border-[#E6E4DD] bg-white hover:border-[#BDB9AE]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      onSelectFocus(card.id);
+                      e.currentTarget.closest('.snap-start')?.scrollIntoView({
+                        behavior: 'smooth',
+                        inline: 'center',
+                        block: 'nearest',
+                      });
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
                       {card.label}
@@ -856,12 +864,17 @@ export function AccessoriesPanel({
                     ) : (
                       <Unlock className="h-3 w-3" />
                     )}
-                  </button>
+                    </button>
                 )}
               </div>
             </div>
           );
         })}
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-white to-transparent sm:hidden"
+        />
       </div>
 
       {/* Quick "+ Add Active Accessory to Closet" Row */}

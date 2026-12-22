@@ -327,55 +327,72 @@ export function ColorSwatchPicker({
         />
       )}
 
-      {/* Clean Filter Tabs */}
+      {/* Clean Filter Tabs (Single-Row Scrollable Strip on Mobile, Flex-Wrap on Desktop) */}
       {!isSearching && (
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Color library filters">
-          {COLOR_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            const highlightDenim = tab.id === 'denim' && isDenimGarment;
-            const showSavedCount = tab.id === 'saved' && savedColors.length > 0;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                  active
-                    ? 'bg-[#1A1A19] text-[#F5F4F0]'
-                    : highlightDenim
-                    ? 'border border-[#3A5372]/45 bg-[#EBF0F6] text-[#1F3A56] hover:border-[#1F3A56]'
-                    : 'bg-[#ECEAE4] text-[#605E58] hover:bg-[#E2DFD7] hover:text-[#1A1A19]'
-                }`}
-              >
-                {tab.id === 'saved' && <Bookmark className="h-2.5 w-2.5" />}
-                <span>{tab.label}</span>
-                {highlightDenim && (
-                  <span
-                    className={`rounded-full px-1 py-[0.5px] font-mono text-[8.5px] uppercase tracking-[0.04em] ${
-                      active
-                        ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
-                        : 'bg-[#2C4563] text-white'
-                    }`}
-                  >
-                    Match
-                  </span>
-                )}
-                {showSavedCount && (
-                  <span
-                    className={`rounded-full px-1.5 py-[0.5px] font-mono text-[9px] leading-none ${
-                      active
-                        ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
-                        : 'bg-white text-[#1A1A19]'
-                    }`}
-                  >
-                    {savedColors.length}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="relative min-w-0">
+          <div
+            className="scrollbar-none flex flex-nowrap items-center gap-2 overflow-x-auto snap-x px-1 py-1 whitespace-nowrap after:w-5 after:shrink-0 after:content-[''] sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:px-0 sm:py-0 sm:after:hidden"
+            role="tablist"
+            aria-label="Color library filters"
+          >
+            {COLOR_TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              const highlightDenim = tab.id === 'denim' && isDenimGarment;
+              const showSavedCount = tab.id === 'saved' && savedColors.length > 0;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={(e) => {
+                    setActiveTab(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                  }}
+                  className={`inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition sm:min-h-[30px] sm:px-2.5 sm:py-1 sm:text-[11px] ${
+                    active
+                      ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                      : highlightDenim
+                      ? 'border border-[#3A5372]/45 bg-[#EBF0F6] text-[#1F3A56] hover:border-[#1F3A56]'
+                      : 'bg-[#ECEAE4] text-[#605E58] hover:bg-[#E2DFD7] hover:text-[#1A1A19]'
+                  }`}
+                >
+                  {tab.id === 'saved' && <Bookmark className="h-3 w-3 sm:h-2.5 sm:w-2.5" />}
+                  <span>{tab.label}</span>
+                  {highlightDenim && (
+                    <span
+                      className={`rounded-full px-1 py-[0.5px] font-mono text-[8.5px] uppercase tracking-[0.04em] ${
+                        active
+                          ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                          : 'bg-[#2C4563] text-white'
+                      }`}
+                    >
+                      Match
+                    </span>
+                  )}
+                  {showSavedCount && (
+                    <span
+                      className={`rounded-full px-1.5 py-[0.5px] font-mono text-[9px] leading-none ${
+                        active
+                          ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                          : 'bg-white text-[#1A1A19]'
+                      }`}
+                    >
+                      {savedColors.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-white to-transparent sm:hidden"
+          />
         </div>
       )}
 
@@ -624,35 +641,55 @@ export function ColorSwatchPicker({
       ) : activeTab === 'all' ? (
         /* All / By Family View with Quick Family Sub-Pills + Scrollable Family Sections */
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-1 border-b border-[#ECEAE4] pb-2">
-            <button
-              type="button"
-              onClick={() => setSelectedFamily('all')}
-              className={`rounded-md px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] transition ${
-                selectedFamily === 'all'
-                  ? 'bg-[#2A2A28] text-[#F5F4F0]'
-                  : 'bg-[#F3F2ED] text-[#66645E] hover:bg-[#E7E4DC] hover:text-[#1A1A19]'
-              }`}
-            >
-              All ({GARMENT_COLORS.length})
-            </button>
-            {FASHION_COLOR_FAMILIES.map((fam) => {
-              const active = selectedFamily === fam.id;
-              return (
-                <button
-                  key={fam.id}
-                  type="button"
-                  onClick={() => setSelectedFamily(fam.id)}
-                  className={`rounded-md px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] transition ${
-                    active
-                      ? 'bg-[#2A2A28] text-[#F5F4F0]'
-                      : 'bg-[#F3F2ED] text-[#66645E] hover:bg-[#E7E4DC] hover:text-[#1A1A19]'
-                  }`}
-                >
-                  {fam.shortLabel}
-                </button>
-              );
-            })}
+          <div className="relative min-w-0 border-b border-[#ECEAE4] pb-2">
+            <div className="scrollbar-none flex flex-nowrap items-center gap-1.5 overflow-x-auto snap-x px-0.5 py-0.5 whitespace-nowrap after:w-5 after:shrink-0 after:content-[''] sm:flex-wrap sm:gap-1 sm:overflow-visible sm:px-0 sm:py-0 sm:after:hidden">
+              <button
+                type="button"
+                onClick={(e) => {
+                  setSelectedFamily('all');
+                  e.currentTarget.scrollIntoView({
+                    behavior: 'smooth',
+                    inline: 'center',
+                    block: 'nearest',
+                  });
+                }}
+                className={`min-h-[32px] shrink-0 snap-start rounded-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] whitespace-nowrap transition sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[9.5px] ${
+                  selectedFamily === 'all'
+                    ? 'bg-[#2A2A28] text-[#F5F4F0]'
+                    : 'bg-[#F3F2ED] text-[#66645E] hover:bg-[#E7E4DC] hover:text-[#1A1A19]'
+                }`}
+              >
+                All ({GARMENT_COLORS.length})
+              </button>
+              {FASHION_COLOR_FAMILIES.map((fam) => {
+                const active = selectedFamily === fam.id;
+                return (
+                  <button
+                    key={fam.id}
+                    type="button"
+                    onClick={(e) => {
+                      setSelectedFamily(fam.id);
+                      e.currentTarget.scrollIntoView({
+                        behavior: 'smooth',
+                        inline: 'center',
+                        block: 'nearest',
+                      });
+                    }}
+                    className={`min-h-[32px] shrink-0 snap-start rounded-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] whitespace-nowrap transition sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[9.5px] ${
+                      active
+                        ? 'bg-[#2A2A28] text-[#F5F4F0]'
+                        : 'bg-[#F3F2ED] text-[#66645E] hover:bg-[#E7E4DC] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    {fam.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 bottom-2 w-6 bg-gradient-to-l from-white to-transparent sm:hidden"
+            />
           </div>
 
           <div

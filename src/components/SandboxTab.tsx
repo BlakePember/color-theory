@@ -1454,227 +1454,236 @@ export function SandboxTab({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Mobile-ergonomic Action Toolbar: full-width primary CTA on top + neat 2-col secondary grid on mobile; wrapping row on sm+ */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {/* Primary CTA on mobile top row */}
           {sandboxView === 'builder' && (
-            <>
-              <button
-                type="button"
-                onClick={handleSuggestMatch}
-                className="inline-flex items-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99]"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>
-                  {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRandomize}
-                title="Keep locked garments & accessories fixed and spin cohesive matches for the rest"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-                <span>Randomize Unlocked</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleBuildFromCloset}
-                title="Generate analyzer-approved outfits using only pieces in My Closet"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Build from My Closet</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsImportModalOpen(true)}
-                title="Upload or photograph a clothing item, paste a screenshot, or import a store URL"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                <span>Import Piece</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={handleSuggestMatch}
+              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-[#1A1A19] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#333330] active:scale-[0.99] sm:min-h-[36px] sm:w-auto"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {suggestionBanner ? 'Next Matching Idea' : 'Suggest Matching Piece'}
+              </span>
+            </button>
           )}
 
-          {editingOutfit ? (
-            <>
-              <button
-                type="button"
-                onClick={handleUpdateEditingOutfit}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#28472D] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#1E3622]"
-              >
-                <BookmarkCheck className="h-3.5 w-3.5" />
-                <span>Update Saved Outfit</span>
-              </button>
+          {/* Secondary Actions: clean uniform 2-col grid on mobile, seamless inline pills on sm+ */}
+          <div className="grid grid-cols-2 gap-2 sm:contents">
+            {sandboxView === 'builder' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleRandomize}
+                  title="Keep locked garments & accessories fixed and spin cohesive matches for the rest"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] sm:min-h-[36px] sm:px-3.5"
+                >
+                  <Shuffle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Randomize Unlocked</span>
+                </button>
 
+                <button
+                  type="button"
+                  onClick={handleBuildFromCloset}
+                  title="Generate analyzer-approved outfits using only pieces in My Closet"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] sm:min-h-[36px] sm:px-3.5"
+                >
+                  <Layers className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Build from My Closet</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  title="Upload or photograph a clothing item, paste a screenshot, or import a store URL"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] sm:min-h-[36px] sm:px-3.5"
+                >
+                  <Camera className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Import Piece</span>
+                </button>
+              </>
+            )}
+
+            {editingOutfit ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleUpdateEditingOutfit}
+                  className="col-span-2 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full bg-[#28472D] px-4 py-2 text-xs font-medium text-[#F5F4F0] transition hover:bg-[#1E3622] sm:col-span-1 sm:min-h-[36px]"
+                >
+                  <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span>Update Saved Outfit</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaveModalMode('save-as-new');
+                    setIsSaveModalOpen(true);
+                  }}
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0] sm:min-h-[36px] sm:px-3.5"
+                >
+                  <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
+                  <span>Save as New</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#5E5C56] transition hover:border-[#1A1A19] hover:text-[#1A1A19] sm:min-h-[36px]"
+                >
+                  <X className="h-3.5 w-3.5 shrink-0" />
+                  <span>Cancel Edit</span>
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
-                  setSaveModalMode('save-as-new');
+                  setSaveModalMode('new');
                   setIsSaveModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0] sm:min-h-[36px] sm:px-3.5"
               >
-                <BookmarkPlus className="h-3.5 w-3.5" />
-                <span>Save as New</span>
+                <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
+                <span>Save Outfit</span>
               </button>
+            )}
 
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              title="Copy a direct shareable link to this exact outfit"
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition sm:min-h-[36px] sm:px-3.5 ${
+                shareCopied
+                  ? 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                  : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#1A1A19]'
+              }`}
+            >
+              {shareCopied ? (
+                <Check className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
+            </button>
+
+            {sandboxView === 'builder' && (
               <button
                 type="button"
-                onClick={handleCancelEdit}
-                className="inline-flex items-center gap-1 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#5E5C56] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
+                onClick={handleExportFitCard}
+                disabled={exportingPng}
+                title="Download a clean editorial PNG Fit Card"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] disabled:opacity-50 sm:min-h-[36px] sm:px-3.5"
               >
-                <X className="h-3.5 w-3.5" />
-                <span>Cancel Edit</span>
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {exportingPng ? 'Exporting…' : 'Export Fit Card'}
+                </span>
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setSaveModalMode('new');
-                setIsSaveModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1A1A19] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:bg-[#1A1A19] hover:text-[#F5F4F0]"
-            >
-              <BookmarkPlus className="h-3.5 w-3.5" />
-              <span>Save Outfit</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            title="Copy a direct shareable link to this exact outfit"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-              shareCopied
-                ? 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
-                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#1A1A19]'
-            }`}
-          >
-            {shareCopied ? (
-              <Check className="h-3.5 w-3.5" />
-            ) : (
-              <Share2 className="h-3.5 w-3.5" />
             )}
-            <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
-          </button>
 
-          {sandboxView === 'builder' && (
             <button
               type="button"
-              onClick={handleExportFitCard}
-              disabled={exportingPng}
-              title="Download a clean editorial PNG Fit Card"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19] disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>{exportingPng ? 'Exporting…' : 'Export Fit Card'}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() =>
-              setSandboxView((v) => (v === 'saved' ? 'builder' : 'saved'))
-            }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-              sandboxView === 'saved'
-                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
-                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
-            }`}
-          >
-            <Bookmark className="h-3.5 w-3.5" />
-            <span>Saved</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
-                sandboxView === 'saved'
-                  ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
-                  : 'bg-[#ECEAE4] text-[#1A1A19]'
-              }`}
-            >
-              {savedOutfits.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setSandboxView((v) => (v === 'closet' ? 'builder' : 'closet'))
-            }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-              sandboxView === 'closet'
-                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
-                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
-            }`}
-          >
-            <Shirt className="h-3.5 w-3.5" />
-            <span>My Closet</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
-                sandboxView === 'closet'
-                  ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
-                  : 'bg-[#ECEAE4] text-[#1A1A19]'
-              }`}
-            >
-              {closetItems.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (sandboxView === 'trip') {
-                setSandboxView('builder');
-              } else {
-                if (savedTrips.length === 0) {
-                  createTripPlan({
-                    name: 'Weekend in NYC',
-                    days: 3,
-                    weather: 'mild',
-                    vibes: ['casual', 'smart-casual'],
-                  });
-                }
-                setSandboxView('trip');
+              onClick={() =>
+                setSandboxView((v) => (v === 'saved' ? 'builder' : 'saved'))
               }
-            }}
-            title="Plan day-by-day trip outfits and build a deduplicated packing checklist"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-              sandboxView === 'trip'
-                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
-                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
-            }`}
-          >
-            <Luggage className="h-3.5 w-3.5" />
-            <span>Trip Planner</span>
-            {savedTrips.length > 0 && (
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition sm:min-h-[36px] sm:px-3.5 ${
+                sandboxView === 'saved'
+                  ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                  : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5 shrink-0" />
+              <span>Saved</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
-                  sandboxView === 'trip'
+                  sandboxView === 'saved'
                     ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
                     : 'bg-[#ECEAE4] text-[#1A1A19]'
                 }`}
               >
-                {savedTrips.length}
+                {savedOutfits.length}
               </span>
-            )}
-          </button>
+            </button>
 
-          {sandboxView === 'builder' && (
             <button
               type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19]"
-              title="Reset to default outfit"
+              onClick={() =>
+                setSandboxView((v) => (v === 'closet' ? 'builder' : 'closet'))
+              }
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition sm:min-h-[36px] sm:px-3.5 ${
+                sandboxView === 'closet'
+                  ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                  : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <Shirt className="h-3.5 w-3.5 shrink-0" />
+              <span>My Closet</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                  sandboxView === 'closet'
+                    ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                    : 'bg-[#ECEAE4] text-[#1A1A19]'
+                }`}
+              >
+                {closetItems.length}
+              </span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (sandboxView === 'trip') {
+                  setSandboxView('builder');
+                } else {
+                  if (savedTrips.length === 0) {
+                    createTripPlan({
+                      name: 'Weekend in NYC',
+                      days: 3,
+                      weather: 'mild',
+                      vibes: ['casual', 'smart-casual'],
+                    });
+                  }
+                  setSandboxView('trip');
+                }
+              }}
+              title="Plan day-by-day trip outfits and build a deduplicated packing checklist"
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition sm:min-h-[36px] sm:px-3.5 ${
+                sandboxView === 'trip'
+                  ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                  : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+              }`}
+            >
+              <Luggage className="h-3.5 w-3.5 shrink-0" />
+              <span>Trip Planner</span>
+              {savedTrips.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                    sandboxView === 'trip'
+                      ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                      : 'bg-[#ECEAE4] text-[#1A1A19]'
+                  }`}
+                >
+                  {savedTrips.length}
+                </span>
+              )}
+            </button>
+
+            {sandboxView === 'builder' && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#E2E0D8] bg-transparent px-3 py-2 text-xs font-medium text-[#66645E] transition hover:bg-[#ECEAE4] hover:text-[#1A1A19] sm:min-h-[36px]"
+                title="Reset to default outfit"
+              >
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2568,9 +2577,97 @@ export function SandboxTab({
           </div>
 
           {/* Expanded Garment Library & Tabbed Accessories Card */}
-          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
-            {/* Clean 2-Tab Editorial Mode Switcher: Garments vs Accessories */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-4">
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+            {/* MOBILE UX: Unified Single-Row Scrollable Slot Strip (Outer, Mid, Base, Bottoms, Footwear, Socks, Accessories) */}
+            <div className="relative mb-4 min-w-0 border-b border-[#ECEAE4] pb-3 sm:hidden">
+              <div
+                role="tablist"
+                aria-label="Outfit garment and accessory slots"
+                className="scrollbar-none flex flex-nowrap items-center gap-2 overflow-x-auto snap-x px-1 py-1 whitespace-nowrap after:w-5 after:shrink-0 after:content-['']"
+              >
+                {(
+                  [
+                    { key: 'jacket', label: 'Outer', kind: 'garment' as const, slot: 'jacket' as GarmentSlot },
+                    { key: 'midLayer', label: 'Mid', kind: 'garment' as const, slot: 'midLayer' as GarmentSlot },
+                    { key: 'top', label: 'Base', kind: 'garment' as const, slot: 'top' as GarmentSlot },
+                    { key: 'bottoms', label: 'Bottoms', kind: 'garment' as const, slot: 'bottoms' as GarmentSlot },
+                    { key: 'shoes', label: 'Footwear', kind: 'garment' as const, slot: 'shoes' as GarmentSlot },
+                    { key: 'socks', label: 'Socks', kind: 'socks' as const },
+                    { key: 'accessories', label: 'Accessories', kind: 'accessories' as const },
+                  ]
+                ).map((item) => {
+                  const isActive =
+                    item.kind === 'garment'
+                      ? editorMode === 'garments' && activeSlot === item.slot
+                      : item.kind === 'socks'
+                      ? editorMode === 'accessories' && activeAccessory === 'socks'
+                      : editorMode === 'accessories' && activeAccessory !== 'socks';
+                  const swatchHex =
+                    item.kind === 'garment' && !isSlotDisabled(item.slot)
+                      ? getColor(getSlotColorId(outfit, item.slot)).hex
+                      : item.kind === 'socks' && resolveAccessories(outfit).socks.style !== 'no-show'
+                      ? getColor(resolveAccessories(outfit).socks.color).hex
+                      : null;
+
+                  return (
+                    <button
+                      key={`mob-slot-${item.key}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={(e) => {
+                        if (item.kind === 'garment') {
+                          setEditorMode('garments');
+                          setActiveSlot(item.slot);
+                        } else if (item.kind === 'socks') {
+                          setEditorMode('accessories');
+                          setActiveAccessory('socks');
+                        } else {
+                          setEditorMode('accessories');
+                          if (activeAccessory === 'socks') setActiveAccessory('neckwear');
+                        }
+                        e.currentTarget.scrollIntoView({
+                          behavior: 'smooth',
+                          inline: 'center',
+                          block: 'nearest',
+                        });
+                      }}
+                      className={`inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                        isActive
+                          ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border-[#DFDDD5] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                      }`}
+                    >
+                      {swatchHex && (
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/20"
+                          style={{ backgroundColor: swatchHex }}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                      {item.kind === 'accessories' && activeAccessoryCount > 0 && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] leading-none ${
+                            isActive
+                              ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                              : 'bg-[#ECEAE4] text-[#1A1A19]'
+                          }`}
+                        >
+                          {activeAccessoryCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 bottom-3 w-7 bg-gradient-to-l from-white to-transparent"
+              />
+            </div>
+
+            {/* DESKTOP UX: Clean 2-Tab Editorial Mode Switcher: Garments vs Accessories */}
+            <div className="mb-5 hidden flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-4 sm:flex">
               <div className="inline-flex rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
                 <button
                   type="button"
@@ -2637,8 +2734,8 @@ export function SandboxTab({
               />
             ) : (
               <>
-            {/* 5 Main Garment Slot Cards */}
-            <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {/* 5 Main Garment Slot Cards (Desktop/Tablet Grid — Mobile uses sleek top scrollable slot strip) */}
+            <div className="mb-5 hidden gap-2.5 sm:grid sm:grid-cols-3">
               {GARMENT_SLOTS.map((slot) => {
                 const disabled = isSlotDisabled(slot);
                 const isSelected = activeSlot === slot;

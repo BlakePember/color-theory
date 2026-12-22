@@ -590,44 +590,70 @@ export function QuizTab({
             </h1>
           </div>
 
-          {/* Right Controls: Format Switcher + Subtle Reset Category / Restart Quiz */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex flex-wrap gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/80 p-1">
-              {FORMAT_FILTERS.map((fmt) => {
-                const active = formatFilter === fmt.id;
-                return (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => handleSelectFormat(fmt.id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition ${
-                      active
-                        ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                        : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-                    }`}
-                  >
-                    {fmt.label}
-                  </button>
-                );
-              })}
+          {/* Right Controls: Format Switcher + Cleanly Aligned Progress & Reset Row */}
+          <div className="flex w-full flex-col gap-2.5 md:w-auto md:items-end">
+            <div className="relative min-w-0">
+              <div className="scrollbar-none inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto snap-x rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/80 p-1 whitespace-nowrap">
+                {FORMAT_FILTERS.map((fmt) => {
+                  const active = formatFilter === fmt.id;
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={(e) => {
+                        handleSelectFormat(fmt.id);
+                        e.currentTarget.scrollIntoView({
+                          behavior: 'smooth',
+                          inline: 'center',
+                          block: 'nearest',
+                        });
+                      }}
+                      className={`min-h-[34px] shrink-0 snap-start rounded-lg px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition sm:min-h-[30px] sm:px-2.5 ${
+                        active
+                          ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                          : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      {fmt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleResetActiveTopic}
-              title={`Reset ${getTopicDisplayLabel(topicFilter)} progress and reshuffle`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDDD5] bg-white px-3 py-1.5 text-[11px] font-medium text-[#5E5C56] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>{topicFilter === 'all' ? 'Restart Quiz' : 'Reset Category'}</span>
-            </button>
+            <div className="flex items-center justify-between gap-2 md:justify-end">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0D8] bg-white px-3 py-1 font-mono text-[10.5px] text-[#57554F]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3D6143]" />
+                <span>
+                  {getTopicShortLabel(topicFilter)}:{' '}
+                  <strong className="font-semibold text-[#1A1A19]">
+                    {activeRun.answeredIds.length}/{getCategoryQuestionCount(topicFilter)}
+                  </strong>{' '}
+                  done
+                </span>
+              </span>
+
+              <button
+                type="button"
+                onClick={handleResetActiveTopic}
+                title={`Reset ${getTopicDisplayLabel(topicFilter)} progress and reshuffle`}
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-[#DFDDD5] bg-white px-3 py-1.5 text-[11px] font-medium text-[#5E5C56] whitespace-nowrap transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
+              >
+                <RotateCcw className="h-3 w-3 shrink-0" />
+                <span>{topicFilter === 'all' ? 'Restart Quiz' : 'Reset Category'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Primary Multi-Topic Category Filter Pills with Persistent Progress Badges */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {ALL_QUIZ_TOPIC_FILTERS.map(
-            (topic) => {
+        {/* Primary Multi-Topic Category Filter Pills (Single-Row Scrollable on Mobile, Balanced Flex-Wrap on Desktop) */}
+        <div className="relative min-w-0">
+          <div
+            role="tablist"
+            aria-label="Quiz topic categories"
+            className="scrollbar-none flex flex-nowrap items-center gap-2 overflow-x-auto snap-x px-1 py-1.5 whitespace-nowrap after:w-5 after:shrink-0 after:content-[''] md:flex-wrap md:gap-1.5 md:overflow-visible md:px-0 md:py-0 md:after:hidden"
+          >
+            {ALL_QUIZ_TOPIC_FILTERS.map((topic) => {
               const active = topicFilter === topic;
               const run = session.runs[topic];
               const total = getCategoryQuestionCount(topic);
@@ -639,8 +665,17 @@ export function QuizTab({
                 <button
                   key={topic}
                   type="button"
-                  onClick={() => handleSelectTopic(topic)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  role="tab"
+                  aria-selected={active}
+                  onClick={(e) => {
+                    handleSelectTopic(topic);
+                    e.currentTarget.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                  }}
+                  className={`inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 py-2 text-xs leading-normal font-medium whitespace-nowrap transition md:min-h-[34px] md:py-1.5 ${
                     active
                       ? 'bg-[#1A1A19] text-[#F5F4F0]'
                       : 'border border-[#DFDDD5] bg-white text-[#57554F] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
@@ -665,8 +700,12 @@ export function QuizTab({
                   </span>
                 </button>
               );
-            }
-          )}
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-[#F5F4F0] to-transparent md:hidden"
+          />
         </div>
       </div>
 

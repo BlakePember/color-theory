@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
+  CheckCircle2,
   Eye,
   Glasses,
   Sparkles,
@@ -15,6 +17,9 @@ import {
   FACE_SHAPE_FRAME_GUIDES,
   FRAME_UNDERTONE_RULES,
   FaceShapeFrameGuide,
+  POLARIZED_BEST_TIMES,
+  POLARIZED_SKIP_WATCHOUTS,
+  POLARIZED_TINT_CHEAT_SHEET,
 } from '../data/eyeColorGuide';
 import { updateMannequinConfig, updateSyncedEyeColor } from '../data/mannequin';
 import { getEyeColorMeta } from '../data/personalProfile';
@@ -70,6 +75,73 @@ function FaceShapeBalanceSvg({ shape }: { shape: FaceShapeFrameGuide['id'] }) {
   );
 }
 
+function PolarizationFilterSvg() {
+  return (
+    <svg
+      viewBox="0 0 280 96"
+      className="h-auto w-full max-w-[300px] shrink-0"
+      role="img"
+      aria-label="How polarization works: vertical polarizing lens filter passes useful vertical light while blocking harsh horizontal glare"
+      data-eyewear-diagram="polarization"
+    >
+      <rect x="1" y="1" width="278" height="94" rx="12" fill="#FAF9F6" stroke="#E2E0D8" strokeWidth="1" />
+
+      {/* Left: Incoming Light + Glare */}
+      <text x="14" y="18" fill="#7A7770" fontSize="7.5" fontWeight="600" fontFamily="ui-monospace, Menlo, monospace">
+        DIRECT + HORIZONTAL GLARE
+      </text>
+      {/* Useful vertical wave */}
+      <path
+        d="M16 48 Q24 32 32 48 T48 48 T64 48 T80 48 T96 48"
+        fill="none"
+        stroke="#28472D"
+        strokeWidth="1.9"
+      />
+      {/* Harsh horizontal glare line (dashed amber/red) */}
+      <line x1="16" y1="68" x2="112" y2="68" stroke="#B4742C" strokeWidth="2.2" strokeDasharray="4 2.5" />
+      <text x="16" y="82" fill="#7A4D1D" fontSize="7" fontFamily="ui-monospace, Menlo, monospace">
+        Road / water glare
+      </text>
+
+      {/* Center: Polarized Lens with Vertical Filter Slits */}
+      <g transform="translate(116, 18)">
+        <rect x="0" y="6" width="38" height="58" rx="10" fill="#1F3228" fillOpacity="0.14" stroke="#1A1A19" strokeWidth="1.6" />
+        <line x1="8" y1="11" x2="8" y2="59" stroke="#1A1A19" strokeWidth="1.1" strokeOpacity="0.55" />
+        <line x1="15" y1="11" x2="15" y2="59" stroke="#1A1A19" strokeWidth="1.1" strokeOpacity="0.55" />
+        <line x1="23" y1="11" x2="23" y2="59" stroke="#1A1A19" strokeWidth="1.1" strokeOpacity="0.55" />
+        <line x1="30" y1="11" x2="30" y2="59" stroke="#1A1A19" strokeWidth="1.1" strokeOpacity="0.55" />
+        <text x="19" y="74" textAnchor="middle" fill="#1A1A19" fontSize="7" fontWeight="700" fontFamily="ui-monospace, Menlo, monospace">
+          VERTICAL FILTER
+        </text>
+      </g>
+
+      {/* Blocked X on horizontal glare */}
+      <path d="M111 63 L121 73 M121 63 L111 73" stroke="#A13B43" strokeWidth="2.1" strokeLinecap="round" />
+
+      {/* Right: Clean Filtered Light to Eye */}
+      <text x="170" y="18" fill="#28472D" fontSize="7.5" fontWeight="700" fontFamily="ui-monospace, Menlo, monospace">
+        CRISP CONTRAST
+      </text>
+      <path
+        d="M160 48 Q168 34 176 48 T192 48 T208 48 T224 48"
+        fill="none"
+        stroke="#28472D"
+        strokeWidth="2"
+      />
+      <text x="170" y="72" fill="#A13B43" fontSize="7" fontWeight="600" fontFamily="ui-monospace, Menlo, monospace">
+        Glare blocked
+      </text>
+
+      {/* Minimalist Eye Outline on right */}
+      <g transform="translate(236, 48)">
+        <path d="M-4 0 Q10 -12 24 0 Q10 12 -4 0 Z" fill="#FFFFFF" stroke="#1A1A19" strokeWidth="1.5" />
+        <circle cx="10" cy="0" r="4.5" fill="#3E7CB1" />
+        <circle cx="10" cy="0" r="1.8" fill="#1A1A19" />
+      </g>
+    </svg>
+  );
+}
+
 export function EyeColorGuide({
   onLoadInSandbox,
   onOpenPersonalizeInSandbox,
@@ -91,8 +163,23 @@ export function EyeColorGuide({
       accessories: {
         ...baseAcc,
         eyewear: baseAcc.eyewear
-          ? { ...baseAcc.eyewear, lensMode: previewLensMode }
-          : { style: 'wayfarer', lensMode: previewLensMode, frameFinish: 'tortoiseshell' },
+          ? {
+              ...baseAcc.eyewear,
+              lensMode: previewLensMode,
+              polarized: previewLensMode === 'sunglasses',
+              lensTint:
+                baseAcc.eyewear.frameFinish === 'tortoiseshell' ||
+                baseAcc.eyewear.frameFinish === 'gold-wire'
+                  ? 'warm-brown'
+                  : 'g15-green',
+            }
+          : {
+              style: 'wayfarer',
+              lensMode: previewLensMode,
+              frameFinish: 'tortoiseshell',
+              polarized: previewLensMode === 'sunglasses',
+              lensTint: 'warm-brown',
+            },
       },
     };
   }, [activeCard, previewLensMode]);
@@ -414,6 +501,130 @@ export function EyeColorGuide({
                       {guide.whyItWorks}
                     </p>
                   </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* MODULE 04: Polarized vs. Non-Polarized Lenses */}
+        <section className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#7A7770]">
+              04 · Polarized vs. Non-Polarized Lenses
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#5E5C56]">
+              <Sun className="h-3 w-3 text-[#B4742C]" />
+              <span>Glare Control &amp; Tint Styling</span>
+            </span>
+          </div>
+
+          <h2 className="mt-1.5 font-serif text-2xl text-[#1A1A19]">
+            How polarization works, when to wear it, and which tint fits your outfit.
+          </h2>
+
+          {/* How Polarization Works + Visual Diagram */}
+          <div className="mt-4 flex flex-col gap-4 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-4 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#28472D]">
+                How Polarization Works
+              </div>
+              <p className="text-xs leading-relaxed text-[#464540]">
+                Sunlight scatters in every direction, but glare bouncing off flat surfaces—roads,
+                water, snow, and glass—travels primarily as harsh{' '}
+                <strong className="font-semibold text-[#1A1A19]">horizontal light waves</strong>.
+                Polarized lenses contain an invisible vertical chemical filter that blocks that
+                horizontal glare while letting clean vertical light pass through, sharpening
+                contrast and reducing eye fatigue.
+              </p>
+            </div>
+            <PolarizationFilterSvg />
+          </div>
+
+          {/* Best Times to Wear vs. When to Skip Watch-Outs */}
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[#C9D8C5] bg-[#F3F8F2] p-4">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#28472D]">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Best Times to Wear Polarized</span>
+              </div>
+              <ul className="mt-2.5 space-y-2">
+                {POLARIZED_BEST_TIMES.map((item) => (
+                  <li key={item.title} className="text-xs leading-relaxed text-[#2F4D34]">
+                    <strong className="font-semibold text-[#1A1A19]">{item.title}:</strong>{' '}
+                    {item.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-[#EAD8BF] bg-[#FDF9F3] p-4">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#7A4D1D]">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>When to Skip Polarized (Watch-Outs)</span>
+              </div>
+              <ul className="mt-2.5 space-y-2.5">
+                {POLARIZED_SKIP_WATCHOUTS.map((item) => (
+                  <li key={item.title} className="text-xs leading-relaxed text-[#6E4518]">
+                    <strong className="font-semibold text-[#1A1A19]">{item.title}:</strong>{' '}
+                    {item.detail}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 rounded-lg border border-[#EAD8BF] bg-white/80 px-2.5 py-1.5 text-[11px] text-[#7A4D1D]">
+                <strong className="font-semibold">Rule of Thumb:</strong> Non-polarized UV400
+                lenses still block 100% of UV rays—keep a non-polarized pair for winter driving or
+                heavy dashboard/cockpit screen viewing.
+              </p>
+            </div>
+          </div>
+
+          {/* Tint & Style Pairing Cheat Sheet */}
+          <div className="mt-5 border-t border-[#ECEAE4] pt-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                Tint &amp; Style Pairing Cheat Sheet
+              </span>
+              <span className="text-[11px] text-[#66645E]">
+                Test all 5 polarized &amp; matte tints live in Sandbox → Accessories → Eyewear
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {POLARIZED_TINT_CHEAT_SHEET.map((tint) => (
+                <div
+                  key={tint.id}
+                  className="flex flex-col justify-between rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] p-3.5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-5 w-5 shrink-0 rounded-full border border-black/25 shadow-inner"
+                          style={{ background: tint.gradientCss }}
+                        />
+                        <span className="text-xs font-semibold text-[#1A1A19]">
+                          {tint.label}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] ${
+                          tint.formalityTone === 'casual-only'
+                            ? 'border-[#EAD8BF] bg-[#FDF9F3] text-[#7A4D1D]'
+                            : 'border-[#C9D8C5] bg-[#E9EFE7] text-[#28472D]'
+                        }`}
+                      >
+                        {tint.formalityBadge}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[11.5px] leading-relaxed text-[#464540]">
+                      {tint.bestFor}
+                    </p>
+                  </div>
+                  <p className="mt-2 border-t border-[#E6E4DD] pt-2 text-[11px] leading-relaxed text-[#5E5C56]">
+                    <strong className="font-semibold text-[#1A1A19]">Style Pairing:</strong>{' '}
+                    {tint.stylePairing}
+                  </p>
                 </div>
               ))}
             </div>

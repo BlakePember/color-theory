@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Award,
   BookOpen,
   Check,
+  ChevronDown,
   Droplets,
   Eye,
   Grid2x2,
@@ -11,6 +12,7 @@ import {
   Link2,
   Ruler,
   Scissors,
+  ShieldCheck,
   Shirt,
   Sparkles,
   Sun,
@@ -54,6 +56,78 @@ export type GuideSection =
   | 'formalwear'
   | 'fits';
 
+export type GuideCategoryId = 'foundations' | 'tailoring' | 'personal' | 'care';
+
+export interface GuideTopicItem {
+  id: GuideSection;
+  label: string;
+  shortLabel: string;
+  icon: typeof BookOpen;
+}
+
+export interface GuideCategoryGroup {
+  id: GuideCategoryId;
+  label: string;
+  shortLabel: string;
+  icon: typeof Layers;
+  topics: GuideTopicItem[];
+}
+
+export const GUIDE_CATEGORY_GROUPS: GuideCategoryGroup[] = [
+  {
+    id: 'foundations',
+    label: 'Foundations',
+    shortLabel: 'Foundations',
+    icon: Layers,
+    topics: [
+      { id: 'color', label: 'Color (5)', shortLabel: 'Color', icon: BookOpen },
+      { id: 'layering', label: 'Layering (4)', shortLabel: 'Layering', icon: Layers },
+      { id: 'patterns', label: 'Patterns (4)', shortLabel: 'Patterns', icon: Grid2x2 },
+      { id: 'fits', label: 'Fits & Proportions (4)', shortLabel: 'Fits & Proportions', icon: Ruler },
+      { id: 'fabrics', label: 'Fabrics & Materials', shortLabel: 'Fabrics', icon: Tag },
+    ],
+  },
+  {
+    id: 'tailoring',
+    label: 'Tailoring & Details',
+    shortLabel: 'Tailoring',
+    icon: Award,
+    topics: [
+      { id: 'formalwear', label: 'Dress Codes & Suits (4)', shortLabel: 'Suits & Dress Codes', icon: Award },
+      { id: 'accessories', label: 'Accessories (5)', shortLabel: 'Accessories', icon: Watch },
+      { id: 'knots', label: 'Tie Knots (5)', shortLabel: 'Tie Knots', icon: Sparkles },
+    ],
+  },
+  {
+    id: 'personal',
+    label: 'Personal Style',
+    shortLabel: 'Personal Style',
+    icon: Eye,
+    topics: [
+      { id: 'undertones', label: 'Undertones', shortLabel: 'Undertones', icon: Sun },
+      { id: 'eyewear', label: 'Eye Color & Eyewear', shortLabel: 'Eye Color & Eyewear', icon: Eye },
+      { id: 'fragrances', label: 'Fragrances', shortLabel: 'Fragrances', icon: Droplets },
+      { id: 'grooming', label: 'Hair & Grooming', shortLabel: 'Hair & Grooming', icon: Scissors },
+    ],
+  },
+  {
+    id: 'care',
+    label: 'Care',
+    shortLabel: 'Care',
+    icon: ShieldCheck,
+    topics: [
+      { id: 'laundry', label: 'Laundry & Care', shortLabel: 'Laundry & Care', icon: Shirt },
+    ],
+  },
+];
+
+export function getCategoryForSection(section: GuideSection): GuideCategoryGroup {
+  return (
+    GUIDE_CATEGORY_GROUPS.find((g) => g.topics.some((t) => t.id === section)) ??
+    GUIDE_CATEGORY_GROUPS[0]
+  );
+}
+
 interface GuideTabProps {
   section: GuideSection;
   onChangeSection: (next: GuideSection) => void;
@@ -68,6 +142,26 @@ export function GuideTab({
   onOpenPersonalizeInSandbox,
 }: GuideTabProps) {
   const setSection = onChangeSection;
+  const activeCategory = getCategoryForSection(section);
+  const lastTopicByCatRef = useRef<Partial<Record<GuideCategoryId, GuideSection>>>({});
+  const subTabButtonRefs = useRef<Partial<Record<GuideSection, HTMLButtonElement | null>>>({});
+
+  useEffect(() => {
+    lastTopicByCatRef.current[activeCategory.id] = section;
+    const btn = subTabButtonRefs.current[section];
+    if (btn && typeof btn.scrollIntoView === 'function') {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [section, activeCategory.id]);
+
+  const handleSelectCategory = (cat: GuideCategoryGroup) => {
+    const remembered = lastTopicByCatRef.current[cat.id];
+    const target =
+      remembered && cat.topics.some((t) => t.id === remembered)
+        ? remembered
+        : cat.topics[0].id;
+    setSection(target);
+  };
 
   // Color Rules state
   const [selectedRuleId, setSelectedRuleId] = useState<string>(GUIDE_RULES[0].id);
@@ -253,176 +347,157 @@ export function GuideTab({
           </p>
         </div>
 
-        {/* Crisp 8-Section Editorial Switcher */}
-        <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1">
-          <button
-            type="button"
-            onClick={() => setSection('color')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'color'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>Color (5)</span>
-          </button>
+        {/* Organized 4-Category Style Guide Navigation (Mobile Jump-to-Topic + Scrollable Strip; Desktop 2-Row Hierarchy) */}
+        <div className="space-y-2.5">
+          {/* MOBILE UX: Full-width Jump to Topic dropdown + Active Category horizontal pill strip */}
+          <div className="space-y-2.5 md:hidden">
+            <div className="relative">
+              <label
+                htmlFor="guide-jump-topic"
+                className="mb-1 block font-mono text-[10px] uppercase tracking-[0.11em] text-[#7A7770]"
+              >
+                Jump to Topic · {activeCategory.label}
+              </label>
+              <div className="relative">
+                <select
+                  id="guide-jump-topic"
+                  aria-label="Jump to Style Guide topic"
+                  value={section}
+                  onChange={(e) => setSection(e.target.value as GuideSection)}
+                  className="min-h-[42px] w-full appearance-none rounded-xl border border-[#D4D1C7] bg-white py-2.5 pr-10 pl-3.5 text-sm font-medium text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.04)] outline-none transition focus:border-[#1A1A19]"
+                >
+                  {GUIDE_CATEGORY_GROUPS.map((group) => (
+                    <optgroup key={group.id} label={group.label}>
+                      {group.topics.map((topic) => (
+                        <option key={topic.id} value={topic.id}>
+                          {group.shortLabel} · {topic.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5E5C56]"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setSection('undertones')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'undertones'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Sun className="h-3.5 w-3.5" />
-            <span>Undertones</span>
-          </button>
+            {/* Active Category Single-Row Scrollable Pill Strip */}
+            <div className="relative min-w-0">
+              <div
+                role="tablist"
+                aria-label={`${activeCategory.label} sub-guides`}
+                className="scrollbar-none flex flex-nowrap items-center gap-2 overflow-x-auto snap-x px-1 py-1 whitespace-nowrap after:w-5 after:shrink-0 after:content-['']"
+              >
+                {activeCategory.topics.map((topic) => {
+                  const Icon = topic.icon;
+                  const active = section === topic.id;
+                  return (
+                    <button
+                      key={`mob-${topic.id}`}
+                      ref={(el) => {
+                        subTabButtonRefs.current[topic.id] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={(e) => {
+                        setSection(topic.id);
+                        e.currentTarget.scrollIntoView({
+                          behavior: 'smooth',
+                          inline: 'center',
+                          block: 'nearest',
+                        });
+                      }}
+                      className={`inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                        active
+                          ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'border-[#DFDDD5] bg-white text-[#57554F] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{topic.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-[#F5F4F0] to-transparent"
+              />
+            </div>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setSection('eyewear')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'eyewear'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>Eye Color &amp; Eyewear</span>
-          </button>
+          {/* DESKTOP UX: Clean 2-Row Hierarchy (4 Category Tabs -> Active Category Sub-Tabs) */}
+          <div className="hidden space-y-2 md:block">
+            {/* Row 1: 4 Logical Category Tabs */}
+            <div
+              role="tablist"
+              aria-label="Style Guide categories"
+              className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1"
+            >
+              {GUIDE_CATEGORY_GROUPS.map((group) => {
+                const Icon = group.icon;
+                const active = activeCategory.id === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectCategory(group)}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                      active
+                        ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                        : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{group.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] leading-none ${
+                        active
+                          ? 'bg-[#1A1A19] text-[#F5F4F0]'
+                          : 'bg-white/75 text-[#6E6B64]'
+                      }`}
+                    >
+                      {group.topics.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setSection('layering')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'layering'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Layering (4)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('patterns')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'patterns'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Grid2x2 className="h-3.5 w-3.5" />
-            <span>Patterns (4)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('fabrics')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'fabrics'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Tag className="h-3.5 w-3.5" />
-            <span>Fabrics &amp; Materials</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('laundry')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'laundry'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Shirt className="h-3.5 w-3.5" />
-            <span>Laundry &amp; Care</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('fragrances')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'fragrances'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Droplets className="h-3.5 w-3.5" />
-            <span>Fragrances</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('grooming')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'grooming'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Scissors className="h-3.5 w-3.5" />
-            <span>Hair &amp; Grooming</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('accessories')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'accessories'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Watch className="h-3.5 w-3.5" />
-            <span>Accessories (5)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('knots')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'knots'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Tie Knots (5)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('formalwear')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'formalwear'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Award className="h-3.5 w-3.5" />
-            <span>Dress Codes &amp; Suits (4)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection('fits')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              section === 'fits'
-                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
-                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
-            }`}
-          >
-            <Ruler className="h-3.5 w-3.5" />
-            <span>Fits &amp; Proportions (4)</span>
-          </button>
+            {/* Row 2: Active Category Sub-Guide Pills */}
+            <div
+              role="tablist"
+              aria-label={`${activeCategory.label} topics`}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {activeCategory.topics.map((topic) => {
+                const Icon = topic.icon;
+                const active = section === topic.id;
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSection(topic.id)}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                        : 'border-[#DFDDD5] bg-white text-[#57554F] hover:border-[#BDB9AE] hover:text-[#1A1A19]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{topic.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
