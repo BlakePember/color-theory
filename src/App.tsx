@@ -230,6 +230,11 @@ export function App() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenLaundryGuide={() => {
+              setGuideSection('laundry');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onOpenGroomingGuide={() => {
               setGuideSection('grooming');
               setActiveTab('guide');

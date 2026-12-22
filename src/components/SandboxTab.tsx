@@ -17,6 +17,7 @@ import {
   Layers,
   Link2,
   Lock,
+  Luggage,
   Pencil,
   Plus,
   RotateCcw,
@@ -142,6 +143,7 @@ import {
   updateSavedOutfit,
   useSavedOutfits,
 } from '../data/savedOutfits';
+import { createTripPlan, useSavedTrips } from '../data/tripPlanner';
 import { exportOutfitFitCardPng } from '../utils/exportFitCard';
 import { ClosetPanel } from './ClosetPanel';
 import { ColorSwatchPicker } from './ColorSwatchPicker';
@@ -152,6 +154,7 @@ import {
 } from './ImportPieceModal';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { SaveOutfitModal, SavedOutfitsPanel } from './SavedOutfitsPanel';
+import { TripPlannerPanel } from './TripPlannerPanel';
 
 interface SandboxTabProps {
   outfit: OutfitState;
@@ -169,6 +172,7 @@ interface SandboxTabProps {
   onOpenFitGuide?: () => void;
   onOpenEyewearGuide?: () => void;
   onOpenFabricsGuide?: () => void;
+  onOpenLaundryGuide?: () => void;
   onOpenGroomingGuide?: () => void;
 }
 
@@ -372,11 +376,13 @@ export function SandboxTab({
   onOpenFitGuide,
   onOpenEyewearGuide,
   onOpenFabricsGuide,
+  onOpenLaundryGuide,
   onOpenGroomingGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
   const savedOutfits = useSavedOutfits();
+  const savedTrips = useSavedTrips();
   const closetItems = useClosetItems();
   const personalProfile = usePersonalProfile();
   const mannequin = useMannequinConfig();
@@ -428,7 +434,7 @@ export function SandboxTab({
     [editingOutfitId, savedOutfits]
   );
 
-  const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet'>('builder');
+  const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet' | 'trip'>('builder');
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [saveModalMode, setSaveModalMode] = useState<'new' | 'save-as-new'>('new');
@@ -1619,6 +1625,45 @@ export function SandboxTab({
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              if (sandboxView === 'trip') {
+                setSandboxView('builder');
+              } else {
+                if (savedTrips.length === 0) {
+                  createTripPlan({
+                    name: 'Weekend in NYC',
+                    days: 3,
+                    weather: 'mild',
+                    vibes: ['casual', 'smart-casual'],
+                  });
+                }
+                setSandboxView('trip');
+              }
+            }}
+            title="Plan day-by-day trip outfits and build a deduplicated packing checklist"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+              sandboxView === 'trip'
+                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                : 'border-[#D8D5CC] bg-white text-[#1A1A19] hover:border-[#AEAAA0]'
+            }`}
+          >
+            <Luggage className="h-3.5 w-3.5" />
+            <span>Trip Planner</span>
+            {savedTrips.length > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                  sandboxView === 'trip'
+                    ? 'bg-[#F5F4F0]/20 text-[#F5F4F0]'
+                    : 'bg-[#ECEAE4] text-[#1A1A19]'
+                }`}
+              >
+                {savedTrips.length}
+              </span>
+            )}
+          </button>
+
           {sandboxView === 'builder' && (
             <button
               type="button"
@@ -2099,6 +2144,27 @@ export function SandboxTab({
           onBuildFromCloset={handleBuildFromCloset}
           onBackToBuilder={() => setSandboxView('builder')}
           onOpenImportPiece={() => setIsImportModalOpen(true)}
+        />
+      ) : sandboxView === 'trip' ? (
+        <TripPlannerPanel
+          trips={savedTrips}
+          currentOutfit={outfit}
+          savedOutfits={savedOutfits}
+          closetItems={closetItems}
+          onLoadOutfitInSandbox={(nextOutfit, label) => {
+            setSuggestionBanner(null);
+            setCachedSuggestions(null);
+            setActionToast(null);
+            onChangeOutfit(cloneOutfitState(nextOutfit));
+            setEditingOutfitId(null);
+            onSetLoadedLabel?.(label);
+            setSandboxView('builder');
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          onBackToBuilder={() => setSandboxView('builder')}
+          onOpenLaundryGuide={onOpenLaundryGuide}
         />
       ) : (
         /* Main 12-col editorial grid */

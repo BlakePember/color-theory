@@ -11,6 +11,7 @@ import {
   Link2,
   Ruler,
   Scissors,
+  Shirt,
   Sparkles,
   Sun,
   Tag,
@@ -32,6 +33,7 @@ import { EyeColorGuide } from './EyeColorGuide';
 import { FabricsGuide } from './FabricsGuide';
 import { FragrancesGuide } from './FragrancesGuide';
 import { HairGroomingGuide } from './HairGroomingGuide';
+import { LaundryCareGuide } from './LaundryCareGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
@@ -44,6 +46,7 @@ export type GuideSection =
   | 'layering'
   | 'patterns'
   | 'fabrics'
+  | 'laundry'
   | 'fragrances'
   | 'grooming'
   | 'accessories'
@@ -180,6 +183,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101'
               : section === 'fabrics'
               ? 'Fabrics & Materials'
+              : section === 'laundry'
+              ? 'Laundry & Garment Care'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality'
               : section === 'grooming'
@@ -205,6 +210,8 @@ export function GuideTab({
               ? 'Pattern Mixing 101: plaid, stripes, checks & weaves.'
               : section === 'fabrics'
               ? 'Fabrics & Materials: natural fibers, synthetics & reading tags.'
+              : section === 'laundry'
+              ? 'Laundry & Garment Care: tag symbols, dry cleaning & stain triage.'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality: notes, concentrations & outfit pairings.'
               : section === 'grooming'
@@ -230,6 +237,8 @@ export function GuideTab({
               ? 'Master single-pattern anchoring, the Scale Rule for two prints, color bridging, and where classic menswear patterns sit from casual to formal.'
               : section === 'fabrics'
               ? 'Learn how cotton, linen, wool, cashmere, silk, leather, and performance synthetics behave across seasons—decode blend ratios on clothing tags, compare performance, and load texture-balanced fits.'
+              : section === 'laundry'
+              ? 'Decode universal clothing care label symbols, learn exactly what to dry clean versus wash cold at home, keep knitwear and footwear sharp, and stop common stains before they set.'
               : section === 'fragrances'
               ? 'Understand how heat and cold transform scent projection, master the note pyramid, oil concentrations, and core scent families, and pair the right fragrance to every outfit.'
               : section === 'grooming'
@@ -322,6 +331,19 @@ export function GuideTab({
           >
             <Tag className="h-3.5 w-3.5" />
             <span>Fabrics &amp; Materials</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('laundry')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+              section === 'laundry'
+                ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
+                : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
+            }`}
+          >
+            <Shirt className="h-3.5 w-3.5" />
+            <span>Laundry &amp; Care</span>
           </button>
 
           <button
@@ -430,6 +452,11 @@ export function GuideTab({
       {section === 'fabrics' && (
         <FabricsGuide onLoadInSandbox={onLoadInSandbox} />
       )}
+
+      {/* ================================================================
+          SECTION LC: LAUNDRY & GARMENT CARE GUIDE
+         ================================================================ */}
+      {section === 'laundry' && <LaundryCareGuide />}
 
       {/* ================================================================
           SECTION FR: FRAGRANCES & SEASONALITY GUIDE
