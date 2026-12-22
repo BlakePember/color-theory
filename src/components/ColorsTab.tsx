@@ -40,11 +40,11 @@ export function ColorsTab({
   return (
     <div className="space-y-6">
       {/* Unified Colors Sub-Tab Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DFDDD5] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:px-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#DFDDD5] bg-white p-3 shadow-[0_1px_2px_rgba(26,26,25,0.03)] sm:p-4 md:flex-row md:items-center md:justify-between">
         <div
           role="tablist"
           aria-label="Colors sections"
-          className="inline-flex rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1"
+          className="grid w-full grid-cols-2 rounded-xl border border-[#DCDAD1] bg-[#ECEAE4]/85 p-1 md:inline-flex md:w-auto"
         >
           {SUB_TABS.map((item) => {
             const Icon = item.icon;
@@ -56,7 +56,7 @@ export function ColorsTab({
                 aria-selected={active}
                 type="button"
                 onClick={() => setSubTab(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition sm:px-4 sm:text-[13px] ${
+                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition md:px-4 md:py-2 md:text-[13px] ${
                   active
                     ? 'border border-[#E2E0D8] bg-white text-[#1A1A19] shadow-[0_1px_2px_rgba(26,26,25,0.06)]'
                     : 'border border-transparent text-[#66645E] hover:text-[#1A1A19]'
@@ -69,7 +69,7 @@ export function ColorsTab({
           })}
         </div>
 
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.11em] text-[#7A7770]">
+        <span className="text-center font-mono text-[10.5px] uppercase tracking-[0.11em] text-[#7A7770] md:text-right">
           {SUB_TABS.find((t) => t.id === subTab)?.description}
         </span>
       </div>

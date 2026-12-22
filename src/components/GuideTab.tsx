@@ -365,12 +365,17 @@ export function GuideTab({
           {/* MOBILE UX: Full-width Jump to Topic dropdown + Active Category horizontal pill strip */}
           <div className="space-y-2.5 md:hidden">
             <div className="relative">
-              <label
-                htmlFor="guide-jump-topic"
-                className="mb-1 block font-mono text-[10px] uppercase tracking-[0.11em] text-[#7A7770]"
-              >
-                Jump to Topic · {activeCategory.label}
-              </label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="guide-jump-topic"
+                  className="font-mono text-[10px] uppercase tracking-[0.11em] text-[#7A7770]"
+                >
+                  Jump to Topic
+                </label>
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-[#5E5C56]">
+                  {activeCategory.label}
+                </span>
+              </div>
               <div className="relative">
                 <select
                   id="guide-jump-topic"
@@ -383,7 +388,7 @@ export function GuideTab({
                     <optgroup key={group.id} label={group.label}>
                       {group.topics.map((topic) => (
                         <option key={topic.id} value={topic.id}>
-                          {group.shortLabel} · {topic.label}
+                          {topic.label}
                         </option>
                       ))}
                     </optgroup>
