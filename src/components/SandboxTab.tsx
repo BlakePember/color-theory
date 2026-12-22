@@ -173,6 +173,7 @@ interface SandboxTabProps {
   onOpenEyewearGuide?: () => void;
   onOpenFabricsGuide?: () => void;
   onOpenLaundryGuide?: () => void;
+  onOpenPackingGuide?: () => void;
   onOpenGroomingGuide?: () => void;
 }
 
@@ -377,6 +378,7 @@ export function SandboxTab({
   onOpenEyewearGuide,
   onOpenFabricsGuide,
   onOpenLaundryGuide,
+  onOpenPackingGuide,
   onOpenGroomingGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
@@ -2174,6 +2176,7 @@ export function SandboxTab({
           }}
           onBackToBuilder={() => setSandboxView('builder')}
           onOpenLaundryGuide={onOpenLaundryGuide}
+          onOpenPackingGuide={onOpenPackingGuide}
         />
       ) : (
         /* Main 12-col editorial grid */

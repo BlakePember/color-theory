@@ -10,6 +10,7 @@ import {
   Grid2x2,
   Layers,
   Link2,
+  Luggage,
   Ruler,
   Scissors,
   ShieldCheck,
@@ -33,6 +34,7 @@ import { getPatternMeta } from '../data/patterns';
 import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { EyeColorGuide } from './EyeColorGuide';
 import { FabricsGuide } from './FabricsGuide';
+import { FoldingIroningGuide } from './FoldingIroningGuide';
 import { FragrancesGuide } from './FragrancesGuide';
 import { HairGroomingGuide } from './HairGroomingGuide';
 import { LaundryCareGuide } from './LaundryCareGuide';
@@ -40,6 +42,7 @@ import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
 import { UndertonesGuide } from './UndertonesGuide';
+import { FoldingFilterId } from '../data/foldingGuide';
 
 export type GuideSection =
   | 'color'
@@ -49,6 +52,7 @@ export type GuideSection =
   | 'patterns'
   | 'fabrics'
   | 'laundry'
+  | 'folding'
   | 'fragrances'
   | 'grooming'
   | 'accessories'
@@ -117,6 +121,7 @@ export const GUIDE_CATEGORY_GROUPS: GuideCategoryGroup[] = [
     icon: ShieldCheck,
     topics: [
       { id: 'laundry', label: 'Laundry & Care', shortLabel: 'Laundry & Care', icon: Shirt },
+      { id: 'folding', label: 'Folding & Ironing', shortLabel: 'Folding & Ironing', icon: Luggage },
     ],
   },
 ];
@@ -133,6 +138,7 @@ interface GuideTabProps {
   onChangeSection: (next: GuideSection) => void;
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
   onOpenPersonalizeInSandbox?: () => void;
+  foldingInitialFilter?: FoldingFilterId;
 }
 
 export function GuideTab({
@@ -140,6 +146,7 @@ export function GuideTab({
   onChangeSection,
   onLoadInSandbox,
   onOpenPersonalizeInSandbox,
+  foldingInitialFilter = 'all',
 }: GuideTabProps) {
   const setSection = onChangeSection;
   const activeCategory = getCategoryForSection(section);
@@ -279,6 +286,8 @@ export function GuideTab({
               ? 'Fabrics & Materials'
               : section === 'laundry'
               ? 'Laundry & Garment Care'
+              : section === 'folding'
+              ? 'Folding, Ironing & Travel Packing'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality'
               : section === 'grooming'
@@ -306,6 +315,8 @@ export function GuideTab({
               ? 'Fabrics & Materials: natural fibers, synthetics & reading tags.'
               : section === 'laundry'
               ? 'Laundry & Garment Care: tag symbols, dry cleaning & stain triage.'
+              : section === 'folding'
+              ? 'Folding, Ironing & Travel Packing: crisp shirts, safe knits & wrinkle-free suits.'
               : section === 'fragrances'
               ? 'Fragrances & Seasonality: notes, concentrations & outfit pairings.'
               : section === 'grooming'
@@ -333,6 +344,8 @@ export function GuideTab({
               ? 'Learn how cotton, linen, wool, cashmere, silk, leather, and performance synthetics behave across seasons—decode blend ratios on clothing tags, compare performance, and load texture-balanced fits.'
               : section === 'laundry'
               ? 'Decode universal clothing care label symbols, learn exactly what to dry clean versus wash cold at home, keep knitwear and footwear sharp, and stop common stains before they set.'
+              : section === 'folding'
+              ? 'Master what to fold versus hang, learn the proper ironing sequence and fabric heat settings without causing iron sheen, and pack a suit jacket inside-out with zero wrinkles.'
               : section === 'fragrances'
               ? 'Understand how heat and cold transform scent projection, master the note pyramid, oil concentrations, and core scent families, and pair the right fragrance to every outfit.'
               : section === 'grooming'
@@ -532,6 +545,13 @@ export function GuideTab({
           SECTION LC: LAUNDRY & GARMENT CARE GUIDE
          ================================================================ */}
       {section === 'laundry' && <LaundryCareGuide />}
+
+      {/* ================================================================
+          SECTION FI: FOLDING, IRONING & TRAVEL PACKING GUIDE
+         ================================================================ */}
+      {section === 'folding' && (
+        <FoldingIroningGuide initialFilter={foldingInitialFilter} />
+      )}
 
       {/* ================================================================
           SECTION FR: FRAGRANCES & SEASONALITY GUIDE

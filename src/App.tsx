@@ -8,6 +8,7 @@ import {
 import { cloneOutfitState } from './data/savedOutfits';
 import { readSharedOutfitFromLocation } from './data/outfitShare';
 import { TOTAL_GARMENT_SILHOUETTES } from './data/garments';
+import { FoldingFilterId } from './data/foldingGuide';
 import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
 import { BrandLogo } from './components/BrandLogo';
 import { ColorsTab } from './components/ColorsTab';
@@ -88,6 +89,8 @@ function loadQuizStats(): QuizStats {
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('sandbox');
   const [guideSection, setGuideSection] = useState<GuideSection>('color');
+  const [foldingInitialFilter, setFoldingInitialFilter] =
+    useState<FoldingFilterId>('all');
   const [initialShared] = useState<OutfitState | null>(() =>
     readSharedOutfitFromLocation()
   );
@@ -235,6 +238,12 @@ export function App() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenPackingGuide={() => {
+              setFoldingInitialFilter('travel-packing');
+              setGuideSection('folding');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onOpenGroomingGuide={() => {
               setGuideSection('grooming');
               setActiveTab('guide');
@@ -250,7 +259,13 @@ export function App() {
         {activeTab === 'guide' && (
           <GuideTab
             section={guideSection}
-            onChangeSection={setGuideSection}
+            onChangeSection={(nextSection) => {
+              if (nextSection !== 'folding') {
+                setFoldingInitialFilter('all');
+              }
+              setGuideSection(nextSection);
+            }}
+            foldingInitialFilter={foldingInitialFilter}
             onLoadInSandbox={handleLoadInSandbox}
             onOpenPersonalizeInSandbox={() => {
               setOpenPersonalizeOnMount(true);

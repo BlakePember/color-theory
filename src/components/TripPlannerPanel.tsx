@@ -53,6 +53,7 @@ interface TripPlannerPanelProps {
   onLoadOutfitInSandbox: (outfit: OutfitState, label: string) => void;
   onBackToBuilder: () => void;
   onOpenLaundryGuide?: () => void;
+  onOpenPackingGuide?: () => void;
 }
 
 const QUICK_TRIP_TEMPLATES: {
@@ -295,6 +296,7 @@ export function TripPlannerPanel({
   onLoadOutfitInSandbox,
   onBackToBuilder,
   onOpenLaundryGuide,
+  onOpenPackingGuide,
 }: TripPlannerPanelProps) {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(
     () => trips[0]?.id ?? null
@@ -411,6 +413,16 @@ export function TripPlannerPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenPackingGuide && (
+              <button
+                type="button"
+                onClick={onOpenPackingGuide}
+                className="inline-flex items-center gap-1 rounded-full border border-[#C9D8C5] bg-[#F3F8F2] px-3 py-1.5 text-xs font-medium text-[#28472D] transition hover:border-[#28472D] hover:bg-[#E9EFE7]"
+              >
+                <span>Packing &amp; Suit Folding Guide</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </button>
+            )}
             {onOpenLaundryGuide && (
               <button
                 type="button"
@@ -894,6 +906,16 @@ export function TripPlannerPanel({
                       </>
                     )}
                   </div>
+
+                  {onOpenPackingGuide && (
+                    <button
+                      type="button"
+                      onClick={onOpenPackingGuide}
+                      className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#28472D] transition hover:text-[#1A1A19]"
+                    >
+                      <span>Packing &amp; Suit Folding Guide →</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Grouped Checklist Categories */}
