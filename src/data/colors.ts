@@ -17,7 +17,9 @@ import {
   FabricType,
   GarmentFitType,
   OutfitFits,
+  TrouserBreakType,
   inferDefaultFabric,
+  isValidTrouserBreak,
 } from './fitsAndFabrics';
 import {
   ColorStyleTag,
@@ -62,6 +64,7 @@ export type {
   PatternSlot,
   ShoesGarmentType,
   SlotPattern,
+  TrouserBreakType,
 };
 
 export type SwatchGroup = 'neutrals' | 'earth' | 'blues-greens' | 'accents';
@@ -142,6 +145,7 @@ export interface OutfitState {
   accessories?: OutfitAccessories;
   fits?: Partial<OutfitFits>;
   fabrics?: Partial<Record<GarmentSlot, FabricType>>;
+  trouserBreak?: TrouserBreakType;
 }
 
 function inferValueBand(value: number): ValueBand {
@@ -574,6 +578,10 @@ export function resolveOutfitFits(outfit: OutfitState): OutfitFits {
     top: outfit.fits?.top ?? 'regular',
     bottoms: outfit.fits?.bottoms ?? 'regular',
   };
+}
+
+export function resolveTrouserBreak(outfit: OutfitState): TrouserBreakType {
+  return isValidTrouserBreak(outfit.trouserBreak) ? outfit.trouserBreak : 'quarter';
 }
 
 export function getSlotFabric(outfit: OutfitState, slot: GarmentSlot): FabricType {

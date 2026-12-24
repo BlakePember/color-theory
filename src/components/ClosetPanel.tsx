@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Camera,
+  CheckCircle2,
+  Compass,
   ExternalLink,
   PackagePlus,
   Plus,
@@ -56,11 +58,16 @@ import {
   suggestClosetNickname,
 } from '../data/closet';
 import { ColorSwatchPicker } from './ColorSwatchPicker';
+import {
+  GapRecommendation,
+  analyzeClosetGaps,
+} from '../engine/closetGapAnalyzer';
 
 interface ClosetPanelProps {
   items: ClosetItem[];
   currentOutfit: OutfitState;
   onWearItem: (item: ClosetItem) => void;
+  onPreviewGapItem?: (rec: GapRecommendation) => void;
   onBuildFromCloset: () => void;
   onBackToBuilder: () => void;
   onOpenImportPiece?: () => void;
@@ -91,12 +98,16 @@ export function ClosetPanel({
   items,
   currentOutfit,
   onWearItem,
+  onPreviewGapItem,
   onBuildFromCloset,
   onBackToBuilder,
   onOpenImportPiece,
 }: ClosetPanelProps) {
+  const [activeSubTab, setActiveSubTab] = useState<'pieces' | 'gaps'>('pieces');
   const [slotFilter, setSlotFilter] = useState<ClosetSlot | 'all'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
+
+  const gapReport = useMemo(() => analyzeClosetGaps(items), [items]);
 
   // Add piece form state
   const [formSlot, setFormSlot] = useState<ClosetSlot>('top');
@@ -247,13 +258,78 @@ export function ClosetPanel({
 
           <button
             type="button"
-            onClick={() => setShowAddForm((v) => !v)}
+            onClick={() => {
+              setActiveSubTab('pieces');
+              setShowAddForm((v) => !v);
+            }}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3.5 py-2 text-xs font-medium text-[#1A1A19] transition hover:border-[#1A1A19]"
           >
             {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showAddForm ? 'Close Form' : 'Log Piece'}</span>
           </button>
         </div>
+      </div>
+
+      {/* Sub-Tab Switcher: My Pieces vs. Gap Analyzer */}
+      <div
+        role="tablist"
+        aria-label="My Closet views"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E2E0D8] bg-[#FAF9F6] p-1.5 sm:inline-grid sm:w-auto sm:min-w-[360px]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'pieces'}
+          onClick={() => setActiveSubTab('pieces')}
+          className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition ${
+            activeSubTab === 'pieces'
+              ? 'bg-[#1A1A19] text-[#F5F4F0] shadow-xs'
+              : 'text-[#5E5C56] hover:bg-white/80 hover:text-[#1A1A19]'
+          }`}
+        >
+          <Shirt className="h-3.5 w-3.5 shrink-0" />
+          <span>My Pieces</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+              activeSubTab === 'pieces'
+                ? 'bg-white/20 text-[#F5F4F0]'
+                : 'bg-[#ECEAE3] text-[#5E5C56]'
+            }`}
+          >
+            {items.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'gaps'}
+          onClick={() => {
+            setActiveSubTab('gaps');
+            setShowAddForm(false);
+          }}
+          className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition ${
+            activeSubTab === 'gaps'
+              ? 'bg-[#1A1A19] text-[#F5F4F0] shadow-xs'
+              : 'text-[#5E5C56] hover:bg-white/80 hover:text-[#1A1A19]'
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5 shrink-0" />
+          <span>Gap Analyzer</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+              activeSubTab === 'gaps'
+                ? 'bg-white/20 text-[#F5F4F0]'
+                : gapReport.recommendations.length > 0
+                ? 'bg-[#EFE8DB] text-[#6B4A1E]'
+                : 'bg-[#E6EFE7] text-[#2F4D34]'
+            }`}
+          >
+            {gapReport.recommendations.length > 0
+              ? `${gapReport.recommendations.length} picks`
+              : '100%'}
+          </span>
+        </button>
       </div>
 
       {statusMsg && (
@@ -269,8 +345,208 @@ export function ClosetPanel({
         </div>
       )}
 
-      {/* Inline Log New Piece Form */}
-      {showAddForm && (
+      {/* GAP ANALYZER VIEW */}
+      {activeSubTab === 'gaps' && (
+        <div className="space-y-4" data-testid="closet-gap-analyzer">
+          {/* Wardrobe Coverage Summary */}
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,25,0.03)]">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7A7770]">
+                  Closet Gap Analyzer · What Should I Buy Next?
+                </p>
+                <h3 className="mt-1 font-serif text-2xl leading-tight text-[#1A1A19]">
+                  {gapReport.summaryHeadline}
+                </h3>
+                <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#5E5C56]">
+                  {gapReport.summaryNote}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-4 py-2.5">
+                <div>
+                  <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#7A7770]">
+                    Capsule Coverage
+                  </div>
+                  <div className="mt-0.5 font-serif text-2xl leading-none text-[#1A1A19]">
+                    {gapReport.foundationScore}%
+                  </div>
+                </div>
+                <div className="h-9 w-1.5 overflow-hidden rounded-full bg-[#E5E3DC]">
+                  <div
+                    className="w-full rounded-full bg-[#2F4D34] transition-all"
+                    style={{
+                      height: `${Math.max(8, gapReport.foundationScore)}%`,
+                      marginTop: `${100 - Math.max(8, gapReport.foundationScore)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 5 Core Category Coverage Strip */}
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#ECEAE4] pt-4 sm:grid-cols-5">
+              {gapReport.categories.map((cat) => {
+                const statusBadge =
+                  cat.status === 'solid'
+                    ? 'bg-[#EEF5EF] text-[#2F4D34] border-[#C9DEC9]'
+                    : cat.status === 'starter'
+                    ? 'bg-[#FBF6EA] text-[#7A541F] border-[#E7D8B6]'
+                    : 'bg-[#FCF4F4] text-[#9B363E] border-[#E8C5C8]';
+                const statusText =
+                  cat.status === 'solid'
+                    ? 'Solid'
+                    : cat.status === 'starter'
+                    ? 'Starter'
+                    : 'Missing';
+
+                return (
+                  <div
+                    key={cat.slot}
+                    className="rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#5E5C56]">
+                        {cat.label}
+                      </span>
+                      <span
+                        className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase ${statusBadge}`}
+                      >
+                        {statusText}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-baseline justify-between">
+                      <span className="text-sm font-semibold text-[#1A1A19]">
+                        {cat.count}{' '}
+                        <span className="text-[11px] font-normal text-[#7A7770]">
+                          / {cat.targetCount}+ core
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Recommendations Grid or Complete Celebration */}
+          {gapReport.recommendations.length === 0 ? (
+            <div className="rounded-2xl border border-[#C9DEC9] bg-[#F4F9F5] p-6 text-center">
+              <CheckCircle2 className="mx-auto h-7 w-7 text-[#2F4D34]" />
+              <h4 className="mt-2 font-serif text-xl text-[#1A1A19]">
+                Your core wardrobe blueprint is complete
+              </h4>
+              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#4C5C4E]">
+                You cover every essential menswear category—outerwear, tops, knit mid-layers,
+                versatile bottoms, and casual-to-smart footwear. Try{' '}
+                <strong className="font-semibold text-[#1A1A19]">Build from My Closet</strong> to
+                test fresh combinations.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {gapReport.recommendations.map((rec, idx) => {
+                const col = getColor(rec.previewItem.color);
+                const priorityStyle =
+                  rec.priorityBadge === 'Essential Gap'
+                    ? 'border-[#E6C5C7] bg-[#FCF4F4] text-[#9B363E]'
+                    : rec.priorityBadge === 'High Leverage'
+                    ? 'border-[#DCD5C0] bg-[#FAF5E8] text-[#7A541F]'
+                    : 'border-[#D4DFD5] bg-[#F2F7F3] text-[#2F4D34]';
+
+                const handlePreview = () => {
+                  if (onPreviewGapItem) {
+                    onPreviewGapItem(rec);
+                  } else {
+                    onWearItem({
+                      ...rec.previewItem,
+                      id: `gap-preview-${rec.id}`,
+                      createdAt: Date.now(),
+                    });
+                  }
+                };
+
+                const handleLogOwned = () => {
+                  const res = addClosetItem(rec.previewItem);
+                  setStatusMsg(
+                    res.alreadyExisted
+                      ? `"${res.item.nickname}" is already in My Closet.`
+                      : `Marked "${res.item.nickname}" as owned in My Closet.`
+                  );
+                };
+
+                return (
+                  <div
+                    key={rec.id}
+                    data-gap-recommendation={rec.id}
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition hover:border-[#BDB9AE]"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="h-11 w-11 shrink-0 rounded-xl border border-black/15 shadow-inner"
+                            style={{ backgroundColor: col.hex }}
+                            title={`${col.name} (${col.hex})`}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#7A7770]">
+                                #{idx + 1} · {rec.categoryLabel}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.06em] ${priorityStyle}`}
+                              >
+                                {rec.priorityBadge}
+                              </span>
+                            </div>
+                            <h4 className="mt-0.5 text-sm font-semibold text-[#1A1A19]">
+                              {rec.title}
+                            </h4>
+                            <p className="text-[11px] text-[#7A7770]">{rec.subtitle}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] px-3 py-2.5 text-xs leading-relaxed text-[#4C4A45]">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#1A1A19]">
+                          Why it matters:{' '}
+                        </span>
+                        {rec.whyItMatters}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEAE4] pt-3">
+                      <button
+                        type="button"
+                        onClick={handleLogOwned}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white px-3 py-1.5 text-[11px] font-medium text-[#5E5C56] transition hover:border-[#1A1A19] hover:text-[#1A1A19]"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Already Own</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handlePreview}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1A19] px-3.5 py-1.5 text-[11px] font-medium text-[#F5F4F0] transition hover:bg-[#333330]"
+                      >
+                        <span>Preview in Sandbox</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MY PIECES VIEW */}
+      {activeSubTab === 'pieces' && (
+        <>
+          {/* Inline Log New Piece Form */}
+          {showAddForm && (
         <form
           onSubmit={handleAddSubmit}
           className="space-y-4 rounded-2xl border border-[#1A1A19] bg-white p-5 shadow-[0_4px_16px_rgba(26,26,25,0.06)]"
@@ -666,6 +942,8 @@ export function ClosetPanel({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

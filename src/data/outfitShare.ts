@@ -1,4 +1,5 @@
 import { OutfitState } from './colors';
+import { isValidTrouserBreak } from './fitsAndFabrics';
 import { cloneOutfitState } from './savedOutfits';
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -51,6 +52,9 @@ export function encodeOutfitToShareParam(outfit: OutfitState): string {
   }
   if (clean.fabrics && Object.keys(clean.fabrics).length > 0) {
     compact.fa = clean.fabrics;
+  }
+  if (clean.trouserBreak && clean.trouserBreak !== 'quarter') {
+    compact.tb = clean.trouserBreak;
   }
   if (clean.accessories) {
     const a = clean.accessories;
@@ -113,6 +117,7 @@ export function decodeOutfitFromShareParam(param: string): OutfitState | null {
         d.fa && typeof d.fa === 'object'
           ? (d.fa as OutfitState['fabrics'])
           : {},
+      trouserBreak: isValidTrouserBreak(d.tb) ? d.tb : 'quarter',
       accessories: {
         neckwear: rawAcc.n as NonNullable<OutfitState['accessories']>['neckwear'],
         beltStyle:

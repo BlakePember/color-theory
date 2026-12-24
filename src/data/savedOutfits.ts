@@ -8,6 +8,7 @@ import {
   getDefaultMidColor,
   resolveGarmentTypes,
   resolveOutfitFits,
+  resolveTrouserBreak,
 } from './colors';
 import { resolveAccessories } from './accessories';
 import {
@@ -80,6 +81,7 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
   }
 
   const fits = resolveOutfitFits(outfit);
+  const trouserBreak = resolveTrouserBreak(outfit);
   const clonedFabrics = outfit.fabrics ? { ...outfit.fabrics } : {};
 
   return {
@@ -100,6 +102,7 @@ export function cloneOutfitState(outfit: OutfitState): OutfitState {
     patterns: clonedPatterns,
     fits: { top: fits.top, bottoms: fits.bottoms },
     fabrics: clonedFabrics,
+    trouserBreak,
     accessories: {
       neckwear: { ...acc.neckwear },
       beltStyle: acc.beltStyle,

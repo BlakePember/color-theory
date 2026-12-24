@@ -6,6 +6,7 @@ import {
   OutfitState,
   PatternSlot,
   SLOT_LABELS,
+  TrouserBreakType,
   findMutedMenswearAlternatives,
   getColor,
   getColorHsl,
@@ -16,11 +17,14 @@ import {
   getSlotPattern,
   resolveGarmentTypes,
   resolveOutfitFits,
+  resolveTrouserBreak,
 } from '../data/colors';
-import { getFabricMeta } from '../data/fitsAndFabrics';
+import { getFabricMeta, getTrouserBreakMeta } from '../data/fitsAndFabrics';
 import {
+  BodyShapeId,
   EyeColorId,
   PersonalStyleProfile,
+  getBodyShapeMeta,
   getEyeColorMeta,
 } from '../data/personalProfile';
 import {
@@ -92,11 +96,13 @@ export interface QuickSwap {
     | 'eyewear-to-optical'
     | 'eyewear-classic-lens'
     | 'socks-match-trousers'
-    | 'socks-no-show';
+    | 'socks-no-show'
+    | 'trouser-break-fix';
   accessoryLabel?: string;
   toKnot?: TieKnotType;
   toFrameFinish?: EyewearFrameFinish;
   toLensTint?: EyewearLensTint;
+  toBreak?: TrouserBreakType;
   fromColorId: string;
   toColorId: string;
   fromPattern?: GarmentPatternType;
@@ -120,6 +126,10 @@ export interface PersonalFitInsight {
   eyeColorNote: string;
   eyeColorLabel: string;
   eyeColorHex: string;
+  bodyShapeId: BodyShapeId;
+  bodyShapeLabel: string;
+  bodyShapeStatus: 'great' | 'good' | 'tip';
+  bodyShapeNote: string;
   outfitContrastLevel: 'High' | 'Medium' | 'Low';
 }
 
@@ -3314,6 +3324,96 @@ function evaluateCore(outfit: OutfitState): CoreEvalResult {
     }
   }
 
+  // 9B. Trouser Break Pairing (Footwear & Fit Alignment — Pants/Trousers Only)
+  if (!isShortsType(bottomsType)) {
+    const trouserBreak = resolveTrouserBreak(outfit);
+    const hasExplicitBreak = Boolean(outfit.trouserBreak);
+    const isLowProfileShoe =
+      shoesType === 'loafers' ||
+      shoesType === 'boat-shoes' ||
+      shoesType === 'driving-mocs' ||
+      shoesType === 'sneakers';
+    const isTailoredFootwear =
+      shoesType === 'dress-shoes' ||
+      shoesType === 'chelsea-boots' ||
+      shoesType === 'chukka-boots';
+
+    if (trouserBreak === 'full' && outfitFits.bottoms === 'slim') {
+      score -= 8;
+      insights.push({
+        id: 'trouser-break',
+        label: 'Full Break Pooling on Slim Taper',
+        status: 'warn',
+        detail:
+          'Slim, narrow leg openings cannot drape cleanly in a Full Break and instead bunch awkwardly at the ankle—switch to No Break or Quarter Break.',
+      });
+    } else if (trouserBreak === 'full' && isLowProfileShoe) {
+      score -= 7;
+      insights.push({
+        id: 'trouser-break',
+        label: 'Full Break Over Low-Profile Footwear',
+        status: 'warn',
+        detail: `Heavy Full Break fabric pooling overwhelms sleek ${getShoesMeta(
+          shoesType
+        ).label}—opt for No Break or Quarter Break for a clean, modern hem line.`,
+      });
+    } else if (
+      trouserBreak === 'no-break' &&
+      (outfitFits.bottoms === 'relaxed' || shoesType === 'work-boots')
+    ) {
+      score -= 5;
+      insights.push({
+        id: 'trouser-break',
+        label: 'Cropped Break on Heavy Silhouette',
+        status: 'warn',
+        detail:
+          shoesType === 'work-boots'
+            ? 'A high No Break hem looks abruptly short above rugged Work Boots—choose Quarter or Half Break so the hem meets the boot shaft cleanly.'
+            : 'Wide Relaxed trousers lose their effortless drape when cropped to No Break—switch to Quarter or Half Break.',
+      });
+    } else if (
+      (trouserBreak === 'no-break' || (hasExplicitBreak && trouserBreak === 'quarter')) &&
+      (isLowProfileShoe || outfitFits.bottoms === 'slim')
+    ) {
+      score += 1;
+      insights.push({
+        id: 'trouser-break',
+        label: 'Clean Hem & Footwear Break',
+        status: 'pass',
+        detail: `${getTrouserBreakMeta(trouserBreak).label} frames your ${getShoesMeta(
+          shoesType
+        ).label} with a crisp, zero-bunch silhouette.`,
+      });
+    } else if (
+      (trouserBreak === 'half' || (hasExplicitBreak && trouserBreak === 'quarter')) &&
+      (isTailoredFootwear || isTailoredTrouser(bottomsType))
+    ) {
+      score += 1;
+      insights.push({
+        id: 'trouser-break',
+        label: 'Classic Tailored Trouser Break',
+        status: 'pass',
+        detail: `${getTrouserBreakMeta(
+          trouserBreak
+        ).label} creates traditional tailored drape cleanly over ${getShoesMeta(
+          shoesType
+        ).label}.`,
+      });
+    } else if (
+      trouserBreak === 'full' &&
+      (outfitFits.bottoms === 'relaxed' || isBootType(shoesType) || shoesType === 'chunky-sneakers')
+    ) {
+      insights.push({
+        id: 'trouser-break',
+        label: 'Intentional Relaxed Full Break',
+        status: 'pass',
+        detail: `Full Break pooling pairs naturally with wider ${getBottomsMeta(
+          bottomsType
+        ).label} and ${getShoesMeta(shoesType).label} for relaxed vintage drape.`,
+      });
+    }
+  }
+
   // Clamp score
   score = Math.max(15, Math.min(98, Math.round(score)));
 
@@ -3904,6 +4004,203 @@ function evaluateEyeColorHarmony(
   };
 }
 
+function evaluateBodyShapeFit(
+  outfit: OutfitState,
+  bodyShape: BodyShapeId
+): { status: 'great' | 'good' | 'tip'; note: string } {
+  const types = resolveGarmentTypes(outfit);
+  const fits = resolveOutfitFits(outfit);
+  const acc = resolveAccessories(outfit);
+  const topCol = getColor(outfit.top);
+  const botCol = getColor(outfit.bottoms);
+  const beltCol = getColor(outfit.belt ?? getDefaultBeltColor(outfit));
+  const topPat = getSlotPattern(outfit, 'top');
+  const midPat = getSlotPattern(outfit, 'midLayer');
+  const botPat = getSlotPattern(outfit, 'bottoms');
+  const hasOuter = types.outerType !== 'none';
+  const hasMid = types.midType !== 'none';
+  const hasBelt = acc.beltStyle !== 'none';
+  const hasStructuredOuter =
+    types.outerType === 'blazer' ||
+    types.outerType === 'suit-jacket' ||
+    types.outerType === 'double-breasted' ||
+    types.outerType === 'tuxedo-jacket' ||
+    types.outerType === 'overcoat' ||
+    types.outerType === 'overshirt' ||
+    types.outerType === 'denim-jacket' ||
+    types.outerType === 'bomber';
+  const hasHeavyPaddedShoulder =
+    types.outerType === 'double-breasted' ||
+    types.outerType === 'suit-jacket' ||
+    types.outerType === 'tuxedo-jacket';
+  const hasHorizontalChestStripes =
+    topPat.type === 'horizontal-stripes' ||
+    (hasMid && midPat.type === 'horizontal-stripes');
+
+  if (bodyShape === 'trapezoid') {
+    if (fits.top === 'relaxed' && fits.bottoms === 'relaxed') {
+      return {
+        status: 'tip',
+        note: 'Trapezoid Build: Oversized relaxed-on-relaxed volume hides your naturally balanced shoulder-to-waist taper—trim the top or bottoms to Straight/Regular.',
+      };
+    }
+    if (fits.top === 'regular' || fits.top === 'slim') {
+      return {
+        status: 'great',
+        note: 'Trapezoid Build: Clean tailored proportions echo your naturally balanced frame without obscuring your shoulder-to-waist line.',
+      };
+    }
+    return {
+      status: 'good',
+      note: 'Trapezoid Build: Your balanced frame handles this cut smoothly—stick to clean tailoring for the sharpest finish.',
+    };
+  }
+
+  if (bodyShape === 'inverted-triangle') {
+    if (hasHeavyPaddedShoulder) {
+      return {
+        status: 'tip',
+        note: `Inverted Triangle Build: Heavily structured ${getOuterMeta(
+          types.outerType
+        ).shortLabel} shoulders exaggerate an already broad V-taper—opt for an unstructured soft-shoulder blazer, knit polo, or clean open layer.`,
+      };
+    }
+    if (hasHorizontalChestStripes) {
+      return {
+        status: 'tip',
+        note: 'Inverted Triangle Build: Horizontal stripes across the chest visually widen broad shoulders—stick to solid darker tops or subtle vertical lines.',
+      };
+    }
+    if (fits.bottoms === 'slim' && (hasOuter || fits.top === 'relaxed')) {
+      return {
+        status: 'tip',
+        note: 'Inverted Triangle Build: Slim/skinny bottoms accentuate top-heavy proportions—switch bottoms to Straight or Relaxed for balanced lower visual weight.',
+      };
+    }
+    const lighterBottoms = botCol.value >= topCol.value + 12;
+    if (
+      fits.bottoms === 'regular' ||
+      fits.bottoms === 'relaxed' ||
+      lighterBottoms
+    ) {
+      return {
+        status: 'great',
+        note: `Inverted Triangle Build: ${
+          lighterBottoms ? 'Lighter-toned ' : ''
+        }${fits.bottoms === 'relaxed' ? 'Relaxed' : 'Straight'} bottoms ground your lower half cleanly while keeping your broad upper frame unexaggerated.`,
+      };
+    }
+    return {
+      status: 'good',
+      note: 'Inverted Triangle Build: Balanced everyday proportions—pair with Straight or Relaxed trousers in lighter/textured tones to equalize broad shoulders.',
+    };
+  }
+
+  if (bodyShape === 'rectangle') {
+    if (
+      types.outerType === 'double-breasted' &&
+      fits.bottoms === 'relaxed'
+    ) {
+      return {
+        status: 'tip',
+        note: 'Rectangle Build: A boxy double-breasted silhouette with wide bottoms emphasizes straight vertical edges—switch to a single-breasted blazer or slightly tapered trousers.',
+      };
+    }
+    if (!hasOuter && !hasMid && fits.top === 'relaxed') {
+      return {
+        status: 'tip',
+        note: 'Rectangle Build: Wearing an unstructured Relaxed top solo flattens your shoulder line—layer a structured Blazer, Overshirt, or jacket to build upper-frame width.',
+      };
+    }
+    if (hasStructuredOuter || hasMid) {
+      return {
+        status: 'great',
+        note: `Rectangle Build: Layering your ${
+          hasStructuredOuter
+            ? getOuterMeta(types.outerType).shortLabel
+            : getMidMeta(types.midType).shortLabel
+        } builds clean shoulder definition and creates an athletic downward taper.`,
+      };
+    }
+    return {
+      status: 'good',
+      note: 'Rectangle Build: Clean baseline fit—adding a structured outer layer (Blazer, Overshirt, or Bomber) will broaden your shoulders even further.',
+    };
+  }
+
+  if (bodyShape === 'oval') {
+    const highContrastBelt =
+      hasBelt && Math.abs(beltCol.value - botCol.value) >= 34;
+    if (highContrastBelt) {
+      return {
+        status: 'tip',
+        note: 'Oval / Round Build: A high-contrast belt cuts the torso visually in half—match your belt closer to your trousers (or go beltless with side-tab trousers) for an unbroken vertical line.',
+      };
+    }
+    if (hasHorizontalChestStripes) {
+      return {
+        status: 'tip',
+        note: 'Oval / Round Build: Horizontal stripes pull the eye sideways across the midsection—swap to crisp solids or vertical stripes to elongate your torso.',
+      };
+    }
+    if (fits.top === 'slim' && !hasOuter) {
+      return {
+        status: 'tip',
+        note: 'Oval / Round Build: Tight slim tops cling to the midsection—choose a Regular drape or frame your torso with an open jacket or overcoat.',
+      };
+    }
+    const isLowContrastTonal = Math.abs(topCol.value - botCol.value) <= 34;
+    const hasVerticalLines =
+      types.outerType === 'overcoat' ||
+      types.outerType === 'blazer' ||
+      types.outerType === 'suit-jacket' ||
+      types.outerType === 'overshirt' ||
+      types.midType === 'cardigan' ||
+      topPat.type === 'vertical-stripes';
+    if ((hasVerticalLines || isLowContrastTonal) && fits.bottoms !== 'slim') {
+      return {
+        status: 'great',
+        note: `Oval / Round Build: ${
+          hasVerticalLines ? 'Open vertical layering' : 'Tonal low-contrast color flow'
+        } and straight-draping bottoms lengthen the torso cleanly without breaking your silhouette.`,
+      };
+    }
+    return {
+      status: 'good',
+      note: 'Oval / Round Build: Solid comfortable fit—layering an open structured jacket or using a tonal low-contrast palette adds extra vertical length.',
+    };
+  }
+
+  // Triangle (narrower shoulders, fuller hips/waist)
+  if (
+    botPat.type !== 'solid' ||
+    (botCol.value > topCol.value + 28 && !hasStructuredOuter)
+  ) {
+    return {
+      status: 'tip',
+      note: 'Triangle Build: Bright or patterned bottoms pull visual weight below the waist—anchor your lower half in darker solid straight-leg trousers and lift focus upward.',
+    };
+  }
+  if (fits.bottoms === 'slim') {
+    return {
+      status: 'tip',
+      note: 'Triangle Build: Narrow slim bottoms accentuate hip width—switch to darker Straight/Regular trousers paired with a structured shoulder layer.',
+    };
+  }
+  if (hasStructuredOuter && botCol.value <= 44) {
+    return {
+      status: 'great',
+      note: `Triangle Build: Structured ${getOuterMeta(
+        types.outerType
+      ).shortLabel} shoulders lift focus toward your face while dark straight-draping bottoms streamline your lower half.`,
+    };
+  }
+  return {
+    status: 'good',
+    note: 'Triangle Build: Clean lower anchoring—add a structured blazer or crisp overshirt to further broaden the shoulder line.',
+  };
+}
+
 function evaluatePersonalFit(
   outfit: OutfitState,
   profile: PersonalStyleProfile
@@ -4015,6 +4312,9 @@ function evaluatePersonalFit(
 
   const eyeEval = evaluateEyeColorHarmony(faceEntries, profile.eyeColor);
   const eyeMeta = getEyeColorMeta(profile.eyeColor);
+  const bodyShapeId = profile.bodyShape ?? 'trapezoid';
+  const bodyShapeMeta = getBodyShapeMeta(bodyShapeId);
+  const bodyShapeEval = evaluateBodyShapeFit(outfit, bodyShapeId);
 
   return {
     status,
@@ -4025,6 +4325,10 @@ function evaluatePersonalFit(
     eyeColorNote: eyeEval.note,
     eyeColorLabel: eyeMeta.label,
     eyeColorHex: eyeMeta.hex,
+    bodyShapeId,
+    bodyShapeLabel: bodyShapeMeta.label,
+    bodyShapeStatus: bodyShapeEval.status,
+    bodyShapeNote: bodyShapeEval.note,
     outfitContrastLevel,
   };
 }
@@ -4217,6 +4521,41 @@ export function analyzeOutfit(
     }
 
     // Eyewear Quick Swaps (Sunglasses in Black/White Tie -> Optical; Mixed Frame Metal -> Sync)
+    const hasBreakIssue = core.insights.some(
+      (i) => i.id === 'trouser-break' && i.status === 'warn'
+    );
+    if (hasBreakIssue) {
+      const typesNow = resolveGarmentTypes(outfit);
+      const curBreak = resolveTrouserBreak(outfit);
+      const targetBreak: TrouserBreakType =
+        curBreak === 'full'
+          ? typesNow.shoesType === 'loafers' || typesNow.shoesType === 'sneakers'
+            ? 'no-break'
+            : 'quarter'
+          : 'quarter';
+      const testBreakOutfit: OutfitState = {
+        ...outfit,
+        trouserBreak: targetBreak,
+      };
+      const evalBreak = evaluateCore(testBreakOutfit);
+      if (evalBreak.score > core.score) {
+        const recMeta = getTrouserBreakMeta(targetBreak);
+        candidates.push({
+          slot: 'bottoms',
+          swapKind: 'accessory',
+          accessoryAction: 'trouser-break-fix',
+          toBreak: targetBreak,
+          accessoryLabel: `Trouser Break → ${recMeta.label}`,
+          fromColorId: outfit.bottoms,
+          toColorId: outfit.bottoms,
+          reason: `Adjusting hem drape to ${recMeta.label} aligns cleanly with your ${getShoesMeta(
+            typesNow.shoesType
+          ).label} and trouser cut (+${evalBreak.score - core.score} pts).`,
+          projectedScore: evalBreak.score,
+        });
+      }
+    }
+
     const hasEveningSunglasses = core.insights.some(
       (i) => i.id === 'eyewear-evening' && i.status === 'warn'
     );

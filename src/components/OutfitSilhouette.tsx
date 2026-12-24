@@ -13,6 +13,7 @@ import {
   getSlotPattern,
   resolveGarmentTypes,
   resolveOutfitFits,
+  resolveTrouserBreak,
 } from '../data/colors';
 import {
   AccessoryFocus,
@@ -57,10 +58,11 @@ import {
   getHairColorMeta,
   getSkinToneMeta,
 } from '../data/mannequin';
-import { getEyeColorMeta } from '../data/personalProfile';
+import { BodyShapeId, getEyeColorMeta } from '../data/personalProfile';
 
-type SilhouetteMannequinProp = Omit<MannequinConfig, 'facialHair'> & {
+type SilhouetteMannequinProp = Omit<MannequinConfig, 'facialHair' | 'bodyShape'> & {
   facialHair?: MannequinFacialHairId;
+  bodyShape?: BodyShapeId;
 };
 
 interface OutfitSilhouetteProps {
@@ -1053,20 +1055,54 @@ export function OutfitSilhouette({
   const types = resolveGarmentTypes(outfit);
   const acc = resolveAccessories(outfit);
   const fits = resolveOutfitFits(outfit);
+  const trouserBreak = resolveTrouserBreak(outfit);
+  const showMannequin = Boolean(mannequin?.enabled);
+  const bodyShape: BodyShapeId = mannequin?.bodyShape ?? 'trapezoid';
+
+  const shapeScale: Record<
+    BodyShapeId,
+    { topSx: number; topSy: number; botSx: number; legSx: number }
+  > = {
+    trapezoid: { topSx: 1.0, topSy: 1.0, botSx: 1.0, legSx: 1.0 },
+    'inverted-triangle': { topSx: 1.06, topSy: 1.0, botSx: 0.945, legSx: 0.965 },
+    rectangle: { topSx: 0.965, topSy: 1.0, botSx: 1.02, legSx: 1.01 },
+    oval: { topSx: 1.065, topSy: 1.012, botSx: 1.075, legSx: 1.04 },
+    triangle: { topSx: 0.94, topSy: 1.0, botSx: 1.07, legSx: 1.04 },
+  };
+  const activeShape = showMannequin ? shapeScale[bodyShape] : shapeScale.trapezoid;
+
+  const fitTopSx = fits.top === 'slim' ? 0.925 : fits.top === 'relaxed' ? 1.085 : 1.0;
+  const fitTopSy = fits.top === 'relaxed' ? 1.018 : 1.0;
+  const finalTopSx = Number((fitTopSx * activeShape.topSx).toFixed(4));
+  const finalTopSy = Number((fitTopSy * activeShape.topSy).toFixed(4));
 
   const topFitTransform =
-    fits.top === 'slim'
-      ? 'translate(140 96) scale(0.925 1) translate(-140 -96)'
-      : fits.top === 'relaxed'
-      ? 'translate(140 96) scale(1.085 1.018) translate(-140 -96)'
+    finalTopSx !== 1 || finalTopSy !== 1
+      ? `translate(140 96) scale(${finalTopSx} ${finalTopSy}) translate(-140 -96)`
       : undefined;
 
+  const fitBotSx = fits.bottoms === 'slim' ? 0.905 : fits.bottoms === 'relaxed' ? 1.115 : 1.0;
+  const finalBotSx = Number((fitBotSx * activeShape.botSx).toFixed(4));
+
   const bottomsFitTransform =
-    fits.bottoms === 'slim'
-      ? 'translate(140 198) scale(0.905 1) translate(-140 -198)'
-      : fits.bottoms === 'relaxed'
-      ? 'translate(140 198) scale(1.115 1) translate(-140 -198)'
+    finalBotSx !== 1
+      ? `translate(140 198) scale(${finalBotSx} 1) translate(-140 -198)`
       : undefined;
+
+  const legsShapeTransform =
+    showMannequin && activeShape.legSx !== 1
+      ? `translate(140 240) scale(${activeShape.legSx} 1) translate(-140 -240)`
+      : undefined;
+
+  // Trouser break visual metrics (when wearing pants/trousers/jeans)
+  const breakGeom =
+    trouserBreak === 'no-break'
+      ? { hemY: 353, hemBottomY: 358, flareX: 0 }
+      : trouserBreak === 'half'
+      ? { hemY: 372, hemBottomY: 377, flareX: 1.8 }
+      : trouserBreak === 'full'
+      ? { hemY: 379, hemBottomY: 384, flareX: 3.4 }
+      : { hemY: 363, hemBottomY: 368, flareX: 0.6 }; // quarter break default
 
   const hasOuter = types.outerType !== 'none';
   const hasMid = types.midType !== 'none';
@@ -1204,7 +1240,6 @@ export function OutfitSilhouette({
     ((types.midType === 'sweater-vest' || isFormalMidLayer(types.midType)) &&
       !hasOuter);
   const hasShorts = isShortsType(types.bottomsType);
-  const showMannequin = Boolean(mannequin?.enabled);
   const skinMeta =
     showMannequin && mannequin ? getSkinToneMeta(mannequin.skinTone) : null;
   const hairMeta =
@@ -1270,6 +1305,8 @@ export function OutfitSilhouette({
       <svg
         ref={svgRef}
         viewBox={svgViewBox}
+        data-body-shape={bodyShape}
+        data-trouser-break={hasShorts ? 'shorts' : trouserBreak}
         className={`${widthClass} h-auto overflow-visible`}
         role="img"
         aria-label={`Outfit preview: ${
@@ -1460,6 +1497,7 @@ export function OutfitSilhouette({
         {showMannequin && skinMeta && (
           <g
             data-mannequin-part="legs"
+            transform={legsShapeTransform}
             className="pointer-events-none"
           >
             {/* Left Leg (thigh -> knee -> calf -> ankle -> foot arch) */}
@@ -1712,97 +1750,124 @@ export function OutfitSilhouette({
               })()}
             </>
           ) : (
-            <>
-              <path
-                d="M92 197 L188 197 L194 358 Q194 363 189 363 L155 363 Q151 363 150 358 L143 248 Q140 243 137 248 L130 358 Q129 363 125 363 L91 363 Q86 363 86 358 Z"
-                fill={fillFor('bottoms', bottomsColor.hex)}
-                stroke={strokeFor('bottoms', bottomsShade.stroke)}
-                strokeWidth={strokeWidthFor('bottoms')}
-                strokeDasharray={dashFor('bottoms')}
-                strokeLinejoin="round"
-                style={{ transition: 'stroke 220ms ease' }}
-              />
-              {!isMissing('bottoms') && (
+            (() => {
+              const { hemY, hemBottomY, flareX } = breakGeom;
+              const leftOuterX = 86 - flareX;
+              const leftOuterCornerX = 91 - flareX * 0.6;
+              const leftInnerX = 130 + flareX * 0.45;
+              const leftInnerCornerX = 125 + flareX * 0.35;
+              const rightInnerX = 150 - flareX * 0.45;
+              const rightInnerCornerX = 155 - flareX * 0.35;
+              const rightOuterX = 194 + flareX;
+              const rightOuterCornerX = 189 + flareX * 0.6;
+              const stitchY = hemBottomY - 8;
+
+              return (
                 <>
                   <path
-                    d="M92 197 L188 197 L194 358 L150 358 L140 245 L130 358 L86 358 Z"
-                    fill={`url(#${sheenId})`}
-                    pointerEvents="none"
+                    d={`M92 197 L188 197 L${rightOuterX} ${hemY} Q${rightOuterX} ${hemBottomY} ${rightOuterCornerX} ${hemBottomY} L${rightInnerCornerX} ${hemBottomY} Q${rightInnerX} ${hemBottomY} ${rightInnerX} ${hemY} L143 248 Q140 243 137 248 L${leftInnerX} ${hemY} Q${leftInnerX} ${hemBottomY} ${leftInnerCornerX} ${hemBottomY} L${leftOuterCornerX} ${hemBottomY} Q${leftOuterX} ${hemBottomY} ${leftOuterX} ${hemY} Z`}
+                    fill={fillFor('bottoms', bottomsColor.hex)}
+                    stroke={strokeFor('bottoms', bottomsShade.stroke)}
+                    strokeWidth={strokeWidthFor('bottoms')}
+                    strokeDasharray={dashFor('bottoms')}
+                    strokeLinejoin="round"
+                    style={{ transition: 'stroke 220ms ease' }}
                   />
-                  <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
-                  <path d="M140 198 L140 236 Q140 242 135 243" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
-
-                  {types.bottomsType === 'jeans' && (
+                  {!isMissing('bottoms') && (
                     <>
-                      <path d="M93 224 Q109 224 113 209 M187 224 Q171 224 167 209" fill="none" stroke={bottomsShade.detail} strokeWidth="1.25" />
-                      <path d="M172 213 L182 213 L181 220 L173 220 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.9" />
-                      <circle cx="112" cy="212" r="1.2" fill={bottomsShade.detail} />
-                      <circle cx="168" cy="212" r="1.2" fill={bottomsShade.detail} />
-                      <path d="M87 353 L129 353 M151 353 L193 353" stroke={bottomsShade.detail} strokeWidth="1.3" strokeDasharray="3 2" />
-                    </>
-                  )}
+                      <path
+                        d={`M92 197 L188 197 L${rightOuterX} ${hemY} L${rightInnerX} ${hemY} L140 245 L${leftInnerX} ${hemY} L${leftOuterX} ${hemY} Z`}
+                        fill={`url(#${sheenId})`}
+                        pointerEvents="none"
+                      />
+                      <path d="M92 208 L188 208" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                      <path d="M140 198 L140 236 Q140 242 135 243" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
 
-                  {types.bottomsType === 'chinos' && (
-                    <>
-                      <path d="M96 209 Q104 224 102 242 M184 209 Q176 224 178 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
-                      <path d="M87 355 L129 355 M151 355 L193 355" stroke={bottomsShade.detail} strokeWidth="1" />
-                    </>
-                  )}
+                      {types.bottomsType === 'jeans' && (
+                        <>
+                          <path d="M93 224 Q109 224 113 209 M187 224 Q171 224 167 209" fill="none" stroke={bottomsShade.detail} strokeWidth="1.25" />
+                          <path d="M172 213 L182 213 L181 220 L173 220 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.9" />
+                          <circle cx="112" cy="212" r="1.2" fill={bottomsShade.detail} />
+                          <circle cx="168" cy="212" r="1.2" fill={bottomsShade.detail} />
+                          <path d={`M${leftOuterX + 1} ${stitchY} L${leftInnerX - 1} ${stitchY} M${rightInnerX + 1} ${stitchY} L${rightOuterX - 1} ${stitchY}`} stroke={bottomsShade.detail} strokeWidth="1.3" strokeDasharray="3 2" />
+                        </>
+                      )}
 
-                  {types.bottomsType === 'wool-trousers' && (
-                    <>
-                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
-                      <path d="M114 209 L114 226 M121 209 L120 222 M166 209 L166 226 M159 209 L160 222" stroke={bottomsShade.detail} strokeWidth="1.15" />
-                      <path d="M114 228 L108 358 M166 228 L172 358" stroke={bottomsShade.detail} strokeWidth="1.1" opacity="0.9" />
-                      <path d="M87 356 L129 356 M151 356 L193 356" stroke={bottomsShade.detail} strokeWidth="1" />
-                    </>
-                  )}
+                      {types.bottomsType === 'chinos' && (
+                        <>
+                          <path d="M96 209 Q104 224 102 242 M184 209 Q176 224 178 242" fill="none" stroke={bottomsShade.detail} strokeWidth="1.1" />
+                          <path d={`M${leftOuterX + 1} ${hemBottomY - 6} L${leftInnerX - 1} ${hemBottomY - 6} M${rightInnerX + 1} ${hemBottomY - 6} L${rightOuterX - 1} ${hemBottomY - 6}`} stroke={bottomsShade.detail} strokeWidth="1" />
+                        </>
+                      )}
 
-                  {types.bottomsType === 'flat-front-dress' && (
-                    <>
-                      {/* Clean flat-front slanted side pockets & crisp center crease */}
-                      <path d="M95 210 L101 240 M185 210 L179 240" stroke={bottomsShade.detail} strokeWidth="1" />
-                      <path d="M114 218 L108 358 M166 218 L172 358" stroke={bottomsShade.detail} strokeWidth="1.05" opacity="0.88" />
-                      <path d="M87 357 L129 357 M151 357 L193 357" stroke={bottomsShade.detail} strokeWidth="0.9" />
-                    </>
-                  )}
+                      {types.bottomsType === 'wool-trousers' && (
+                        <>
+                          <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                          <path d="M114 209 L114 226 M121 209 L120 222 M166 209 L166 226 M159 209 L160 222" stroke={bottomsShade.detail} strokeWidth="1.15" />
+                          <path d={`M114 228 L108 ${hemY} M166 228 L172 ${hemY}`} stroke={bottomsShade.detail} strokeWidth="1.1" opacity="0.9" />
+                          <path d={`M${leftOuterX + 1} ${hemBottomY - 6} L${leftInnerX - 1} ${hemBottomY - 6} M${rightInnerX + 1} ${hemBottomY - 6} L${rightOuterX - 1} ${hemBottomY - 6}`} stroke={bottomsShade.detail} strokeWidth="1" />
+                        </>
+                      )}
 
-                  {types.bottomsType === 'pleated-dress' && (
-                    <>
-                      {/* Double front pleats, fuller drape crease & turned-up tailored cuff */}
-                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
-                      <path d="M113 209 L113 229 M120 209 L119 224 M167 209 L167 229 M160 209 L161 224" stroke={bottomsShade.detail} strokeWidth="1.25" />
-                      <path d="M113 231 L108 351 M167 231 L172 351" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
-                      {/* Tailored cuff */}
-                      <path d="M86 353 L130 353 M150 353 L194 353" stroke={bottomsShade.stroke} strokeWidth="1.25" />
-                      <path d="M86 358 L130 358 M150 358 L194 358" stroke={bottomsShade.detail} strokeWidth="0.9" />
-                    </>
-                  )}
+                      {types.bottomsType === 'flat-front-dress' && (
+                        <>
+                          {/* Clean flat-front slanted side pockets & crisp center crease */}
+                          <path d="M95 210 L101 240 M185 210 L179 240" stroke={bottomsShade.detail} strokeWidth="1" />
+                          <path d={`M114 218 L108 ${hemY} M166 218 L172 ${hemY}`} stroke={bottomsShade.detail} strokeWidth="1.05" opacity="0.88" />
+                          <path d={`M${leftOuterX + 1} ${hemBottomY - 5} L${leftInnerX - 1} ${hemBottomY - 5} M${rightInnerX + 1} ${hemBottomY - 5} L${rightOuterX - 1} ${hemBottomY - 5}`} stroke={bottomsShade.detail} strokeWidth="0.9" />
+                        </>
+                      )}
 
-                  {types.bottomsType === 'suit-trousers' && (
-                    <>
-                      {/* Matched worsted suit trouser with crisp knife-edge crease & tailored waist tab */}
-                      <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
-                      <path d="M135 201 L148 201 L148 206 L135 206 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.85" />
-                      <path d="M114 215 L108 358 M166 215 L172 358" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.92" />
-                      <path d="M87 357 L129 357 M151 357 L193 357" stroke={bottomsShade.detail} strokeWidth="0.9" />
-                    </>
-                  )}
+                      {types.bottomsType === 'pleated-dress' && (
+                        <>
+                          {/* Double front pleats, fuller drape crease & turned-up tailored cuff */}
+                          <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                          <path d="M113 209 L113 229 M120 209 L119 224 M167 209 L167 229 M160 209 L161 224" stroke={bottomsShade.detail} strokeWidth="1.25" />
+                          <path d={`M113 231 L108 ${hemBottomY - 12} M167 231 L172 ${hemBottomY - 12}`} stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
+                          {/* Tailored cuff */}
+                          <path d={`M${leftOuterX} ${hemBottomY - 10} L${leftInnerX} ${hemBottomY - 10} M${rightInnerX} ${hemBottomY - 10} L${rightOuterX} ${hemBottomY - 10}`} stroke={bottomsShade.stroke} strokeWidth="1.25" />
+                          <path d={`M${leftOuterX} ${hemBottomY - 5} L${leftInnerX} ${hemBottomY - 5} M${rightInnerX} ${hemBottomY - 5} L${rightOuterX} ${hemBottomY - 5}`} stroke={bottomsShade.detail} strokeWidth="0.9" />
+                        </>
+                      )}
 
-                  {types.bottomsType === 'tuxedo-trousers' && (
-                    <>
-                      {/* Subtle Satin Galon Side Stripes running down outer legs */}
-                      <path d="M91.5 200 L86 360" stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
-                      <path d="M188.5 200 L194 360" stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
-                      <path d="M93.5 200 L88 360 M186.5 200 L192 360" stroke={bottomsShade.stroke} strokeWidth="0.85" strokeOpacity="0.8" />
-                      {/* Crisp razor center crease & beltless formal waist tab */}
-                      <path d="M114 216 L108 358 M166 216 L172 358" stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
-                      <path d="M134 200.5 L149 200.5 L149 206.5 L134 206.5 Z" fill={`url(#${satinSheenId})`} stroke={bottomsShade.detail} strokeWidth="0.8" />
+                      {types.bottomsType === 'suit-trousers' && (
+                        <>
+                          {/* Matched worsted suit trouser with crisp knife-edge crease & tailored waist tab */}
+                          <path d="M95 210 L100 238 M185 210 L180 238" stroke={bottomsShade.detail} strokeWidth="1" />
+                          <path d="M135 201 L148 201 L148 206 L135 206 Z" fill="none" stroke={bottomsShade.detail} strokeWidth="0.85" />
+                          <path d={`M114 215 L108 ${hemY} M166 215 L172 ${hemY}`} stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.92" />
+                          <path d={`M${leftOuterX + 1} ${hemBottomY - 5} L${leftInnerX - 1} ${hemBottomY - 5} M${rightInnerX + 1} ${hemBottomY - 5} L${rightOuterX - 1} ${hemBottomY - 5}`} stroke={bottomsShade.detail} strokeWidth="0.9" />
+                        </>
+                      )}
+
+                      {types.bottomsType === 'tuxedo-trousers' && (
+                        <>
+                          {/* Subtle Satin Galon Side Stripes running down outer legs */}
+                          <path d={`M91.5 200 L${leftOuterX} ${hemBottomY - 3}`} stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
+                          <path d={`M188.5 200 L${rightOuterX} ${hemBottomY - 3}`} stroke={`url(#${satinSheenId})`} strokeWidth="4.2" strokeLinecap="round" />
+                          <path d={`M93.5 200 L${leftOuterX + 2} ${hemBottomY - 3} M186.5 200 L${rightOuterX - 2} ${hemBottomY - 3}`} stroke={bottomsShade.stroke} strokeWidth="0.85" strokeOpacity="0.8" />
+                          {/* Crisp razor center crease & beltless formal waist tab */}
+                          <path d={`M114 216 L108 ${hemY} M166 216 L172 ${hemY}`} stroke={bottomsShade.detail} strokeWidth="1.15" opacity="0.9" />
+                          <path d="M134 200.5 L149 200.5 L149 206.5 L134 206.5 Z" fill={`url(#${satinSheenId})`} stroke={bottomsShade.detail} strokeWidth="0.8" />
+                        </>
+                      )}
+
+                      {/* Quarter Break: crisp single front dimple at hem */}
+                      {trouserBreak === 'quarter' && (
+                        <path
+                          d={`M97 ${hemY - 3} Q108 ${hemY + 1} 119 ${hemY - 3} M161 ${hemY - 3} Q172 ${hemY + 1} 183 ${hemY - 3}`}
+                          fill="none"
+                          stroke={bottomsShade.stroke}
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          opacity="0.72"
+                        />
+                      )}
                     </>
                   )}
                 </>
-              )}
-            </>
+              );
+            })()
           )}
 
           {isMissing('bottoms') && (
@@ -3943,6 +4008,74 @@ export function OutfitSilhouette({
             </g>
           )}
         </g>
+
+        {/* ============================================================
+            6B. TROUSER BREAK DRAPE OVERLAY (Half & Full Break drape OVER shoe vamp)
+           ============================================================ */}
+        {!hasShorts &&
+          !isMissing('bottoms') &&
+          !isMissing('shoes') &&
+          (trouserBreak === 'half' || trouserBreak === 'full') && (
+            <g
+              transform={bottomsFitTransform}
+              data-trouser-break-drape={trouserBreak}
+              onClick={() => onSelectSlot?.('bottoms')}
+              className={`${slotCursor} transition-opacity`}
+            >
+              {(() => {
+                const isFull = trouserBreak === 'full';
+                const topY = 363;
+                const botY = isFull ? 386 : 378;
+                const flare = isFull ? 3.8 : 2.0;
+                const lOut = 86 - flare;
+                const lIn = 130 + flare * 0.45;
+                const rIn = 150 - flare * 0.45;
+                const rOut = 194 + flare;
+                return (
+                  <>
+                    {/* Left Hem Drape Over Shoe */}
+                    <path
+                      d={`M${lOut + 1} ${topY} L${lIn - 0.5} ${topY} L${lIn} ${botY - 3} Q${lIn} ${botY + 1} ${lIn - 4} ${botY + 1} Q${(lOut + lIn) / 2} ${botY + (isFull ? 3.5 : 1.5)} ${lOut + 4} ${botY + 1} Q${lOut} ${botY + 1} ${lOut} ${botY - 3} Z`}
+                      fill={fillFor('bottoms', bottomsColor.hex)}
+                      stroke={strokeFor('bottoms', bottomsShade.stroke)}
+                      strokeWidth={strokeWidthFor('bottoms')}
+                      strokeLinejoin="round"
+                    />
+                    {/* Right Hem Drape Over Shoe */}
+                    <path
+                      d={`M${rIn + 0.5} ${topY} L${rOut - 1} ${topY} L${rOut} ${botY - 3} Q${rOut} ${botY + 1} ${rOut - 4} ${botY + 1} Q${(rIn + rOut) / 2} ${botY + (isFull ? 3.5 : 1.5)} ${rIn + 4} ${botY + 1} Q${rIn} ${botY + 1} ${rIn} ${botY - 3} Z`}
+                      fill={fillFor('bottoms', bottomsColor.hex)}
+                      stroke={strokeFor('bottoms', bottomsShade.stroke)}
+                      strokeWidth={strokeWidthFor('bottoms')}
+                      strokeLinejoin="round"
+                    />
+                    {/* Seamless top edge cover line so overlap blends invisibly with upper leg */}
+                    <line x1={lOut + 1.5} y1={topY} x2={lIn - 1} y2={topY} stroke={bottomsColor.hex} strokeWidth="2.4" />
+                    <line x1={rIn + 1} y1={topY} x2={rOut - 1.5} y2={topY} stroke={bottomsColor.hex} strokeWidth="2.4" />
+                    {/* Drape fold creases */}
+                    <path
+                      d={`M${lOut + 5} ${isFull ? 371 : 371} Q${(lOut + lIn) / 2} ${isFull ? 375.5 : 374.5} ${lIn - 5} ${isFull ? 371 : 371} M${rIn + 5} ${isFull ? 371 : 371} Q${(rIn + rOut) / 2} ${isFull ? 375.5 : 374.5} ${rOut - 5} ${isFull ? 371 : 371}`}
+                      fill="none"
+                      stroke={bottomsShade.stroke}
+                      strokeWidth="1.15"
+                      strokeLinecap="round"
+                      opacity="0.82"
+                    />
+                    {isFull && (
+                      <path
+                        d={`M${lOut + 3} 379 Q${(lOut + lIn) / 2} 384 ${lIn - 3} 379 M${rIn + 3} 379 Q${(rIn + rOut) / 2} 384 ${rOut - 3} 379`}
+                        fill="none"
+                        stroke={bottomsShade.stroke}
+                        strokeWidth="1.15"
+                        strokeLinecap="round"
+                        opacity="0.85"
+                      />
+                    )}
+                  </>
+                );
+              })()}
+            </g>
+          )}
 
         {/* ============================================================
             7. WATCH & METAL FINISH STUDIO WRIST BADGE (Lower-Left Margin)

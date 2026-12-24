@@ -3,6 +3,117 @@ import { useSyncExternalStore } from 'react';
 export type SkinUndertone = 'warm' | 'cool' | 'neutral';
 export type HairSkinContrast = 'high' | 'medium' | 'low';
 export type EyeColorId = 'blue' | 'green' | 'hazel' | 'brown' | 'amber' | 'gray';
+export type BodyShapeId =
+  | 'trapezoid'
+  | 'inverted-triangle'
+  | 'rectangle'
+  | 'oval'
+  | 'triangle';
+
+export interface BodyShapeMeta {
+  id: BodyShapeId;
+  label: string;
+  shortLabel: string;
+  proportionSummary: string;
+  goal: string;
+  best: string[];
+  watchOut: string[];
+}
+
+export const BODY_SHAPES: BodyShapeMeta[] = [
+  {
+    id: 'trapezoid',
+    label: 'Trapezoid',
+    shortLabel: 'Trapezoid',
+    proportionSummary: 'Broad shoulders, slightly narrower waist — naturally balanced',
+    goal: 'Maintain your natural balance without hiding your frame.',
+    best: [
+      'Tailored/regular-fit blazers, shirts, and straight-leg trousers',
+      'Clean collars (OCBD, spread, polo) and classic 2–3 piece layering',
+      'Subtle waist suppression that skims rather than clings',
+    ],
+    watchOut: [
+      'Overly boxy or oversized cuts that erase natural taper',
+      'Ultra-skinny trousers that unbalance medium-broad shoulders',
+    ],
+  },
+  {
+    id: 'inverted-triangle',
+    label: 'Inverted Triangle',
+    shortLabel: 'Inv. Triangle',
+    proportionSummary: 'Broad chest & shoulders, narrow waist/hips — athletic V-taper',
+    goal: 'Balance broad shoulders with the lower half instead of amplifying top bulk.',
+    best: [
+      'Unstructured, soft-shoulder blazers and open V-necklines / polos',
+      'Straight or relaxed-taper trousers that add clean visual weight below',
+      'Lighter or textured bottoms (stone chinos, light-mid denim) with darker tops',
+    ],
+    watchOut: [
+      'Heavy structured shoulder pads or double-breasted boxy jackets',
+      'Skinny jeans or loud horizontal chest stripes that widen the upper torso',
+    ],
+  },
+  {
+    id: 'rectangle',
+    label: 'Rectangle / Square',
+    shortLabel: 'Rectangle',
+    proportionSummary: 'Shoulders, chest, and waist roughly the same width',
+    goal: 'Create subtle shoulder definition and a clean downward taper.',
+    best: [
+      'Structured blazers, overshirts, and layered jackets that broaden the shoulder line',
+      'Subtle chest pockets, collars, or horizontal top accents',
+      'Clean straight or lightly tapered trousers that sharpen the waist-to-hem line',
+    ],
+    watchOut: [
+      'Shapeless drop-shoulder tees worn solo with no layer structure',
+      'Boxy double-breasted coats that emphasize straight vertical edges',
+    ],
+  },
+  {
+    id: 'oval',
+    label: 'Oval / Round',
+    shortLabel: 'Oval / Round',
+    proportionSummary: 'Fuller midsection relative to shoulders and lower legs',
+    goal: 'Lengthen the torso with crisp vertical lines and keep the waistline unbroken.',
+    best: [
+      'Open-front outer layers (blazers, overcoats, overshirts) that frame two clean vertical edges',
+      'Monochrome or low-contrast tonal palettes and subtle vertical stripes',
+      'Mid-rise straight-leg trousers worn cleanly at the waist with minimal belt contrast',
+    ],
+    watchOut: [
+      'High-contrast belts or loud horizontal midsection stripes that visually slice the torso',
+      'Tight clingy knits or overly tapered skinny ankles that accentuate upper fullness',
+    ],
+  },
+  {
+    id: 'triangle',
+    label: 'Triangle',
+    shortLabel: 'Triangle',
+    proportionSummary: 'Narrower shoulders with fuller hips and waist',
+    goal: 'Draw the eye upward and build crisp structure across the shoulder line.',
+    best: [
+      'Structured shoulders (tailored blazers, overshirts, coats) and crisp collars',
+      'Lighter, detailed, or layered tops paired with darker straight-leg bottoms',
+      'Vertical lapels, ties, or clean chest details that pull focus toward the face',
+    ],
+    watchOut: [
+      'Bright, busy, or heavily patterned trousers that pull visual weight downward',
+      'Skinny/tight bottoms or slouchy unstructured tops that narrow the shoulders',
+    ],
+  },
+];
+
+const BODY_SHAPE_BY_ID = new Map<BodyShapeId, BodyShapeMeta>(
+  BODY_SHAPES.map((b) => [b.id, b])
+);
+
+export function isValidBodyShape(val: unknown): val is BodyShapeId {
+  return typeof val === 'string' && BODY_SHAPE_BY_ID.has(val as BodyShapeId);
+}
+
+export function getBodyShapeMeta(id?: BodyShapeId | null): BodyShapeMeta {
+  return (id && BODY_SHAPE_BY_ID.get(id)) || BODY_SHAPES[0]; // Trapezoid default
+}
 
 export interface EyeColorMeta {
   id: EyeColorId;
@@ -88,6 +199,7 @@ export interface PersonalStyleProfile {
   undertone: SkinUndertone;
   contrast: HairSkinContrast;
   eyeColor: EyeColorId;
+  bodyShape: BodyShapeId;
 }
 
 export const SKIN_UNDERTONES: {
@@ -117,6 +229,7 @@ const DEFAULT_PROFILE: PersonalStyleProfile = {
   undertone: 'neutral',
   contrast: 'medium',
   eyeColor: 'brown',
+  bodyShape: 'trapezoid',
 };
 
 const listeners = new Set<() => void>();
@@ -139,11 +252,15 @@ function readFromStorage(): PersonalStyleProfile {
     const eyeColor: EyeColorId = isValidEyeColor(parsed.eyeColor)
       ? parsed.eyeColor
       : 'brown';
+    const bodyShape: BodyShapeId = isValidBodyShape(parsed.bodyShape)
+      ? parsed.bodyShape
+      : 'trapezoid';
     return {
       enabled: Boolean(parsed.enabled),
       undertone,
       contrast,
       eyeColor,
+      bodyShape,
     };
   } catch {
     return DEFAULT_PROFILE;

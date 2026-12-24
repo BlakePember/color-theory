@@ -54,6 +54,7 @@ import {
   PatternSlot,
   SLOT_LABELS,
   ShoesGarmentType,
+  TrouserBreakType,
   getColor,
   getDefaultBeltColor,
   getDefaultMidColor,
@@ -62,16 +63,21 @@ import {
   getSlotPattern,
   resolveGarmentTypes,
   resolveOutfitFits,
+  resolveTrouserBreak,
 } from '../data/colors';
 import {
   GARMENT_FABRICS,
   GARMENT_FITS,
+  TROUSER_BREAKS,
   getFabricMeta,
+  getTrouserBreakMeta,
 } from '../data/fitsAndFabrics';
 import {
+  BODY_SHAPES,
   CONTRAST_LEVELS,
   EYE_COLORS,
   SKIN_UNDERTONES,
+  getBodyShapeMeta,
   getEyeColorMeta,
   updatePersonalProfile,
   usePersonalProfile,
@@ -85,9 +91,11 @@ import {
   getSkinToneMeta,
   inferPersonalProfileFromMannequin,
   updateMannequinConfig,
+  updateSyncedBodyShape,
   updateSyncedEyeColor,
   useMannequinConfig,
 } from '../data/mannequin';
+import { GapRecommendation } from '../engine/closetGapAnalyzer';
 import {
   ClosetItem,
   addClosetItem,
@@ -382,6 +390,7 @@ export function SandboxTab({
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
+  const activeTrouserBreak = useMemo(() => resolveTrouserBreak(outfit), [outfit]);
   const savedOutfits = useSavedOutfits();
   const savedTrips = useSavedTrips();
   const closetItems = useClosetItems();
@@ -403,9 +412,17 @@ export function SandboxTab({
     () => getFacialHairMeta(mannequin.facialHair),
     [mannequin.facialHair]
   );
+  const activeBodyShapeMeta = useMemo(
+    () => getBodyShapeMeta(mannequin.bodyShape),
+    [mannequin.bodyShape]
+  );
   const personalEyeMeta = useMemo(
     () => getEyeColorMeta(personalProfile.eyeColor),
     [personalProfile.eyeColor]
+  );
+  const personalBodyShapeMeta = useMemo(
+    () => getBodyShapeMeta(personalProfile.bodyShape),
+    [personalProfile.bodyShape]
   );
   const inferredPersonalFromMannequin = useMemo(
     () => inferPersonalProfileFromMannequin(mannequin.skinTone, mannequin.hairColor),
@@ -1042,6 +1059,31 @@ export function SandboxTab({
     onChangeOutfit({ ...outfit, bottomsType: nextType });
   };
 
+  const handleSetTrouserBreak = (nextBreak: TrouserBreakType) => {
+    clearSuggestions();
+    onChangeOutfit({ ...outfit, trouserBreak: nextBreak });
+  };
+
+  const handlePreviewGapItem = (rec: GapRecommendation) => {
+    clearSuggestions();
+    const syntheticItem: ClosetItem = {
+      ...rec.previewItem,
+      id: `gap-preview-${rec.id}`,
+      createdAt: Date.now(),
+    };
+    const nextOutfit = applyClosetItemToOutfit(outfit, syntheticItem);
+    onChangeOutfit({
+      ...nextOutfit,
+      ...(rec.recommendedBreak ? { trouserBreak: rec.recommendedBreak } : {}),
+    });
+    setEditorMode('garments');
+    setActiveSlot(rec.slot);
+    setSandboxView('builder');
+    setActionToast({
+      message: `Previewing "${rec.title}" in the Sandbox—see how it pairs with your outfit or log it to My Closet.`,
+    });
+  };
+
   const handleSetShoesType = (nextType: ShoesGarmentType) => {
     clearSuggestions();
     onChangeOutfit({ ...outfit, shoesType: nextType });
@@ -1308,6 +1350,13 @@ export function SandboxTab({
               style: 'no-show',
             },
           },
+        });
+        return;
+      }
+      if (swap.accessoryAction === 'trouser-break-fix' && swap.toBreak) {
+        onChangeOutfit({
+          ...outfit,
+          trouserBreak: swap.toBreak,
         });
         return;
       }
@@ -2016,10 +2065,12 @@ export function SandboxTab({
                     />
                     <span>{personalEyeMeta.shortLabel} Eyes</span>
                   </span>
+                  <span className="text-[#8DA88E]">·</span>
+                  <span>{personalBodyShapeMeta.shortLabel}</span>
                 </span>
               ) : (
                 <span className="text-xs text-[#66645E]">
-                  Set your skin undertone, hair contrast &amp; eye color for tailored advice
+                  Set your skin undertone, contrast, eye color &amp; body shape for tailored advice
                 </span>
               )}
             </div>
@@ -2176,6 +2227,57 @@ export function SandboxTab({
                           }}
                         />
                         <span>{eye.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+                {/* Body Shape Selector (Synced with Mannequin & Match Analyzer) */}
+              <div className="border-t border-[#ECEAE4] pt-3 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7A7770]">
+                      Body Shape
+                    </span>
+                    <span className="text-[11px] font-medium text-[#1A1A19]">
+                      {personalBodyShapeMeta.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="hidden text-[10.5px] text-[#75726B] sm:inline">
+                      {personalBodyShapeMeta.proportionSummary}
+                    </span>
+                    {onOpenFitGuide && (
+                      <button
+                        type="button"
+                        onClick={onOpenFitGuide}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#5E5C56] hover:text-[#1A1A19]"
+                      >
+                        <span>Body Shapes Guide</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {BODY_SHAPES.map((shape) => {
+                    const active = personalProfile.bodyShape === shape.id;
+                    return (
+                      <button
+                        key={`pers-shape-${shape.id}`}
+                        type="button"
+                        onClick={() =>
+                          updateSyncedBodyShape(shape.id, { enablePersonalize: true })
+                        }
+                        title={shape.proportionSummary}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                            : 'border-[#E2E0D8] bg-[#FAF9F6] text-[#464540] hover:border-[#BDB9AE] hover:bg-white'
+                        }`}
+                      >
+                        {shape.label}
                       </button>
                     );
                   })}
@@ -2398,6 +2500,7 @@ export function SandboxTab({
           items={closetItems}
           currentOutfit={outfit}
           onWearItem={handleWearClosetItem}
+          onPreviewGapItem={handlePreviewGapItem}
           onBuildFromCloset={handleBuildFromCloset}
           onBackToBuilder={() => setSandboxView('builder')}
           onOpenImportPiece={() => setIsImportModalOpen(true)}
@@ -2652,6 +2755,40 @@ export function SandboxTab({
                       <ArrowUpRight className="h-3 w-3" />
                     </button>
                   )}
+                </div>
+
+                {/* Body Shape Selector Row (Synced with Personalize & Match Analyzer) */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE8E1] pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.09em] text-[#7A7770]">
+                      Body Shape
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {BODY_SHAPES.map((shape) => {
+                        const active = mannequin.bodyShape === shape.id;
+                        return (
+                          <button
+                            key={`man-shape-${shape.id}`}
+                            type="button"
+                            title={`${shape.label} — ${shape.proportionSummary}`}
+                            aria-label={`Mannequin body shape: ${shape.label}`}
+                            aria-pressed={active}
+                            onClick={() => updateSyncedBodyShape(shape.id)}
+                            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                              active
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-white text-[#464540] hover:border-[#BDB9AE]'
+                            }`}
+                          >
+                            {shape.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <span className="text-[10.5px] text-[#66645E]">
+                    {activeBodyShapeMeta.label}
+                  </span>
                 </div>
 
                 {/* Subtle One-Click Personalize Sync Row */}
@@ -3269,6 +3406,50 @@ export function SandboxTab({
                     ))}
                 </div>
 
+                {/* Trouser Break Selector (visible inside Bottoms whenever pants/trousers/jeans are selected) */}
+                {activeSlot === 'bottoms' && !isShortsType(types.bottomsType) && (
+                  <div
+                    data-testid="trouser-break-selector"
+                    className="mt-3 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Ruler className="h-3.5 w-3.5 text-[#7A7770]" />
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5E5C56]">
+                          Trouser Break
+                        </span>
+                        <span className="font-mono text-[10px] text-[#8A8780]">
+                          • {getTrouserBreakMeta(activeTrouserBreak).label}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[#66645E]">
+                        {getTrouserBreakMeta(activeTrouserBreak).drapeNote}
+                      </span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {TROUSER_BREAKS.map((brk) => {
+                        const active = activeTrouserBreak === brk.id;
+                        return (
+                          <button
+                            key={brk.id}
+                            type="button"
+                            aria-pressed={active}
+                            title={`${brk.label}: ${brk.bestWith}`}
+                            onClick={() => handleSetTrouserBreak(brk.id)}
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                              active
+                                ? 'border-[#1A1A19] bg-[#1A1A19] text-[#F5F4F0]'
+                                : 'border-[#E2E0D8] bg-white text-[#464540] hover:border-[#BDB9AE]'
+                            }`}
+                          >
+                            {brk.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Quick Socks Shortcut inside Footwear Slot */}
                 {activeSlot === 'shoes' &&
                   (() => {
@@ -3686,6 +3867,39 @@ export function SandboxTab({
                     </div>
                     <p className="mt-0.5 text-xs leading-relaxed text-[#3D3C38]">
                       {analysis.personalFit.eyeColorNote}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Build-Specific Body Shape Proportion Feedback */}
+                <div
+                  data-testid="body-shape-fit-note"
+                  className="mt-2 flex items-start gap-2 rounded-lg border border-black/8 bg-white/75 px-2.5 py-2"
+                >
+                  <Ruler className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5E5C56]" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#5E5C56]">
+                        {analysis.personalFit.bodyShapeLabel} ·{' '}
+                        {analysis.personalFit.bodyShapeStatus === 'great'
+                          ? 'Ideal Proportions'
+                          : analysis.personalFit.bodyShapeStatus === 'good'
+                          ? 'Balanced Fit'
+                          : 'Proportion Tip'}
+                      </span>
+                      {onOpenFitGuide && (
+                        <button
+                          type="button"
+                          onClick={onOpenFitGuide}
+                          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#464540] hover:text-[#1A1A19]"
+                        >
+                          <span>Body Shapes Guide</span>
+                          <ArrowUpRight className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#3D3C38]">
+                      {analysis.personalFit.bodyShapeNote}
                     </p>
                   </div>
                 </div>

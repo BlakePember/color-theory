@@ -7,6 +7,7 @@ import {
   getSlotPattern,
   resolveGarmentTypes,
   resolveOutfitFits,
+  resolveTrouserBreak,
 } from '../data/colors';
 import {
   getEyewearFrameMeta,
@@ -25,10 +26,16 @@ import {
   getMidMeta,
   getOuterMeta,
   getShoesMeta,
+  isShortsType,
 } from '../data/garments';
-import { getFabricMeta, getFitMeta } from '../data/fitsAndFabrics';
+import {
+  getFabricMeta,
+  getFitMeta,
+  getTrouserBreakMeta,
+} from '../data/fitsAndFabrics';
 import { getPatternMeta } from '../data/patterns';
 import { MannequinConfig, getSkinToneMeta } from '../data/mannequin';
+import { getBodyShapeMeta } from '../data/personalProfile';
 import { MatchAnalysis, VerdictTone } from '../engine/matchAnalyzer';
 
 function verdictPalette(tone: VerdictTone) {
@@ -255,24 +262,30 @@ export async function exportOutfitFitCardPng(
   const drawY = boxY + padTop + (availH - drawH) / 2;
   ctx.drawImage(svgImg, drawX, drawY, drawW, drawH);
 
-  // Fit proportions (+ optional Mannequin skin tone) footer pill inside left box
+  // Fit proportions (+ optional Mannequin skin tone & body shape) footer pill inside left box
   const fits = resolveOutfitFits(outfit);
-  const mannequinSuffix = mannequin?.enabled
-    ? `   •   MODEL: ${getSkinToneMeta(mannequin.skinTone).shortLabel.toUpperCase()}`
+  const typesForFooter = resolveGarmentTypes(outfit);
+  const breakSuffix = !isShortsType(typesForFooter.bottomsType)
+    ? ` · ${getTrouserBreakMeta(resolveTrouserBreak(outfit)).shortLabel.toUpperCase()}`
     : '';
-  const fitText = `TOP: ${getFitMeta(fits.top).shortLabel.toUpperCase()}   •   BOTTOMS: ${getFitMeta(
+  const mannequinSuffix = mannequin?.enabled
+    ? `  •  ${getSkinToneMeta(mannequin.skinTone).shortLabel.toUpperCase()} / ${getBodyShapeMeta(
+        mannequin.bodyShape
+      ).shortLabel.toUpperCase()}`
+    : '';
+  const fitText = `TOP: ${getFitMeta(fits.top).shortLabel.toUpperCase()}  •  BOT: ${getFitMeta(
     fits.bottoms
-  ).shortLabel.toUpperCase()}${mannequinSuffix}`;
-  drawRoundedRect(ctx, boxX + 24, boxY + boxH - 46, boxW - 48, 28, 14);
+  ).shortLabel.toUpperCase()}${breakSuffix}${mannequinSuffix}`;
+  drawRoundedRect(ctx, boxX + 18, boxY + boxH - 46, boxW - 36, 28, 14);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.strokeStyle = '#DFDDD5';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = '#57554F';
-  ctx.font = '600 10.5px ui-monospace, Menlo, monospace';
+  ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(fitText, boxX + boxW / 2, boxY + boxH - 28);
+  ctx.fillText(fitText, boxX + boxW / 2, boxY + boxH - 28.5);
   ctx.textAlign = 'left';
 
   // 4. Right Editorial Spec Column
@@ -462,12 +475,15 @@ export async function exportOutfitFitCardPng(
   {
     const pat = getSlotPattern(outfit, 'bottoms');
     const c = getColor(outfit.bottoms);
+    const breakLabel = !isShortsType(types.bottomsType)
+      ? ` · ${getTrouserBreakMeta(resolveTrouserBreak(outfit)).shortLabel}`
+      : '';
     specRows.push({
       label: 'Bottoms',
       hex: c.hex,
       value: `${c.shortName} ${getBottomsMeta(types.bottomsType).label} (${getFitMeta(
         fits.bottoms
-      ).shortLabel}) · ${getFabricMeta(getSlotFabric(outfit, 'bottoms')).shortLabel}${
+      ).shortLabel}${breakLabel}) · ${getFabricMeta(getSlotFabric(outfit, 'bottoms')).shortLabel}${
         pat.type !== 'solid' ? ` · ${getPatternMeta(pat.type).shortLabel}` : ''
       }`,
     });

@@ -12,6 +12,59 @@ import {
 
 export type GarmentFitType = 'slim' | 'regular' | 'relaxed';
 
+export type TrouserBreakType = 'no-break' | 'quarter' | 'half' | 'full';
+
+export interface TrouserBreakMeta {
+  id: TrouserBreakType;
+  label: string;
+  shortLabel: string;
+  drapeNote: string;
+  bestWith: string;
+}
+
+export const TROUSER_BREAKS: TrouserBreakMeta[] = [
+  {
+    id: 'no-break',
+    label: 'No Break',
+    shortLabel: 'No Break',
+    drapeNote: 'Hem grazes the top of the shoe with zero crease — crisp, modern line',
+    bestWith: 'Loafers, minimal sneakers & slim-to-straight tailored cuts',
+  },
+  {
+    id: 'quarter',
+    label: 'Quarter Break',
+    shortLabel: 'Quarter',
+    drapeNote: 'Slight single dimple at the front — the most versatile everyday standard',
+    bestWith: 'Dress shoes, derbies, chinos & slim-to-regular trousers',
+  },
+  {
+    id: 'half',
+    label: 'Half Break',
+    shortLabel: 'Half Break',
+    drapeNote: 'Moderate drape resting cleanly over the laces — classic traditional tailoring',
+    bestWith: 'Oxfords, derbies, Chelsea boots & straight/pleated wool trousers',
+  },
+  {
+    id: 'full',
+    label: 'Full Break',
+    shortLabel: 'Full Break',
+    drapeNote: 'Deeper pooling fold at the ankle — relaxed vintage drape',
+    bestWith: 'Straight or relaxed-fit trousers, boots & traditional wide tailoring',
+  },
+];
+
+const TROUSER_BREAK_BY_ID = new Map<TrouserBreakType, TrouserBreakMeta>(
+  TROUSER_BREAKS.map((b) => [b.id, b])
+);
+
+export function isValidTrouserBreak(val: unknown): val is TrouserBreakType {
+  return typeof val === 'string' && TROUSER_BREAK_BY_ID.has(val as TrouserBreakType);
+}
+
+export function getTrouserBreakMeta(id?: TrouserBreakType | null): TrouserBreakMeta {
+  return (id && TROUSER_BREAK_BY_ID.get(id)) || TROUSER_BREAKS[1]; // Quarter Break default
+}
+
 export interface OutfitFits {
   top: GarmentFitType;
   bottoms: GarmentFitType;

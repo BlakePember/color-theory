@@ -191,6 +191,7 @@ export function EyeColorGuide({
         undertone: activeCard.sampleUndertone,
         contrast: 'medium',
         eyeColor: activeCard.id,
+        bodyShape: 'trapezoid',
       }),
     [previewOutfit, activeCard]
   );

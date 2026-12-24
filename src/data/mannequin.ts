@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import {
+  BodyShapeId,
   EyeColorId,
   HairSkinContrast,
   SkinUndertone,
+  isValidBodyShape,
   isValidEyeColor,
   updatePersonalProfile,
 } from './personalProfile';
@@ -116,6 +118,7 @@ export interface MannequinConfig {
   hairColor: MannequinHairColorId;
   eyeColor: EyeColorId;
   facialHair: MannequinFacialHairId;
+  bodyShape: BodyShapeId;
 }
 
 export const MANNEQUIN_SKIN_TONES: MannequinSkinToneMeta[] = [
@@ -328,6 +331,7 @@ const DEFAULT_MANNEQUIN_CONFIG: MannequinConfig = {
   hairColor: 'dark-brown',
   eyeColor: 'brown',
   facialHair: 'clean-shaven',
+  bodyShape: 'trapezoid',
 };
 
 const listeners = new Set<() => void>();
@@ -365,6 +369,9 @@ function readFromStorage(): MannequinConfig {
       facialHair: isValidFacialHair(parsed.facialHair)
         ? parsed.facialHair
         : DEFAULT_MANNEQUIN_CONFIG.facialHair,
+      bodyShape: isValidBodyShape(parsed.bodyShape)
+        ? parsed.bodyShape
+        : DEFAULT_MANNEQUIN_CONFIG.bodyShape,
     };
   } catch {
     return DEFAULT_MANNEQUIN_CONFIG;
@@ -408,6 +415,23 @@ export function updateSyncedEyeColor(
   });
   updatePersonalProfile({
     eyeColor,
+    ...(options?.enablePersonalize ? { enabled: true } : {}),
+  });
+}
+
+/**
+ * Updates Body Shape synchronously across both the Studio Mannequin and the Personalize profile.
+ */
+export function updateSyncedBodyShape(
+  bodyShape: BodyShapeId,
+  options?: { enablePersonalize?: boolean; enableMannequin?: boolean }
+): void {
+  updateMannequinConfig({
+    bodyShape,
+    ...(options?.enableMannequin ? { enabled: true } : {}),
+  });
+  updatePersonalProfile({
+    bodyShape,
     ...(options?.enablePersonalize ? { enabled: true } : {}),
   });
 }
