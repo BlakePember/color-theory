@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -354,8 +354,16 @@ function methodBadgeClasses(tone: 'dry-clean' | 'cold-wash' | 'hand-wash' | 'spe
   }
 }
 
-export function LaundryCareGuide() {
-  const [filter, setFilter] = useState<LaundryFilterId>('all');
+interface LaundryCareGuideProps {
+  initialFilter?: LaundryFilterId;
+}
+
+export function LaundryCareGuide({ initialFilter = 'all' }: LaundryCareGuideProps) {
+  const [filter, setFilter] = useState<LaundryFilterId>(initialFilter);
+
+  useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
 
   const showSymbols = filter === 'all' || filter === 'symbols';
   const showByGarment = filter === 'all' || filter === 'by-garment';

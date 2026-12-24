@@ -172,6 +172,8 @@ interface SandboxTabProps {
   editingOutfitId?: string | null;
   onSetEditingOutfitId?: (id: string | null) => void;
   initialPersonalizeOpen?: boolean;
+  requestedView?: 'builder' | 'saved' | 'closet' | 'trip' | null;
+  onHandledRequestedView?: () => void;
   onOpenPatternGuide?: () => void;
   onOpenAccessoryGuide?: () => void;
   onOpenTieKnotsGuide?: () => void;
@@ -377,6 +379,8 @@ export function SandboxTab({
   editingOutfitId: controlledEditingOutfitId,
   onSetEditingOutfitId,
   initialPersonalizeOpen = false,
+  requestedView = null,
+  onHandledRequestedView,
   onOpenPatternGuide,
   onOpenAccessoryGuide,
   onOpenTieKnotsGuide,
@@ -454,6 +458,20 @@ export function SandboxTab({
 
   const [sandboxView, setSandboxView] = useState<'builder' | 'saved' | 'closet' | 'trip'>('builder');
   const [openToolbarMenu, setOpenToolbarMenu] = useState<'add' | 'share' | null>(null);
+
+  useEffect(() => {
+    if (!requestedView) return;
+    if (requestedView === 'trip' && savedTrips.length === 0) {
+      createTripPlan({
+        name: 'Weekend in NYC',
+        days: 3,
+        weather: 'mild',
+        vibes: ['casual', 'smart-casual'],
+      });
+    }
+    setSandboxView(requestedView);
+    onHandledRequestedView?.();
+  }, [requestedView, savedTrips.length, onHandledRequestedView]);
   const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
 

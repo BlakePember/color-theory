@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ClipboardCheck,
   Droplets,
   Eye,
   Grid2x2,
@@ -35,6 +36,7 @@ import { analyzeOutfit } from '../engine/matchAnalyzer';
 import { EyeColorGuide } from './EyeColorGuide';
 import { BodyShapesGuide } from './BodyShapesGuide';
 import { FabricsGuide } from './FabricsGuide';
+import { FittingRoomGuide } from './FittingRoomGuide';
 import { FoldingIroningGuide } from './FoldingIroningGuide';
 import { FragrancesGuide } from './FragrancesGuide';
 import { HairGroomingGuide } from './HairGroomingGuide';
@@ -43,7 +45,11 @@ import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { TieKnotsGuide } from './TieKnotsGuide';
 import { UndertonesGuide } from './UndertonesGuide';
+import { WatchesGuide } from './WatchesGuide';
+import { FittingRoomFilterId } from '../data/fittingRoomGuide';
 import { FoldingFilterId } from '../data/foldingGuide';
+import { LaundryFilterId } from '../data/laundryGuide';
+import { WatchesFilterId } from '../data/watchesGuide';
 
 export type GuideSection =
   | 'color'
@@ -59,6 +65,8 @@ export type GuideSection =
   | 'accessories'
   | 'knots'
   | 'formalwear'
+  | 'fitting-room'
+  | 'watches'
   | 'fits';
 
 export type GuideCategoryId = 'foundations' | 'tailoring' | 'personal' | 'care';
@@ -99,8 +107,10 @@ export const GUIDE_CATEGORY_GROUPS: GuideCategoryGroup[] = [
     icon: Award,
     topics: [
       { id: 'formalwear', label: 'Dress Codes & Suits (4)', shortLabel: 'Suits & Dress Codes', icon: Award },
-      { id: 'accessories', label: 'Accessories (5)', shortLabel: 'Accessories', icon: Watch },
-      { id: 'knots', label: 'Tie Knots (5)', shortLabel: 'Tie Knots', icon: Sparkles },
+      { id: 'fitting-room', label: "Fitting Room & Tailor's Checklist", shortLabel: 'Fitting Room', icon: ClipboardCheck },
+      { id: 'watches', label: 'Watches & Straps', shortLabel: 'Watches & Straps', icon: Watch },
+      { id: 'accessories', label: 'Accessories (5)', shortLabel: 'Accessories', icon: Sparkles },
+      { id: 'knots', label: 'Tie Knots (5)', shortLabel: 'Tie Knots', icon: Link2 },
     ],
   },
   {
@@ -140,6 +150,11 @@ interface GuideTabProps {
   onLoadInSandbox: (outfit: OutfitState, label: string) => void;
   onOpenPersonalizeInSandbox?: () => void;
   foldingInitialFilter?: FoldingFilterId;
+  fittingRoomInitialFilter?: FittingRoomFilterId;
+  watchesInitialFilter?: WatchesFilterId;
+  laundryInitialFilter?: LaundryFilterId;
+  jumpAnchorId?: string | null;
+  onClearJumpAnchor?: () => void;
 }
 
 export function GuideTab({
@@ -148,6 +163,11 @@ export function GuideTab({
   onLoadInSandbox,
   onOpenPersonalizeInSandbox,
   foldingInitialFilter = 'all',
+  fittingRoomInitialFilter = 'all',
+  watchesInitialFilter = 'all',
+  laundryInitialFilter = 'all',
+  jumpAnchorId = null,
+  onClearJumpAnchor,
 }: GuideTabProps) {
   const setSection = onChangeSection;
   const activeCategory = getCategoryForSection(section);
@@ -161,6 +181,18 @@ export function GuideTab({
       btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
   }, [section, activeCategory.id]);
+
+  useEffect(() => {
+    if (!jumpAnchorId || typeof document === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(jumpAnchorId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      onClearJumpAnchor?.();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [jumpAnchorId, section, onClearJumpAnchor]);
 
   const handleSelectCategory = (cat: GuideCategoryGroup) => {
     const remembered = lastTopicByCatRef.current[cat.id];
@@ -297,6 +329,10 @@ export function GuideTab({
               ? 'Accessories 101'
               : section === 'knots'
               ? 'How to Tie a Tie'
+              : section === 'fitting-room'
+              ? "Fitting Room & Tailor's Checklist"
+              : section === 'watches'
+              ? 'Watches & Straps'
               : section === 'fits'
               ? 'Fits & Proportions'
               : 'Dress Codes & Formalwear'}
@@ -326,6 +362,10 @@ export function GuideTab({
               ? 'Accessories 101: leathers, metals, ties & pocket squares.'
               : section === 'knots'
               ? 'How to Tie a Tie: five essential knots, step by step.'
+              : section === 'fitting-room'
+              ? "Fitting Room & Tailor's Checklist: know when to walk away vs. alter."
+              : section === 'watches'
+              ? 'Watches & Straps: styles, wrist sizing & metal/leather pairing.'
               : section === 'fits'
               ? 'Fits & Proportions: Rule of Thirds, breaks & silhouette balance.'
               : 'Dress Codes & Suits: White Tie to Smart Casual, decoded.'}
@@ -355,6 +395,10 @@ export function GuideTab({
               ? 'Dial in the finishing details—matching leathers and watch hardware, tie contrast and formality, complementary pocket squares, and the 10% accent pop.'
               : section === 'knots'
               ? 'Follow illustrated step-by-step instructions for Four-in-Hand, Half-Windsor, Full Windsor, Pratt (Shelby), and the Self-Tie Bow Tie—then test each knot live in the Sandbox.'
+              : section === 'fitting-room'
+              ? 'Pull this guide up right inside the fitting room—spot structural dealbreakers like collar gap and shoulder divots immediately, separate cheap high-ROI tailor fixes, and tap through the live mirror checklist.'
+              : section === 'watches'
+              ? 'Decode Dress, Dive, Field, Chronograph, and Smartwatch formality, find your ideal millimeter case and lug-to-lug fit, align straps with leathers and metals, and test curated pairings in the Sandbox.'
               : section === 'fits'
               ? 'See how proportion transforms any outfit—from 1/3 vs. 2/3 leg elongation and trouser breaks to pairing slim vs. relaxed volumes and nailing jacket sleeve length.'
               : 'Compare every dress code tier from White Tie and Black Tie down to Business Casual and Smart Casual, learn Suit vs. Tuxedo rules, and load any preset into the Sandbox.'}
@@ -550,13 +594,32 @@ export function GuideTab({
       {/* ================================================================
           SECTION LC: LAUNDRY & GARMENT CARE GUIDE
          ================================================================ */}
-      {section === 'laundry' && <LaundryCareGuide />}
+      {section === 'laundry' && (
+        <LaundryCareGuide initialFilter={laundryInitialFilter} />
+      )}
 
       {/* ================================================================
           SECTION FI: FOLDING, IRONING & TRAVEL PACKING GUIDE
          ================================================================ */}
       {section === 'folding' && (
         <FoldingIroningGuide initialFilter={foldingInitialFilter} />
+      )}
+
+      {/* ================================================================
+          SECTION FR: FITTING ROOM & TAILOR'S CHECKLIST
+         ================================================================ */}
+      {section === 'fitting-room' && (
+        <FittingRoomGuide initialFilter={fittingRoomInitialFilter} />
+      )}
+
+      {/* ================================================================
+          SECTION WS: WATCHES & STRAPS GUIDE
+         ================================================================ */}
+      {section === 'watches' && (
+        <WatchesGuide
+          onLoadInSandbox={onLoadInSandbox}
+          initialFilter={watchesInitialFilter}
+        />
       )}
 
       {/* ================================================================
