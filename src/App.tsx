@@ -13,6 +13,7 @@ import { FittingRoomFilterId } from './data/fittingRoomGuide';
 import { FoldingFilterId } from './data/foldingGuide';
 import { GlobalSearchItem } from './data/globalSearchIndex';
 import { LaundryFilterId } from './data/laundryGuide';
+import { SizingFilterId } from './data/sizingGuide';
 import { WatchesFilterId } from './data/watchesGuide';
 import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
 import { AuthSyncProvider } from './context/AuthSyncContext';
@@ -125,6 +126,8 @@ function AppContent() {
     useState<WatchesFilterId>('all');
   const [laundryInitialFilter, setLaundryInitialFilter] =
     useState<LaundryFilterId>('all');
+  const [sizingInitialFilter, setSizingInitialFilter] =
+    useState<SizingFilterId>('all');
   const [guideJumpAnchorId, setGuideJumpAnchorId] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [requestedSandboxView, setRequestedSandboxView] = useState<
@@ -212,6 +215,10 @@ function AppContent() {
     setRequestedSandboxView(null);
   }, []);
 
+  const handleHandledPersonalizeOpen = useCallback(() => {
+    setOpenPersonalizeOnMount(false);
+  }, []);
+
   const handleSelectSearchResult = (item: GlobalSearchItem) => {
     const t = item.target;
     if (t.kind === 'guide') {
@@ -219,6 +226,7 @@ function AppContent() {
       setFittingRoomInitialFilter(t.fittingRoomFilter ?? 'all');
       setWatchesInitialFilter(t.watchesFilter ?? 'all');
       setLaundryInitialFilter(t.laundryFilter ?? 'all');
+      setSizingInitialFilter(t.sizingFilter ?? 'all');
       setGuideSection(t.section);
       setActiveTab('guide');
       if (t.anchorId) {
@@ -235,6 +243,9 @@ function AppContent() {
     if (t.kind === 'tab') {
       if (t.tab === 'sandbox' && t.sandboxView) {
         setRequestedSandboxView(t.sandboxView);
+      }
+      if (t.tab === 'sandbox' && t.openPersonalize) {
+        setOpenPersonalizeOnMount(true);
       }
       setActiveTab(t.tab);
       if (typeof window !== 'undefined') {
@@ -354,6 +365,7 @@ function AppContent() {
             editingOutfitId={editingOutfitId}
             onSetEditingOutfitId={setEditingOutfitId}
             initialPersonalizeOpen={openPersonalizeOnMount}
+            onHandledPersonalizeOpen={handleHandledPersonalizeOpen}
             requestedView={requestedSandboxView}
             onHandledRequestedView={handleHandledSandboxView}
             onOpenPatternGuide={() => {
@@ -407,6 +419,12 @@ function AppContent() {
               setActiveTab('guide');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onOpenSizingGuide={() => {
+              setSizingInitialFilter('all');
+              setGuideSection('sizing');
+              setActiveTab('guide');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -422,6 +440,7 @@ function AppContent() {
               if (nextSection !== 'fitting-room') setFittingRoomInitialFilter('all');
               if (nextSection !== 'watches') setWatchesInitialFilter('all');
               if (nextSection !== 'laundry') setLaundryInitialFilter('all');
+              if (nextSection !== 'sizing') setSizingInitialFilter('all');
               setGuideJumpAnchorId(null);
               setGuideSection(nextSection);
             }}
@@ -429,6 +448,7 @@ function AppContent() {
             fittingRoomInitialFilter={fittingRoomInitialFilter}
             watchesInitialFilter={watchesInitialFilter}
             laundryInitialFilter={laundryInitialFilter}
+            sizingInitialFilter={sizingInitialFilter}
             jumpAnchorId={guideJumpAnchorId}
             onClearJumpAnchor={clearJumpAnchor}
             onLoadInSandbox={handleLoadInSandbox}

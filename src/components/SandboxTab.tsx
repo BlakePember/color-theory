@@ -83,6 +83,10 @@ import {
   usePersonalProfile,
 } from '../data/personalProfile';
 import {
+  predictMenswearSizes,
+  useUserMeasurements,
+} from '../data/measurements';
+import {
   MANNEQUIN_FACIAL_HAIR_STYLES,
   MANNEQUIN_HAIR_COLORS,
   MANNEQUIN_SKIN_TONES,
@@ -159,6 +163,7 @@ import {
   ImportedPiecePayload,
   importedPayloadToClosetItem,
 } from './ImportPieceModal';
+import { MeasurementsEditor } from './MeasurementsPanel';
 import { OutfitSilhouette } from './OutfitSilhouette';
 import { SaveOutfitModal, SavedOutfitsPanel } from './SavedOutfitsPanel';
 import { TripPlannerPanel } from './TripPlannerPanel';
@@ -172,6 +177,7 @@ interface SandboxTabProps {
   editingOutfitId?: string | null;
   onSetEditingOutfitId?: (id: string | null) => void;
   initialPersonalizeOpen?: boolean;
+  onHandledPersonalizeOpen?: () => void;
   requestedView?: 'builder' | 'saved' | 'closet' | 'trip' | null;
   onHandledRequestedView?: () => void;
   onOpenPatternGuide?: () => void;
@@ -184,6 +190,7 @@ interface SandboxTabProps {
   onOpenLaundryGuide?: () => void;
   onOpenPackingGuide?: () => void;
   onOpenGroomingGuide?: () => void;
+  onOpenSizingGuide?: () => void;
 }
 
 export const DEFAULT_SANDBOX_OUTFIT: OutfitState = {
@@ -379,6 +386,7 @@ export function SandboxTab({
   editingOutfitId: controlledEditingOutfitId,
   onSetEditingOutfitId,
   initialPersonalizeOpen = false,
+  onHandledPersonalizeOpen,
   requestedView = null,
   onHandledRequestedView,
   onOpenPatternGuide,
@@ -391,6 +399,7 @@ export function SandboxTab({
   onOpenLaundryGuide,
   onOpenPackingGuide,
   onOpenGroomingGuide,
+  onOpenSizingGuide,
 }: SandboxTabProps) {
   const types = useMemo(() => resolveGarmentTypes(outfit), [outfit]);
   const fits = useMemo(() => resolveOutfitFits(outfit), [outfit]);
@@ -399,6 +408,11 @@ export function SandboxTab({
   const savedTrips = useSavedTrips();
   const closetItems = useClosetItems();
   const personalProfile = usePersonalProfile();
+  const userMeasurements = useUserMeasurements();
+  const sizePrediction = useMemo(
+    () => predictMenswearSizes(userMeasurements, personalProfile.bodyShape),
+    [userMeasurements, personalProfile.bodyShape]
+  );
   const mannequin = useMannequinConfig();
   const activeSkinMeta = useMemo(
     () => getSkinToneMeta(mannequin.skinTone),
@@ -499,6 +513,12 @@ export function SandboxTab({
   const [saveModalMode, setSaveModalMode] = useState<'new' | 'save-as-new'>('new');
   const [shareCopied, setShareCopied] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(initialPersonalizeOpen);
+
+  useEffect(() => {
+    if (!initialPersonalizeOpen) return;
+    setPersonalizeOpen(true);
+    onHandledPersonalizeOpen?.();
+  }, [initialPersonalizeOpen, onHandledPersonalizeOpen]);
   const [actionToast, setActionToast] = useState<{
     message: string;
     actionLabel?: string;
@@ -2066,7 +2086,7 @@ export function SandboxTab({
                 Personalize
               </span>
               {personalProfile.enabled ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[11px] font-medium text-[#28472D]">
+                <span className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[#C9D8C5] bg-[#E9EFE7] px-2.5 py-0.5 text-[11px] font-medium text-[#28472D]">
                   <span>
                     {personalProfile.undertone[0].toUpperCase() +
                       personalProfile.undertone.slice(1)}{' '}
@@ -2085,10 +2105,28 @@ export function SandboxTab({
                   </span>
                   <span className="text-[#8DA88E]">·</span>
                   <span>{personalBodyShapeMeta.shortLabel}</span>
+                  {sizePrediction.compactSummary && (
+                    <>
+                      <span className="text-[#8DA88E]">·</span>
+                      <span className="font-mono text-[10px]">
+                        {sizePrediction.compactSummary}
+                      </span>
+                    </>
+                  )}
+                </span>
+              ) : sizePrediction.compactSummary ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDDD5] bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-medium text-[#1A1A19]">
+                  <Ruler className="h-3 w-3 text-[#5E5C56]" />
+                  <span className="font-mono text-[10.5px]">
+                    {sizePrediction.compactSummary}
+                  </span>
+                  <span className="text-[10.5px] font-normal text-[#66645E]">
+                    ({sizePrediction.accuracyMode === 'tape-verified' ? 'Tape-Verified' : 'Est.'})
+                  </span>
                 </span>
               ) : (
                 <span className="text-xs text-[#66645E]">
-                  Set your skin undertone, contrast, eye color &amp; body shape for tailored advice
+                  Set your skin undertone, contrast, eye color, body shape &amp; measurements
                 </span>
               )}
             </div>
@@ -2437,6 +2475,12 @@ export function SandboxTab({
                   })}
                 </div>
               </div>
+
+              {/* My Measurements & Smart Clothing Size Predictor */}
+              <MeasurementsEditor
+                bodyShape={personalProfile.bodyShape}
+                onOpenSizingGuide={onOpenSizingGuide}
+              />
             </div>
           )}
         </div>

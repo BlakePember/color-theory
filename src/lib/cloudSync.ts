@@ -9,6 +9,12 @@ import {
   replaceMannequinConfigFromSync,
 } from '../data/mannequin';
 import {
+  UserMeasurements,
+  getUserMeasurements,
+  hasAnyMeasurements,
+  replaceMeasurementsFromSync,
+} from '../data/measurements';
+import {
   PersonalStyleProfile,
   getPersonalProfile,
   replacePersonalProfileFromSync,
@@ -41,6 +47,7 @@ const FITTING_CHECKLIST_KEY = 'mens-style-blueprint-fitting-checklist-v1';
 export interface CloudProfilePayload {
   personalProfile?: Partial<PersonalStyleProfile>;
   mannequin?: Partial<MannequinConfig>;
+  measurements?: Partial<UserMeasurements>;
   updatedAt?: number;
 }
 
@@ -147,7 +154,9 @@ function hasCustomProfileState(p?: CloudProfilePayload): boolean {
       (pp?.contrast && pp.contrast !== 'medium') ||
       (pp?.eyeColor && pp.eyeColor !== 'brown') ||
       (pp?.bodyShape && pp.bodyShape !== 'trapezoid') ||
-      (mn?.facialHair && mn.facialHair !== 'clean-shaven')
+      (mn?.facialHair && mn.facialHair !== 'clean-shaven') ||
+      (mn?.hairColor && mn.hairColor !== 'dark-brown') ||
+      hasAnyMeasurements(p.measurements)
   );
 }
 
@@ -158,6 +167,7 @@ export function captureLocalWardrobeSnapshot(): WardrobeCloudSnapshot {
     profile: {
       personalProfile: getPersonalProfile(),
       mannequin: getMannequinConfig(),
+      measurements: getUserMeasurements(),
       updatedAt: meta.profileUpdatedAt || 0,
     },
     saved_outfits: getSavedOutfits(),
@@ -179,6 +189,9 @@ export function hydrateLocalWardrobeSnapshot(snapshot: WardrobeCloudSnapshot): v
   }
   if (snapshot.profile?.mannequin) {
     replaceMannequinConfigFromSync(snapshot.profile.mannequin);
+  }
+  if (snapshot.profile?.measurements) {
+    replaceMeasurementsFromSync(snapshot.profile.measurements);
   }
   if (Array.isArray(snapshot.saved_outfits)) {
     replaceSavedOutfitsFromSync(snapshot.saved_outfits);
@@ -316,22 +329,48 @@ export function mergeWardrobeSnapshots(
   const localHasProf = hasCustomProfileState(local.profile);
   const cloudHasProf = hasCustomProfileState(cloud.profile);
 
+  const localHasMeas = hasAnyMeasurements(local.profile?.measurements);
+  const cloudHasMeas = hasAnyMeasurements(cloud.profile?.measurements);
+  const localMeasTs = local.profile?.measurements?.updatedAt ?? localProfTs;
+  const cloudMeasTs = cloud.profile?.measurements?.updatedAt ?? cloudProfTs;
+
+  const mergedMeasurements =
+    localHasMeas && !cloudHasMeas
+      ? local.profile.measurements
+      : cloudHasMeas && !localHasMeas
+      ? cloud.profile.measurements
+      : localMeasTs >= cloudMeasTs
+      ? local.profile?.measurements ?? cloud.profile?.measurements
+      : cloud.profile?.measurements ?? local.profile?.measurements;
+
   let mergedProfile: CloudProfilePayload;
   if (localHasProf && !cloudHasProf) {
     mergedProfile = {
       ...local.profile,
+      measurements: mergedMeasurements,
       updatedAt: Math.max(localProfTs, Date.now()),
     };
   } else if (cloudHasProf && !localHasProf) {
     mergedProfile = {
       ...cloud.profile,
+      measurements: mergedMeasurements,
       updatedAt: Math.max(cloudProfTs, cloudGlobalTs),
     };
   } else {
     mergedProfile =
       localProfTs > cloudProfTs
-        ? { ...cloud.profile, ...local.profile, updatedAt: localProfTs }
-        : { ...local.profile, ...cloud.profile, updatedAt: Math.max(cloudProfTs, localProfTs) };
+        ? {
+            ...cloud.profile,
+            ...local.profile,
+            measurements: mergedMeasurements,
+            updatedAt: localProfTs,
+          }
+        : {
+            ...local.profile,
+            ...cloud.profile,
+            measurements: mergedMeasurements,
+            updatedAt: Math.max(cloudProfTs, localProfTs),
+          };
   }
 
   const localPrefTs = local.preferences?.updatedAt ?? 0;

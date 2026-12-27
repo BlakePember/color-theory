@@ -37,6 +37,7 @@ import { LAYERING_MODULES } from './layeringGuide';
 import { PATTERN_GUIDE_CARDS } from './patternGuide';
 import { BODY_SHAPES } from './personalProfile';
 import { SavedOutfit } from './savedOutfits';
+import { HOW_TO_MEASURE_CARDS, SizingFilterId } from './sizingGuide';
 import { TIE_KNOT_GUIDES } from './tieKnotsGuide';
 import { SKIN_UNDERTONE_GUIDES } from './undertonesGuide';
 import {
@@ -63,12 +64,14 @@ export type GlobalSearchTarget =
       fittingRoomFilter?: FittingRoomFilterId;
       watchesFilter?: WatchesFilterId;
       laundryFilter?: LaundryFilterId;
+      sizingFilter?: SizingFilterId;
       anchorId?: string;
     }
   | {
       kind: 'tab';
       tab: 'sandbox' | 'colors' | 'quiz';
       sandboxView?: 'builder' | 'saved' | 'closet' | 'trip';
+      openPersonalize?: boolean;
     }
   | {
       kind: 'saved-outfit';
@@ -189,6 +192,148 @@ function buildStaticSearchIndex(): GlobalSearchItem[] {
       target: { kind: 'guide', section: 'fits', anchorId: 'body-shapes-module' },
     });
   }
+
+  // Sizing & Measurements Guide
+  items.push({
+    id: 'guide-sizing-my-sizes',
+    title: 'Sizing & Measurements — My Predicted Sizes',
+    snippet: 'View your live Tape-Verified or Height/Weight size predictions for Tops, Dress Shirts, Suits, Trousers & Shoes.',
+    group: 'Style Guide · Foundations',
+    categoryBadge: 'Style Guide · Foundations',
+    keywords: [
+      'sizing',
+      'measurements',
+      'my predicted sizes',
+      'size predictor',
+      'my measurements',
+      'tape verified',
+      'suit size',
+      'shoe size',
+    ],
+    target: {
+      kind: 'guide',
+      section: 'sizing',
+      sizingFilter: 'my-sizes',
+      anchorId: 'sizing-my-predicted-sizes',
+    },
+  });
+
+  for (const mcard of HOW_TO_MEASURE_CARDS) {
+    items.push({
+      id: `guide-measure-${mcard.id}`,
+      title: `How to Measure Your ${mcard.title}`,
+      snippet: mcard.summary,
+      group: 'Style Guide · Foundations',
+      categoryBadge: 'Style Guide · Foundations',
+      keywords: [
+        'sizing',
+        'measurements',
+        'how to measure',
+        `measure ${mcard.id}`,
+        mcard.id,
+        mcard.title,
+        mcard.usedFor,
+        mcard.proTip,
+      ],
+      target: {
+        kind: 'guide',
+        section: 'sizing',
+        sizingFilter: 'how-to-measure',
+        anchorId: `measure-${mcard.id}`,
+      },
+    });
+  }
+
+  items.push(
+    {
+      id: 'guide-sizing-vanity',
+      title: 'Vanity Sizing & Online Shopping Garment Chart Tip',
+      snippet: 'Why a tagged "32" jean waist often measures 33.5–34" actual inches and how to compare saved tape specs.',
+      group: 'Style Guide · Foundations',
+      categoryBadge: 'Style Guide · Foundations',
+      keywords: [
+        'vanity sizing',
+        '32 waist',
+        'online shopping',
+        'garment chart',
+        'denim waist',
+        'sizing',
+        'measurements',
+      ],
+      target: {
+        kind: 'guide',
+        section: 'sizing',
+        sizingFilter: 'size-charts',
+        anchorId: 'sizing-vanity-tip',
+      },
+    },
+    {
+      id: 'guide-sizing-suit-chart',
+      title: 'Suit & Blazer Size Chart (36–48 & S / R / L / XL)',
+      snippet: 'US/UK vs. EU jacket chest numbers, Drop-6 trouser waist, and Short/Regular/Long/XL height cutoffs.',
+      group: 'Style Guide · Foundations',
+      categoryBadge: 'Style Guide · Foundations',
+      keywords: [
+        'suit size',
+        'blazer size',
+        '40r',
+        '38r',
+        '42l',
+        'short regular long',
+        'drop 6',
+        'size chart',
+        'sizing',
+      ],
+      target: {
+        kind: 'guide',
+        section: 'sizing',
+        sizingFilter: 'size-charts',
+        anchorId: 'chart-suits',
+      },
+    },
+    {
+      id: 'guide-sizing-tops-shirt-chart',
+      title: 'Tops (XS–XXL) & Dress Shirt (Neck / Sleeve) Size Charts',
+      snippet: 'Universal body chest/waist ranges for tees/knits plus neck-to-sleeve dress shirt pairings.',
+      group: 'Style Guide · Foundations',
+      categoryBadge: 'Style Guide · Foundations',
+      keywords: [
+        'tops size chart',
+        'dress shirt size',
+        'neck sleeve',
+        'xs s m l xl xxl',
+        'size chart',
+        'sizing',
+      ],
+      target: {
+        kind: 'guide',
+        section: 'sizing',
+        sizingFilter: 'size-charts',
+        anchorId: 'chart-tops',
+      },
+    },
+    {
+      id: 'guide-sizing-footwear-chart',
+      title: 'Footwear Shoe Size Conversion Chart (US / UK / EU / CM)',
+      snippet: 'Instant men’s shoe conversion table from US 7–14 across UK, EU, and foot length in centimeters.',
+      group: 'Style Guide · Foundations',
+      categoryBadge: 'Style Guide · Foundations',
+      keywords: [
+        'shoe size',
+        'footwear size',
+        'us uk eu cm',
+        'shoe conversion',
+        'brannock',
+        'sizing',
+      ],
+      target: {
+        kind: 'guide',
+        section: 'sizing',
+        sizingFilter: 'size-charts',
+        anchorId: 'chart-footwear',
+      },
+    }
+  );
 
   for (const fab of FABRIC_MATERIALS) {
     items.push({
@@ -681,6 +826,32 @@ function buildStaticSearchIndex(): GlobalSearchItem[] {
       categoryBadge: 'Sandbox · Workspace',
       keywords: ['my closet', 'gap analyzer', 'what should i buy next', 'wardrobe staples'],
       target: { kind: 'tab', tab: 'sandbox', sandboxView: 'closet' },
+    },
+    {
+      id: 'tool-personalize-measurements',
+      title: 'Personalize Profile, Dirty Blonde Mannequin & My Measurements',
+      snippet: 'Customize skin tone, Dirty Blonde & hair colors, facial hair, eye color, body shape, and enter measurements for live size predictions.',
+      group: 'Tools & Studio',
+      categoryBadge: 'Sandbox · Personalize',
+      swatchHex: '#9E8458',
+      keywords: [
+        'dirty blonde',
+        'hair color',
+        'mannequin',
+        'personalize',
+        'my measurements',
+        'size predictor',
+        'height weight',
+        'measure chest',
+        'inseam',
+        'shoe size',
+      ],
+      target: {
+        kind: 'tab',
+        tab: 'sandbox',
+        sandboxView: 'builder',
+        openPersonalize: true,
+      },
     }
   );
 

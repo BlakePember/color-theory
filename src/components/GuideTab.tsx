@@ -43,12 +43,14 @@ import { HairGroomingGuide } from './HairGroomingGuide';
 import { LaundryCareGuide } from './LaundryCareGuide';
 import { LayeringTab } from './LayeringTab';
 import { OutfitSilhouette } from './OutfitSilhouette';
+import { SizingGuide } from './SizingGuide';
 import { TieKnotsGuide } from './TieKnotsGuide';
 import { UndertonesGuide } from './UndertonesGuide';
 import { WatchesGuide } from './WatchesGuide';
 import { FittingRoomFilterId } from '../data/fittingRoomGuide';
 import { FoldingFilterId } from '../data/foldingGuide';
 import { LaundryFilterId } from '../data/laundryGuide';
+import { SizingFilterId } from '../data/sizingGuide';
 import { WatchesFilterId } from '../data/watchesGuide';
 
 export type GuideSection =
@@ -67,7 +69,8 @@ export type GuideSection =
   | 'formalwear'
   | 'fitting-room'
   | 'watches'
-  | 'fits';
+  | 'fits'
+  | 'sizing';
 
 export type GuideCategoryId = 'foundations' | 'tailoring' | 'personal' | 'care';
 
@@ -97,6 +100,7 @@ export const GUIDE_CATEGORY_GROUPS: GuideCategoryGroup[] = [
       { id: 'layering', label: 'Layering (4)', shortLabel: 'Layering', icon: Layers },
       { id: 'patterns', label: 'Patterns (4)', shortLabel: 'Patterns', icon: Grid2x2 },
       { id: 'fits', label: 'Fits & Proportions (4)', shortLabel: 'Fits & Proportions', icon: Ruler },
+      { id: 'sizing', label: 'Sizing & Measurements', shortLabel: 'Sizing & Measurements', icon: Ruler },
       { id: 'fabrics', label: 'Fabrics & Materials', shortLabel: 'Fabrics', icon: Tag },
     ],
   },
@@ -153,6 +157,7 @@ interface GuideTabProps {
   fittingRoomInitialFilter?: FittingRoomFilterId;
   watchesInitialFilter?: WatchesFilterId;
   laundryInitialFilter?: LaundryFilterId;
+  sizingInitialFilter?: SizingFilterId;
   jumpAnchorId?: string | null;
   onClearJumpAnchor?: () => void;
 }
@@ -166,6 +171,7 @@ export function GuideTab({
   fittingRoomInitialFilter = 'all',
   watchesInitialFilter = 'all',
   laundryInitialFilter = 'all',
+  sizingInitialFilter = 'all',
   jumpAnchorId = null,
   onClearJumpAnchor,
 }: GuideTabProps) {
@@ -335,6 +341,8 @@ export function GuideTab({
               ? 'Watches & Straps'
               : section === 'fits'
               ? 'Fits & Proportions'
+              : section === 'sizing'
+              ? 'Sizing & Measurements'
               : 'Dress Codes & Formalwear'}
           </p>
           <h1 className="mt-1 font-serif text-3xl leading-[1.12] tracking-[-0.01em] text-[#1A1A19] sm:text-4xl">
@@ -368,6 +376,8 @@ export function GuideTab({
               ? 'Watches & Straps: styles, wrist sizing & metal/leather pairing.'
               : section === 'fits'
               ? 'Fits & Proportions: Rule of Thirds, breaks & silhouette balance.'
+              : section === 'sizing'
+              ? 'Sizing & Measurements: how to measure, universal charts & your predicted sizes.'
               : 'Dress Codes & Suits: White Tie to Smart Casual, decoded.'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#5E5C56]">
@@ -401,6 +411,8 @@ export function GuideTab({
               ? 'Decode Dress, Dive, Field, Chronograph, and Smartwatch formality, find your ideal millimeter case and lug-to-lug fit, align straps with leathers and metals, and test curated pairings in the Sandbox.'
               : section === 'fits'
               ? 'See how proportion transforms any outfit—from 1/3 vs. 2/3 leg elongation and trouser breaks to pairing slim vs. relaxed volumes and nailing jacket sleeve length.'
+              : section === 'sizing'
+              ? 'Learn the six essential tailor tape points with visual diagrams, decode universal menswear charts and vanity sizing, and view your live predicted sizes across tops, shirts, suits, trousers, and shoes.'
               : 'Compare every dress code tier from White Tie and Black Tie down to Business Casual and Smart Casual, learn Suit vs. Tuxedo rules, and load any preset into the Sandbox.'}
           </p>
         </div>
@@ -580,6 +592,16 @@ export function GuideTab({
       {section === 'eyewear' && (
         <EyeColorGuide
           onLoadInSandbox={onLoadInSandbox}
+          onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
+        />
+      )}
+
+      {/* ================================================================
+          SECTION SZ: SIZING & MEASUREMENTS GUIDE
+         ================================================================ */}
+      {section === 'sizing' && (
+        <SizingGuide
+          initialFilter={sizingInitialFilter}
           onOpenPersonalizeInSandbox={onOpenPersonalizeInSandbox}
         />
       )}

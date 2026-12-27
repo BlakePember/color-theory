@@ -1259,8 +1259,10 @@ export function OutfitSilhouette({
   const stubbleOpacity =
     skinMeta && skinMeta.value <= 30
       ? 0.34
-      : hairMeta?.id === 'blonde' || hairMeta?.id === 'gray'
-      ? 0.36
+      : hairMeta?.id === 'blonde' ||
+        hairMeta?.id === 'dirty-blonde' ||
+        hairMeta?.id === 'gray'
+      ? 0.34
       : 0.24;
 
   const isShortSleeveOutfit =

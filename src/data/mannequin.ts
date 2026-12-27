@@ -23,6 +23,7 @@ export type MannequinHairColorId =
   | 'black'
   | 'dark-brown'
   | 'light-brown'
+  | 'dirty-blonde'
   | 'blonde'
   | 'auburn'
   | 'gray'
@@ -229,6 +230,15 @@ export const MANNEQUIN_HAIR_COLORS: MannequinHairColorMeta[] = [
     strokeHex: '#573D27',
     highlightHex: '#9C7756',
     value: 39,
+  },
+  {
+    id: 'dirty-blonde',
+    label: 'Dirty Blonde',
+    shortLabel: 'Dirty Blonde',
+    hex: '#9E8458',
+    strokeHex: '#735D3A',
+    highlightHex: '#BDA376',
+    value: 54,
   },
   {
     id: 'blonde',
