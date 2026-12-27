@@ -34,6 +34,9 @@ jobs:
         run: npm ci
 
       - name: Typecheck & build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://fphgxgigkjqinjykujqf.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_UtnXqRYnh7PDoWcD7wbKkg_4fY8c0RY' }}
         run: npm run build
 
       - name: Validate Cloudflare deploy (dry run)
