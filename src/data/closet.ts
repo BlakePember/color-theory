@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 import {
   BaseGarmentType,
   BottomsGarmentType,
@@ -76,9 +77,12 @@ export interface ClosetItem {
   nickname: string;
   /** Lightweight compressed data URL (~240px max width WebP/JPEG) from photo scan/upload */
   thumbnailDataUrl?: string;
+  /** Optional Supabase private storage path (<user_id>/<item.id>.webp) */
+  photoStoragePath?: string;
   /** Optional sanitized http(s) retailer product reference link */
   storeUrl?: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export function sanitizeStoreUrl(raw?: string): string | undefined {
@@ -179,6 +183,22 @@ function writeToStorage(list: ClosetItem[]): void {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('closet');
+}
+
+export function replaceClosetItemsFromSync(list: ClosetItem[]): void {
+  const cleaned = list
+    .filter(
+      (item): item is ClosetItem =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.slot === 'string' &&
+        typeof item.garmentType === 'string' &&
+        typeof item.color === 'string' &&
+        typeof item.nickname === 'string'
+    )
+    .slice(0, MAX_CLOSET_ITEMS);
+  runWithoutLocalNotify(() => writeToStorage(cleaned));
 }
 
 export function getClosetItems(): ClosetItem[] {

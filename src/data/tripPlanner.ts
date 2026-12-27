@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 import { OutfitState } from './colors';
 import { cloneOutfitState } from './savedOutfits';
 
@@ -251,6 +252,14 @@ function writeToStorage(trips: TripPlan[]) {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('trips');
+}
+
+export function replaceTripsFromSync(trips: TripPlan[]): void {
+  const cleaned = trips
+    .filter((t): t is TripPlan => Boolean(t) && typeof t.id === 'string')
+    .slice(0, MAX_SAVED_TRIPS);
+  runWithoutLocalNotify(() => writeToStorage(cleaned));
 }
 
 export function getSavedTrips(): TripPlan[] {

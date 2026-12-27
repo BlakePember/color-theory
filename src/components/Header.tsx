@@ -6,6 +6,7 @@ import {
   Shirt,
   Sparkles,
 } from 'lucide-react';
+import { AccountMenu } from './AccountMenu';
 import { BrandLogo } from './BrandLogo';
 
 export type AppTab =
@@ -71,7 +72,7 @@ export function Header({
             </button>
           </div>
 
-          {/* Mobile Compact Utility Controls (Search Icon + Quiz Streak) */}
+          {/* Mobile Compact Utility Controls (Search Icon + Quiz Streak + Sign In / Account) */}
           <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
             {onOpenSearch && (
               <button
@@ -90,17 +91,19 @@ export function Header({
               <button
                 type="button"
                 onClick={() => onSelectTab('quiz')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#DCDAD1] bg-white px-2.5 py-1 font-mono text-[11px] text-[#1A1A19] transition hover:border-[#BDB9AE]"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DCDAD1] bg-white px-2 py-1 font-mono text-[11px] text-[#1A1A19] transition hover:border-[#BDB9AE]"
                 title="Current Quiz Streak"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#556041]" />
                 <span>{quizStreak}</span>
               </button>
             )}
+
+            <AccountMenu compact />
           </div>
         </div>
 
-        {/* 4-Tab Structured Editorial Navigation + Desktop Quick Search Trigger */}
+        {/* 4-Tab Structured Editorial Navigation + Desktop Quick Search & Account */}
         <div className="flex w-full min-w-0 items-center gap-2 lg:w-auto">
           {onOpenSearch && (
             <button
@@ -109,7 +112,7 @@ export function Header({
               data-testid="header-search-desktop"
               aria-label="Open quick search (Command K)"
               title="Quick Search (⌘K / Ctrl+K)"
-              className="hidden h-[44px] items-center gap-2.5 rounded-xl border border-[#DCDAD1] bg-white px-3 text-xs font-medium text-[#5E5C56] shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition hover:border-[#1A1A19] hover:text-[#1A1A19] lg:inline-flex"
+              className="hidden h-[44px] items-center gap-2 rounded-xl border border-[#DCDAD1] bg-white px-3 text-xs font-medium text-[#5E5C56] shadow-[0_1px_2px_rgba(26,26,25,0.03)] transition hover:border-[#1A1A19] hover:text-[#1A1A19] lg:inline-flex"
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-[#7A7770]" strokeWidth={1.9} />
               <span>Search</span>
@@ -156,6 +159,10 @@ export function Header({
               aria-hidden="true"
               className="pointer-events-none absolute top-px right-px bottom-px w-5 rounded-r-xl bg-gradient-to-l from-[#ECEAE4] to-transparent sm:hidden"
             />
+          </div>
+
+          <div className="hidden lg:block">
+            <AccountMenu />
           </div>
         </div>
       </div>

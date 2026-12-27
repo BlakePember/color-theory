@@ -16,6 +16,10 @@ import {
   FittingRoomFilterId,
   WALK_AWAY_RULES,
 } from '../data/fittingRoomGuide';
+import {
+  notifyLocalDataChanged,
+  subscribeCloudHydration,
+} from '../lib/localStoreBus';
 
 const CHECKLIST_STORAGE_KEY = 'mens-style-blueprint-fitting-checklist-v1';
 
@@ -48,16 +52,22 @@ export function FittingRoomGuide({
   }, [initialFilter]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(
-        CHECKLIST_STORAGE_KEY,
-        JSON.stringify(checkedIds)
-      );
-    } catch {
-      // Ignore storage errors
+    return subscribeCloudHydration(() => {
+      setCheckedIds(readCheckedIds());
+    });
+  }, []);
+
+  const persistChecklist = (next: string[]) => {
+    setCheckedIds(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
     }
-  }, [checkedIds]);
+    notifyLocalDataChanged('preferences');
+  };
 
   const checkedSet = new Set(checkedIds);
   const totalItems = FITTING_CHECKLIST_ITEMS.length;
@@ -67,13 +77,14 @@ export function FittingRoomGuide({
   const progressPct = Math.round((completedCount / totalItems) * 100);
 
   const toggleItem = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    const next = checkedIds.includes(id)
+      ? checkedIds.filter((x) => x !== id)
+      : [...checkedIds, id];
+    persistChecklist(next);
   };
 
   const resetChecklist = () => {
-    setCheckedIds([]);
+    persistChecklist([]);
   };
 
   const showWalkAway = filter === 'all' || filter === 'walk-away';

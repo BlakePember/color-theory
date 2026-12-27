@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 import {
   OutfitState,
   PatternSlot,
@@ -269,6 +270,18 @@ function writeToStorage(list: SavedOutfit[]) {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('outfits');
+}
+
+export function replaceSavedOutfitsFromSync(list: SavedOutfit[]): void {
+  const cleaned = list
+    .filter((item) => item && typeof item.id === 'string' && item.outfit)
+    .slice(0, MAX_SAVED_OUTFITS)
+    .map((item) => ({
+      ...item,
+      outfit: cloneOutfitState(item.outfit),
+    }));
+  runWithoutLocalNotify(() => writeToStorage(cleaned));
 }
 
 export function getSavedOutfits(): SavedOutfit[] {

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 
 export type SkinUndertone = 'warm' | 'cool' | 'neutral';
 export type HairSkinContrast = 'high' | 'medium' | 'low';
@@ -277,6 +278,32 @@ function writeToStorage(next: PersonalStyleProfile) {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('profile');
+}
+
+export function replacePersonalProfileFromSync(
+  incoming: Partial<PersonalStyleProfile>
+): void {
+  const merged: PersonalStyleProfile = {
+    enabled: Boolean(incoming.enabled),
+    undertone:
+      incoming.undertone === 'warm' ||
+      incoming.undertone === 'cool' ||
+      incoming.undertone === 'neutral'
+        ? incoming.undertone
+        : 'neutral',
+    contrast:
+      incoming.contrast === 'high' ||
+      incoming.contrast === 'medium' ||
+      incoming.contrast === 'low'
+        ? incoming.contrast
+        : 'medium',
+    eyeColor: isValidEyeColor(incoming.eyeColor) ? incoming.eyeColor : 'brown',
+    bodyShape: isValidBodyShape(incoming.bodyShape)
+      ? incoming.bodyShape
+      : 'trapezoid',
+  };
+  runWithoutLocalNotify(() => writeToStorage(merged));
 }
 
 export function getPersonalProfile(): PersonalStyleProfile {

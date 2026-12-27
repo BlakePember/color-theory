@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 import { describeCustomColorName, hexToHsl, normalizeHex } from './colorMath';
 
 export interface SavedCustomColor {
@@ -48,6 +49,22 @@ function writeToStorage(list: SavedCustomColor[]) {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('preferences');
+}
+
+export function replaceSavedColorsFromSync(list: SavedCustomColor[]): void {
+  const cleaned = list
+    .filter(
+      (item): item is SavedCustomColor =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.hex === 'string' &&
+        typeof item.name === 'string' &&
+        normalizeHex(item.hex) !== null
+    )
+    .map((item) => ({ ...item, hex: normalizeHex(item.hex)! }))
+    .slice(0, 24);
+  runWithoutLocalNotify(() => writeToStorage(cleaned));
 }
 
 export function getSavedColors(): SavedCustomColor[] {

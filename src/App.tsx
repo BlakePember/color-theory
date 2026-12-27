@@ -15,11 +15,17 @@ import { GlobalSearchItem } from './data/globalSearchIndex';
 import { LaundryFilterId } from './data/laundryGuide';
 import { WatchesFilterId } from './data/watchesGuide';
 import { QUIZ_CATEGORIES, QuizCategory } from './engine/quizGenerator';
+import { AuthSyncProvider } from './context/AuthSyncContext';
+import {
+  notifyLocalDataChanged,
+  subscribeCloudHydration,
+} from './lib/localStoreBus';
 import { BrandLogo } from './components/BrandLogo';
 import { ColorsTab } from './components/ColorsTab';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { GuideSection, GuideTab } from './components/GuideTab';
 import { AppTab, Header } from './components/Header';
+import { PrivacyPolicyPage, TermsOfServicePage } from './components/LegalPages';
 import { QuizTab } from './components/QuizTab';
 import { DEFAULT_SANDBOX_OUTFIT, SandboxTab } from './components/SandboxTab';
 
@@ -92,7 +98,23 @@ function loadQuizStats(): QuizStats {
   }
 }
 
-export function App() {
+type LegalRoute = 'privacy' | 'terms' | null;
+
+export function getLegalRouteFromLocation(): LegalRoute {
+  if (typeof window === 'undefined') return null;
+  const path = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
+  if (path === '/privacy') return 'privacy';
+  if (path === '/terms') return 'terms';
+  const hash = (window.location.hash || '').replace(/^#\/?/, '').replace(/\/+$/, '').toLowerCase();
+  if (hash === 'privacy') return 'privacy';
+  if (hash === 'terms') return 'terms';
+  return null;
+}
+
+function AppContent() {
+  const [legalRoute, setLegalRoute] = useState<LegalRoute>(
+    getLegalRouteFromLocation
+  );
   const [activeTab, setActiveTab] = useState<AppTab>('sandbox');
   const [guideSection, setGuideSection] = useState<GuideSection>('color');
   const [foldingInitialFilter, setFoldingInitialFilter] =
@@ -123,10 +145,22 @@ export function App() {
   const [openPersonalizeOnMount, setOpenPersonalizeOnMount] = useState(false);
   const [quizStats, setQuizStats] = useState<QuizStats>(loadQuizStats);
 
-  // Hydrate Sandbox if user navigates via browser history to a shared ?fit= URL
+  const navigateToLegalRoute = useCallback((next: LegalRoute) => {
+    setLegalRoute(next);
+    if (typeof window !== 'undefined') {
+      const targetPath = next === 'privacy' ? '/privacy' : next === 'terms' ? '/terms' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history?.pushState?.(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  // Hydrate Sandbox if user navigates via browser history to a shared ?fit= URL or /privacy /terms
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onPopState = () => {
+    const onLocationChange = () => {
+      setLegalRoute(getLegalRouteFromLocation());
       const shared = readSharedOutfitFromLocation();
       if (shared) {
         setOutfit(shared);
@@ -135,8 +169,18 @@ export function App() {
         setActiveTab('sandbox');
       }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', onLocationChange);
+    window.addEventListener('hashchange', onLocationChange);
+    return () => {
+      window.removeEventListener('popstate', onLocationChange);
+      window.removeEventListener('hashchange', onLocationChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    return subscribeCloudHydration(() => {
+      setQuizStats(loadQuizStats());
+    });
   }, []);
 
   useEffect(() => {
@@ -253,11 +297,31 @@ export function App() {
         },
       };
     });
+    notifyLocalDataChanged('preferences');
   };
 
   const handleResetQuizStats = () => {
     setQuizStats(createEmptyQuizStats());
+    notifyLocalDataChanged('preferences');
   };
+
+  if (legalRoute === 'privacy') {
+    return (
+      <PrivacyPolicyPage
+        onBackToApp={() => navigateToLegalRoute(null)}
+        onNavigateLegal={(page) => navigateToLegalRoute(page)}
+      />
+    );
+  }
+
+  if (legalRoute === 'terms') {
+    return (
+      <TermsOfServicePage
+        onBackToApp={() => navigateToLegalRoute(null)}
+        onNavigateLegal={(page) => navigateToLegalRoute(page)}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F4F0] text-[#1A1A19]">
@@ -400,13 +464,51 @@ export function App() {
             <span className="hidden sm:inline">—</span>
             <span className="hidden sm:inline">Color, Layering &amp; Fits for Men</span>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.11em]">
-            MSB // {GARMENT_COLORS.length} Curated Tones + Full HSL •{' '}
-            {TOTAL_GARMENT_SILHOUETTES} Silhouettes
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            <nav aria-label="Legal" className="flex items-center gap-3.5 text-[11.5px]">
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToLegalRoute('privacy');
+                }}
+                className="underline decoration-[#CBC7BC] underline-offset-4 transition hover:text-[#1A1A19]"
+              >
+                Privacy Policy
+              </a>
+              <span className="text-[#CBC7BC]" aria-hidden="true">
+                ·
+              </span>
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToLegalRoute('terms');
+                }}
+                className="underline decoration-[#CBC7BC] underline-offset-4 transition hover:text-[#1A1A19]"
+              >
+                Terms of Service
+              </a>
+            </nav>
+            <span className="hidden text-[#CBC7BC] md:inline" aria-hidden="true">
+              |
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.11em]">
+              MSB // {GARMENT_COLORS.length} Curated Tones + Full HSL •{' '}
+              {TOTAL_GARMENT_SILHOUETTES} Silhouettes
+            </span>
+          </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <AuthSyncProvider>
+      <AppContent />
+    </AuthSyncProvider>
   );
 }
 

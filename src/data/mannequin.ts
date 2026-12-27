@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyLocalDataChanged, runWithoutLocalNotify } from '../lib/localStoreBus';
 import {
   BodyShapeId,
   EyeColorId,
@@ -388,6 +389,31 @@ function writeToStorage(next: MannequinConfig) {
     }
   }
   listeners.forEach((fn) => fn());
+  notifyLocalDataChanged('profile');
+}
+
+export function replaceMannequinConfigFromSync(
+  incoming: Partial<MannequinConfig>
+): void {
+  const sanitized: MannequinConfig = {
+    enabled: Boolean(incoming.enabled),
+    skinTone: isValidSkinTone(incoming.skinTone)
+      ? incoming.skinTone
+      : DEFAULT_MANNEQUIN_CONFIG.skinTone,
+    hairColor: isValidHairColor(incoming.hairColor)
+      ? incoming.hairColor
+      : DEFAULT_MANNEQUIN_CONFIG.hairColor,
+    eyeColor: isValidEyeColor(incoming.eyeColor)
+      ? incoming.eyeColor
+      : DEFAULT_MANNEQUIN_CONFIG.eyeColor,
+    facialHair: isValidFacialHair(incoming.facialHair)
+      ? incoming.facialHair
+      : DEFAULT_MANNEQUIN_CONFIG.facialHair,
+    bodyShape: isValidBodyShape(incoming.bodyShape)
+      ? incoming.bodyShape
+      : DEFAULT_MANNEQUIN_CONFIG.bodyShape,
+  };
+  runWithoutLocalNotify(() => writeToStorage(sanitized));
 }
 
 export function getMannequinConfig(): MannequinConfig {
