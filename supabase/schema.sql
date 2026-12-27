@@ -14,10 +14,12 @@ create table if not exists public.user_wardrobe_state (
   updated_at timestamptz not null default now()
 );
 
--- Keep updated_at current automatically on server writes
+-- Keep updated_at current automatically on server writes (locked search_path)
 create or replace function public.set_user_wardrobe_updated_at()
 returns trigger
 language plpgsql
+security invoker
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -31,6 +33,10 @@ create trigger trg_user_wardrobe_updated_at
   for each row
   execute function public.set_user_wardrobe_updated_at();
 
+-- Explicit least-privilege Data API grants (authenticated only)
+revoke all on table public.user_wardrobe_state from anon;
+grant select, insert, update, delete on table public.user_wardrobe_state to authenticated;
+
 -- 2. Strict Row Level Security (RLS) on user_wardrobe_state
 alter table public.user_wardrobe_state enable row level security;
 
@@ -39,29 +45,29 @@ create policy "Users can read own wardrobe state"
   on public.user_wardrobe_state
   for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can insert own wardrobe state" on public.user_wardrobe_state;
 create policy "Users can insert own wardrobe state"
   on public.user_wardrobe_state
   for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can update own wardrobe state" on public.user_wardrobe_state;
 create policy "Users can update own wardrobe state"
   on public.user_wardrobe_state
   for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can delete own wardrobe state" on public.user_wardrobe_state;
 create policy "Users can delete own wardrobe state"
   on public.user_wardrobe_state
   for delete
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- ============================================================================
 -- 3. Optional Private Storage Bucket for Closet Garment Thumbnails (<user_id>/*)
@@ -77,7 +83,7 @@ create policy "Users can read own closet photos"
   to authenticated
   using (
     bucket_id = 'closet-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "Users can upload own closet photos" on storage.objects;
@@ -87,7 +93,7 @@ create policy "Users can upload own closet photos"
   to authenticated
   with check (
     bucket_id = 'closet-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "Users can update own closet photos" on storage.objects;
@@ -97,11 +103,11 @@ create policy "Users can update own closet photos"
   to authenticated
   using (
     bucket_id = 'closet-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   )
   with check (
     bucket_id = 'closet-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "Users can delete own closet photos" on storage.objects;
@@ -111,5 +117,5 @@ create policy "Users can delete own closet photos"
   to authenticated
   using (
     bucket_id = 'closet-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
